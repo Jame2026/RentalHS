@@ -1,4 +1,4 @@
-import type { Rental } from "@/shared/rental";
+import type { Rental } from "@/shared/schemas/room.schema";
 
 export const sample: Rental[] = [
   { id: "1", unit: "A-101", tenant: "Sok Dara", rent: 320 },

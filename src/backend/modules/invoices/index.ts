@@ -1,22 +1,24 @@
-import { z } from "zod";
-import { rentalSchema } from "@/shared/rental";
+import {
+  invoiceSchema,
+  demoInvoiceSchema,
+} from "@/shared/schemas/invoice.schema";
 import { application } from "../../config/application";
 import { requirePermission } from "../../guards/require-permission";
 import { handleRequest } from "../../errors/error-handler";
 import { AppError } from "../../errors/app-error";
 import { readJson } from "../../lib/response";
-import { prisma } from "../../database/prisma";
+import { rentals } from "../rooms/room.repository";
 import { renderInvoice } from "../../templates/invoice/render";
 
 export function generateInvoice(request: Request) {
   return handleRequest(async () => {
     if (!application.demo) await requirePermission("invoices:generate");
     const body = await readJson(request);
-    const lookup = z.object({ id: z.string().min(1) }).safeParse(body);
+    const lookup = invoiceSchema.safeParse(body);
     const row = application.demo
-      ? rentalSchema.safeParse(body).data
+      ? demoInvoiceSchema.safeParse(body).data
       : lookup.success
-        ? await prisma.rental.findUnique({ where: { id: lookup.data.id } })
+        ? await rentals.find(lookup.data.id)
         : null;
     if (!row?.tenant) throw new AppError("INVALID_INPUT");
     const pdf = await renderInvoice(row);

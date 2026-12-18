@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
 import { getLocale, getTranslations } from "next-intl/server";
-import type { Rental } from "@/shared/rental";
+import type { Rental } from "@/shared/schemas/room.schema";
 import { application } from "../../config/application";
 
 export async function renderInvoice(row: Omit<Rental, "id">) {

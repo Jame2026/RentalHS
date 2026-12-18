@@ -1,2 +1,4 @@
 import { SectionPlaceholder } from "@/frontend/components/common/SectionPlaceholder";
-export default function Page(){return <SectionPlaceholder section="contracts"/>}
+export default function Page() {
+  return <SectionPlaceholder section="contracts" />;
+}

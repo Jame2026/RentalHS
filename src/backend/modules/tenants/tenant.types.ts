@@ -1,6 +1,4 @@
-import type { z } from "zod";
-import type { tenantChange } from "../../../shared/tenant.ts";
-export type TenantChange = z.infer<typeof tenantChange>;
+export type { TenantChange } from "../../../shared/schemas/tenant.schema.ts";
 export type TenantUpdate = {
   where: { id: string; tenant: string };
   data: { tenant: string };

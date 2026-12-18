@@ -1,8 +1,33 @@
 # Rental House System
 
-The App Router serves the dashboard and API endpoints from src/app. React components in src/frontend use Tailwind CSS, daisyUI, Heroicons, React Hook Form and Recharts. The UI and handlers share Zod validation from src/shared. Server code in src/backend handles Auth.js, Prisma and sample data. next-intl reads the locale cookie through src/i18n and loads messages/en.json or messages/km.json.
+The App Router serves the dashboard and API endpoints from src/app. React components in src/frontend use Tailwind CSS, daisyUI, Heroicons, React Hook Form and Recharts. The UI and handlers share Zod validation from src/shared. Server code in src/backend handles Auth.js, Prisma and sample data. next-intl uses the English or Khmer URL prefix and falls back to the locale cookie for unprefixed requests.
+
+## Routes
+
+The root opens the localized dashboard. Use /en or /km before /dashboard, /rooms, /invoices, /tenants, /tenants/create, /tenants/[id] and /tenants/[id]/edit. Tenant IDs are unit IDs. The login and recovery pages use GitHub. Portal pages and unfinished dashboard sections display localized availability notices. Portal pages do not load owner data.
+
+Auth.js stays at /api/auth. The frontend uses /api/v1/rooms for unit creation, /api/v1/invoices for PDF generation and /api/v1/tenants/[id] for tenant changes. The original /api/rentals and /api/invoice routes remain available.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /api/v1/rooms | List all units |
+| GET | /api/v1/tenants | List occupied units |
+| GET | /api/v1/tenants/[id] | Read one occupied unit |
+| POST | /api/v1/tenants | Assign a vacant unit using id and tenant |
+| PATCH | /api/v1/tenants/[id] | Change the name using previous and tenant |
+| DELETE | /api/v1/tenants/[id] | Clear the assignment using previous |
+
+Send JSON for writes. Demo reads return sample records and demo edits stay in the browser until a full reload, including a language switch. Other v1 directories reserve paths for future APIs. Run node scripts/routes.mjs against a demo server to exercise the routes.
 
 A rental represents one uniquely named unit with an optional tenant. Empty tenant names indicate vacancies. Rent is a positive whole USD amount. Monthly rent totals occupied units only. PDF invoices use the current month in Phnom Penh and do not record payment. Lease history, payment tracking and multi-owner access are outside the starter scope.
+
+## Shared code
+
+Keep browser-safe Zod schemas in src/shared/schemas and derive input types from them. The room and tenant schemas serve both forms and API handlers. The auth schema extracts GitHub account identifiers. The server alone checks the owner ID and grants permissions. Demo invoices use room data while persistent invoice requests use the unit ID.
+
+The property, contract, utility and payment schemas describe proposed inputs for future modules. They do not create database tables or enable payments. Currency types include USD and KHR. The current rent field remains whole USD. Contract dates use YYYY-MM-DD. Utility readings cover water and electricity.
+
+Use src/shared/constants for locale, currency, permission and status values. The status definitions in enums use typed constant objects so Node can run the TypeScript tests directly. The shared date helpers use Phnom Penh time. Khmer digit conversion returns strings to preserve leading zeros and punctuation.
 
 ## Backend
 

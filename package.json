@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts src/backend/modules/*/*.test.ts",
     "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "test:db": "node scripts/test-database.mjs",
     "db:push": "prisma db push",
     "pdf:install": "playwright install chromium"
   },

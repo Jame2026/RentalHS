@@ -5,7 +5,8 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(15000);
-  page.on("pageerror", (error) => console.error(error));
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(process.env.APP_URL || "http://localhost:3000");
   await page.getByText(/Demo ·/).waitFor();
   const api = new URL("/api/", page.url());
@@ -64,6 +65,7 @@ try {
     await import("node:fs/promises")
   ).readFile(await file.path());
   assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
+  assert.deepEqual(errors, []);
   console.log("Demo unit creation, Khmer switch and PDF download passed");
 } finally {
   await browser.close();

@@ -1,4 +1,4 @@
-import { tenantChange } from "../../../shared/tenant.ts";
+import { tenantChange } from "../../../shared/schemas/tenant.schema.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { toTenantUpdate } from "./tenant.mapper.ts";
 import type { TenantRepository } from "./tenant.types.ts";

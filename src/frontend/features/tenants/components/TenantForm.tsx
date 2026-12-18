@@ -1,8 +1,8 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+
 import { useTranslations } from "next-intl";
-import { tenantName } from "@/shared/tenant";
+import { tenantSchema, type TenantInput } from "@/shared/schemas/tenant.schema";
 import { Input } from "@/frontend/components/ui/Input";
 import { Button } from "@/frontend/components/ui/Button";
 import { Alert } from "@/frontend/components/ui/Alert";
@@ -25,9 +25,9 @@ export function TenantForm({
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<{ tenant: string }>({
+  } = useForm<TenantInput>({
     defaultValues: { tenant: row.tenant },
-    resolver: zodResolver(z.object({ tenant: tenantName })),
+    resolver: zodResolver(tenantSchema),
   });
   return (
     <form

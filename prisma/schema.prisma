@@ -7,10 +7,513 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Rental {
+enum Currency {
+  USD
+  KHR
+}
+
+enum ContractStatus {
+  draft
+  active
+  expired
+  terminated
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  failed
+  refunded
+}
+
+enum UtilityKind {
+  water
+  electricity
+}
+
+enum InvoiceStatus {
+  draft
+  issued
+  paid
+  voided
+}
+
+enum MaintenanceStatus {
+  open
+  in_progress
+  completed
+  cancelled
+}
+
+model User {
+  id            String               @id @default(cuid())
+  name          String?
+  email         String?              @unique
+  emailVerified DateTime?            @map("email_verified")
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  roles         UserRole[]
+  properties    Property[]
+  tenant        Tenant?
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  requests      MaintenanceRequest[]
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @default(now()) @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Account {
+  id                String   @id @default(cuid())
+  userId            String   @map("user_id")
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type              String
+  provider          String
+  providerAccountId String   @map("provider_account_id")
+  refresh_token     String?  @db.Text
+  access_token      String?  @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?  @db.Text
+  session_state     String?
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires      DateTime
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@id([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  name        String
+  permissions RolePermission[]
+  users       UserRole[]
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  @@map("roles")
+}
+
+model Permission {
+  id        String           @id @default(cuid())
+  code      String           @unique
+  roles     RolePermission[]
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id")
+  permissionId String     @map("permission_id")
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id")
+  roleId    String   @map("role_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model Property {
+  id        String        @id @default(cuid())
+  ownerId   String        @map("owner_id")
+  owner     User          @relation(fields: [ownerId], references: [id])
+  name      String
+  address   String?
+  floors    Floor[]
+  rates     UtilityRate[]
+  expenses  Expense[]
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at")
+
+  @@index([ownerId])
+  @@map("properties")
+}
+
+model Floor {
+  id         String   @id @default(cuid())
+  propertyId String   @map("property_id")
+  property   Property @relation(fields: [propertyId], references: [id])
+  number     Int
+  name       String?
+  rooms      Room[]
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([propertyId, number])
+  @@map("floors")
+}
+
+model RoomType {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  rooms       Room[]
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("room_types")
+}
+
+model Room {
+  id         String               @id @default(cuid())
+  floorId    String               @map("floor_id")
+  floor      Floor                @relation(fields: [floorId], references: [id])
+  roomTypeId String?              @map("room_type_id")
+  roomType   RoomType?            @relation(fields: [roomTypeId], references: [id])
+  unit       String
+  rent       Int
+  contracts  Contract[]
+  meters     Meter[]
+  requests   MaintenanceRequest[]
+  createdAt  DateTime             @default(now()) @map("created_at")
+  updatedAt  DateTime             @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([floorId, unit])
+  @@index([roomTypeId])
+  @@map("rooms")
+}
+
+model Tenant {
+  id        String           @id @default(cuid())
+  userId    String?          @unique @map("user_id")
+  user      User?            @relation(fields: [userId], references: [id])
+  name      String
+  phone     String?
+  email     String?
+  documents TenantDocument[]
+  contracts ContractTenant[]
+  payments  Payment[]
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at")
+
+  @@map("tenants")
+}
+
+model TenantDocument {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  kind       String
+  storageKey String   @unique @map("storage_key")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId])
+  @@map("tenant_documents")
+}
+
+model Contract {
+  id        String           @id @default(cuid())
+  roomId    String           @map("room_id")
+  room      Room             @relation(fields: [roomId], references: [id])
+  startDate DateTime         @map("start_date") @db.Date
+  endDate   DateTime?        @map("end_date") @db.Date
+  status    ContractStatus   @default(draft)
+  rent      Decimal          @db.Decimal(18, 2)
+  currency  Currency         @default(USD)
+  tenants   ContractTenant[]
+  deposits  Deposit[]
+  invoices  Invoice[]
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at")
+
+  @@index([roomId, status])
+  @@map("contracts")
+}
+
+model ContractTenant {
+  contractId String    @map("contract_id")
+  contract   Contract  @relation(fields: [contractId], references: [id])
+  tenantId   String    @map("tenant_id")
+  tenant     Tenant    @relation(fields: [tenantId], references: [id])
+  isPrimary  Boolean   @default(false) @map("is_primary")
+  signedAt   DateTime? @map("signed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@id([contractId, tenantId])
+  @@index([tenantId])
+  @@map("contract_tenants")
+}
+
+model Deposit {
+  id         String    @id @default(cuid())
+  contractId String    @map("contract_id")
+  contract   Contract  @relation(fields: [contractId], references: [id])
+  amount     Decimal   @db.Decimal(18, 2)
+  currency   Currency  @default(USD)
+  receivedAt DateTime  @default(now()) @map("received_at")
+  returnedAt DateTime? @map("returned_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([contractId])
+  @@map("deposits")
+}
+
+model UtilityRate {
+  id            String      @id @default(cuid())
+  propertyId    String      @map("property_id")
+  property      Property    @relation(fields: [propertyId], references: [id])
+  utility       UtilityKind
+  unitPrice     Decimal     @map("unit_price") @db.Decimal(18, 6)
+  currency      Currency    @default(USD)
+  effectiveFrom DateTime    @map("effective_from") @db.Date
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  @@unique([propertyId, utility, effectiveFrom])
+  @@map("utility_rates")
+}
+
+model Meter {
+  id        String         @id @default(cuid())
+  roomId    String         @map("room_id")
+  room      Room           @relation(fields: [roomId], references: [id])
+  serial    String         @unique
+  utility   UtilityKind
+  readings  MeterReading[]
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  @@index([roomId])
+  @@map("meters")
+}
+
+model MeterReading {
+  id          String   @id @default(cuid())
+  meterId     String   @map("meter_id")
+  meter       Meter    @relation(fields: [meterId], references: [id])
+  readingDate DateTime @map("reading_date") @db.Date
+  value       Decimal  @db.Decimal(18, 4)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([meterId, readingDate])
+  @@map("meter_readings")
+}
+
+model Invoice {
+  id          String              @id @default(cuid())
+  contractId  String              @map("contract_id")
+  contract    Contract            @relation(fields: [contractId], references: [id])
+  number      String              @unique
+  issueDate   DateTime            @map("issue_date") @db.Date
+  dueDate     DateTime            @map("due_date") @db.Date
+  currency    Currency            @default(USD)
+  total       Decimal             @db.Decimal(18, 2)
+  status      InvoiceStatus       @default(draft)
+  items       InvoiceItem[]
+  allocations PaymentAllocation[]
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at")
+
+  @@index([contractId, issueDate])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String   @id @default(cuid())
+  invoiceId   String   @map("invoice_id")
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+  description String
+  quantity    Decimal  @default(1) @db.Decimal(18, 4)
+  unitPrice   Decimal  @map("unit_price") @db.Decimal(18, 6)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id          String              @id @default(cuid())
+  tenantId    String              @map("tenant_id")
+  tenant      Tenant              @relation(fields: [tenantId], references: [id])
+  amount      Decimal             @db.Decimal(18, 2)
+  currency    Currency            @default(USD)
+  status      PaymentStatus       @default(pending)
+  reference   String?             @unique
+  paidAt      DateTime?           @map("paid_at")
+  allocations PaymentAllocation[]
+  receipt     Receipt?
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at")
+
+  @@index([tenantId])
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  paymentId String   @map("payment_id")
+  payment   Payment  @relation(fields: [paymentId], references: [id])
+  invoiceId String   @map("invoice_id")
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id])
+  amount    Decimal  @db.Decimal(18, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([paymentId, invoiceId])
+  @@index([invoiceId])
+  @@map("payment_allocations")
+}
+
+model Receipt {
   id        String   @id @default(cuid())
-  unit      String   @unique
-  tenant    String
-  rent      Int
-  createdAt DateTime @default(now())
+  paymentId String   @unique @map("payment_id")
+  payment   Payment  @relation(fields: [paymentId], references: [id])
+  number    String   @unique
+  issuedAt  DateTime @default(now()) @map("issued_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("receipts")
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  propertyId  String          @map("property_id")
+  property    Property        @relation(fields: [propertyId], references: [id])
+  categoryId  String          @map("category_id")
+  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
+  description String
+  amount      Decimal         @db.Decimal(18, 2)
+  currency    Currency        @default(USD)
+  expenseDate DateTime        @map("expense_date") @db.Date
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  @@index([propertyId, expenseDate])
+  @@index([categoryId])
+  @@map("expenses")
+}
+
+model ExpenseCategory {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  expenses  Expense[]
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("expense_categories")
+}
+
+model MaintenanceRequest {
+  id            String              @id @default(cuid())
+  roomId        String              @map("room_id")
+  room          Room                @relation(fields: [roomId], references: [id])
+  requestedById String?             @map("requested_by_id")
+  requestedBy   User?               @relation(fields: [requestedById], references: [id])
+  description   String
+  status        MaintenanceStatus   @default(open)
+  records       MaintenanceRecord[]
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @default(now()) @updatedAt @map("updated_at")
+
+  @@index([roomId, status])
+  @@index([requestedById])
+  @@map("maintenance_requests")
+}
+
+model MaintenanceRecord {
+  id          String             @id @default(cuid())
+  requestId   String             @map("request_id")
+  request     MaintenanceRequest @relation(fields: [requestId], references: [id])
+  notes       String
+  cost        Decimal?           @db.Decimal(18, 2)
+  currency    Currency           @default(USD)
+  performedAt DateTime           @default(now()) @map("performed_at")
+  createdAt   DateTime           @default(now()) @map("created_at")
+
+  @@index([requestId])
+  @@map("maintenance_records")
+}
+
+model Notification {
+  id         String                @id @default(cuid())
+  userId     String                @map("user_id")
+  user       User                  @relation(fields: [userId], references: [id])
+  templateId String?               @map("template_id")
+  template   NotificationTemplate? @relation(fields: [templateId], references: [id])
+  message    String
+  readAt     DateTime?             @map("read_at")
+  createdAt  DateTime              @default(now()) @map("created_at")
+
+  @@index([userId, readAt])
+  @@index([templateId])
+  @@map("notifications")
+}
+
+model NotificationTemplate {
+  id            String         @id @default(cuid())
+  code          String
+  locale        String
+  body          String
+  notifications Notification[]
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  @@unique([code, locale])
+  @@map("notification_templates")
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?  @map("user_id")
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+model ExchangeRate {
+  id            String   @id @default(cuid())
+  base          Currency
+  quote         Currency
+  rate          Decimal  @db.Decimal(20, 8)
+  effectiveDate DateTime @map("effective_date") @db.Date
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([base, quote, effectiveDate])
+  @@map("exchange_rates")
 }

@@ -1,3 +1,4 @@
+import { roomStatus } from "@/shared/constants/statuses";
 import { useTranslations } from "next-intl";
 import { DataTable } from "@/frontend/components/ui/DataTable";
 import { Button } from "@/frontend/components/ui/Button";
@@ -37,7 +38,7 @@ export function TenantTable({
                   : "badge-warning badge-soft"
               }
             >
-              {t(row.tenant ? "occupied" : "vacant")}
+              {t(roomStatus(row.tenant))}
             </Badge>
           </td>
           <td>

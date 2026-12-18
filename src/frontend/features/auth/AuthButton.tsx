@@ -1,14 +1,14 @@
 import { signIn, signOut } from "@/backend/modules/auth";
 import { getTranslations, getLocale } from "next-intl/server";
 export async function AuthButton({ signedIn = false }: { signedIn?: boolean }) {
-  const locale=await getLocale();
+  const locale = await getLocale();
   const t = await getTranslations();
   return (
     <form
       action={async () => {
         "use server";
-        if (signedIn) await signOut({redirectTo:`/${locale}/login`});
-        else await signIn("github",{redirectTo:`/${locale}/dashboard`});
+        if (signedIn) await signOut({ redirectTo: `/${locale}/login` });
+        else await signIn("github", { redirectTo: `/${locale}/dashboard` });
       }}
     >
       <button className={signedIn ? "btn" : "btn btn-primary"}>

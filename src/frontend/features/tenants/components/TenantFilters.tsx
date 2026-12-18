@@ -1,3 +1,4 @@
+import { roomStatuses } from "@/shared/constants/statuses";
 import { useTranslations } from "next-intl";
 import { SearchBar } from "@/frontend/components/common/SearchBar";
 import { Select } from "@/frontend/components/ui/Select";
@@ -18,7 +19,7 @@ export function TenantFilters({ query, status, onQuery, onStatus }: Props) {
         value={status}
         onChange={(e) => onStatus(e.target.value)}
       >
-        {["all", "occupied", "vacant"].map((key) => (
+        {["all", ...roomStatuses].map((key) => (
           <option key={key} value={key}>
             {t(key)}
           </option>

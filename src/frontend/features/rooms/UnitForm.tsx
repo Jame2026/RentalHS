@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { rentalSchema, type Rental } from "@/shared/rental";
+import { roomSchema, type Rental } from "@/shared/schemas/room.schema";
 import { Modal } from "../../components/ui/Modal";
 import { Input } from "../../components/ui/Input";
 import { Button } from "../../components/ui/Button";
@@ -27,7 +27,7 @@ export function UnitForm({
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<Omit<Rental, "id">>({ resolver: zodResolver(rentalSchema) });
+  } = useForm<Omit<Rental, "id">>({ resolver: zodResolver(roomSchema) });
   return (
     <Modal
       title={t("add")}
@@ -42,7 +42,7 @@ export function UnitForm({
             if (rows.some((r) => r.unit === values.unit)) throw Error();
             const row: Rental = demo
               ? { ...values, id: crypto.randomUUID() }
-              : await (await apiClient("/api/rentals", values)).json();
+              : await (await apiClient("/api/v1/rooms", values)).json();
             client.setQueryData<Rental[]>(rentalsKey, (previous) => [
               row,
               ...(previous ?? []),

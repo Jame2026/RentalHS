@@ -1,5 +1,5 @@
 import type { TenantChange, TenantUpdate } from "./tenant.types.ts";
-// Compare and update in one database statement so stale requests cannot replace a newer tenant.
+// The repository checks the previous name while holding the room lock.
 export function toTenantUpdate(
   id: string,
   { previous, tenant }: TenantChange,

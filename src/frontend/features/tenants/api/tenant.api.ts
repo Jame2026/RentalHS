@@ -7,7 +7,7 @@ export async function changeTenant(
 ) {
   if (!demo)
     await apiClient(
-      "/api/rentals/" + encodeURIComponent(row.id),
+      "/api/v1/tenants/" + encodeURIComponent(row.id),
       { previous: row.tenant, tenant },
       "PATCH",
     );
