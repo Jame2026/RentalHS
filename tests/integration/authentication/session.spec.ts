@@ -31,7 +31,7 @@ test("signed-out API callers cannot read or change owner data", async ({
     ["POST", "invoices"],
   ]) {
     const response = await request.fetch("/api/v1/" + path, { method });
-    expect(response.status(), path).toBe(403);
-    expect(await response.json()).toEqual({ error: "FORBIDDEN" });
+    expect(response.status(), path).toBe(401);
+    expect(await response.json()).toEqual({ error: "UNAUTHENTICATED" });
   }
 });

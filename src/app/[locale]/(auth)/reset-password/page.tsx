@@ -1,3 +1,4 @@
+import { PasswordForm } from "@/frontend/features/auth/PasswordForm";
 import { getTranslations, getLocale } from "next-intl/server";
 import Link from "next/link";
 export default async function Recovery() {
@@ -5,12 +6,12 @@ export default async function Recovery() {
   return (
     <main className="panel max-w-lg mx-auto my-16 grid gap-5 p-8">
       <h1 className="text-2xl">{t("reset")}</h1>
-      <p>{t("recovery")}</p>
-      <a className="btn btn-primary" href="https://github.com/password_reset">
-        {t("reset")}
-      </a>
+      <PasswordForm mode="reset" />
+      <Link className="link" href={`/${await getLocale()}/forgot-password`}>
+        {t("forgot")}
+      </Link>
       <Link className="link" href={`/${await getLocale()}/login`}>
-        {t("login")}
+        {t("signIn")}
       </Link>
     </main>
   );

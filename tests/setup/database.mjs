@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { PrismaClient } from "@prisma/client";
 
-export async function withTestDatabase(run) {
+export async function withTestDatabase(verifyFresh, run) {
   const password = randomBytes(24).toString("hex");
   function docker(args, options = {}) {
     return execFileSync("docker", args, {
@@ -77,6 +77,14 @@ export async function withTestDatabase(run) {
     }
     sql("CREATE DATABASE fresh;");
     cli("fresh", "migrate", "deploy");
+    cli("fresh", "migrate", "status");
+    cli("fresh", "db", "seed");
+    const fresh = new PrismaClient({ datasourceUrl: url + "fresh" });
+    try {
+      await verifyFresh(fresh, url + "fresh");
+    } finally {
+      await fresh.$disconnect();
+    }
     const baseline = "20261218000100_baseline";
     sql(
       readFileSync("prisma/migrations/" + baseline + "/migration.sql", "utf8"),

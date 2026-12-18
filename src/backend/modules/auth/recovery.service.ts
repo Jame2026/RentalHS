@@ -1,0 +1,84 @@
+import { prisma } from "../../database/prisma";
+import { hashPassword } from "../../auth/password";
+import { digest, lockUser, revokeAll, secret, throttle } from "./security";
+import { AppError } from "../../errors/app-error";
+import { recoveryDelivery } from "../../integrations/email/recovery";
+
+export async function requestRecovery(email: string) {
+  const deliver = recoveryDelivery();
+  if (!deliver || !(await throttle("recovery", email, 3, 900))) return;
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (!user) return;
+  const token = secret();
+  const expires = new Date(Date.now() + 15 * 60 * 1000);
+  const identifier = "reset:" + user.id;
+  const hash = digest(token);
+  const issued = await prisma.$transaction(async (tx) => {
+    if (!(await lockUser(tx, user.id))) return false;
+    const account = await tx.user.findFirst({
+      where: {
+        id: user.id,
+        email,
+        emailVerified: { not: null },
+        disabledAt: null,
+      },
+      select: { id: true },
+    });
+    if (!account) return false;
+    await tx.verificationToken.deleteMany({ where: { identifier } });
+    await tx.verificationToken.create({
+      data: { identifier, token: hash, expires },
+    });
+    return true;
+  });
+  if (!issued) return;
+  try {
+    await deliver(email, token, expires);
+  } catch (error) {
+    await prisma.verificationToken.deleteMany({ where: { token: hash } });
+    throw error;
+  }
+}
+
+export async function resetPassword(token: string, password: string) {
+  const hash = digest(token);
+  const entry = await prisma.verificationToken.findUnique({
+    where: { token: hash },
+  });
+  if (
+    !entry ||
+    !entry.identifier.startsWith("reset:") ||
+    entry.expires <= new Date()
+  )
+    throw new AppError("INVALID_INPUT");
+  const userId = entry.identifier.slice("reset:".length);
+  const passwordHash = await hashPassword(password);
+  await prisma.$transaction(async (tx) => {
+    if (!(await lockUser(tx, userId))) throw new AppError("INVALID_INPUT");
+    const claimed = await tx.verificationToken.deleteMany({
+      where: {
+        identifier: entry.identifier,
+        token: hash,
+        expires: { gt: new Date() },
+      },
+    });
+    if (claimed.count !== 1) throw new AppError("INVALID_INPUT");
+    const changed = await tx.user.updateMany({
+      where: { id: userId, disabledAt: null, emailVerified: { not: null } },
+      data: { passwordHash },
+    });
+    if (changed.count !== 1) throw new AppError("INVALID_INPUT");
+    await revokeAll(tx, userId);
+    await tx.auditLog.create({
+      data: {
+        userId,
+        action: "password.reset",
+        entity: "user",
+        entityId: userId,
+      },
+    });
+  });
+}

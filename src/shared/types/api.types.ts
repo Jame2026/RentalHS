@@ -1,5 +1,6 @@
 export type ApiErrorCode =
   | "INVALID_INPUT"
+  | "UNAUTHENTICATED"
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "CONFLICT"

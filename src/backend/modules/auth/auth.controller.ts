@@ -1,0 +1,73 @@
+import { after } from "next/server";
+import { z } from "zod";
+import { auth } from "./index";
+import { application } from "../../config/application";
+import { recoverySchema, resetSchema } from "@/shared/schemas/auth.schema";
+import { idSchema } from "@/shared/utils/validation";
+import { AppError } from "../../errors/app-error";
+import { handleRequest } from "../../errors/error-handler";
+import { readJson, noContent } from "../../lib/response";
+import { requestRecovery, resetPassword } from "./recovery.service";
+import { disableAccount } from "./account.service";
+import { throttle } from "./security";
+import { logger } from "../../lib/logger";
+
+function checkOrigin(request: Request) {
+  if (application.demo) throw new AppError("FORBIDDEN");
+  const origin = request.headers.get("origin");
+  const expected = new URL(process.env.AUTH_URL || request.url).origin;
+  if (
+    origin !== expected ||
+    request.headers.get("sec-fetch-site") === "cross-site"
+  )
+    throw new AppError("FORBIDDEN");
+}
+
+export function forgotPassword(request: Request) {
+  return handleRequest(async () => {
+    checkOrigin(request);
+    const input = recoverySchema.safeParse(await readJson(request));
+    if (!input.success) throw new AppError("INVALID_INPUT");
+    if (!(await throttle("forgot", "global", 60, 60)))
+      throw new AppError("TOO_MANY_REQUESTS");
+    // Delivery and account lookup happen after the same response for every address.
+    after(async () => {
+      try {
+        await requestRecovery(input.data.email);
+      } catch (error) {
+        logger.error("Recovery delivery failed", error);
+      }
+    });
+    return new Response(null, {
+      status: 202,
+      headers: { "Cache-Control": "no-store" },
+    });
+  });
+}
+
+export function reset(request: Request) {
+  return handleRequest(async () => {
+    checkOrigin(request);
+    const input = resetSchema.safeParse(await readJson(request));
+    if (!input.success) throw new AppError("INVALID_INPUT");
+    if (!(await throttle("reset", "global", 60, 60)))
+      throw new AppError("TOO_MANY_REQUESTS");
+    await resetPassword(input.data.token, input.data.password);
+    return noContent();
+  });
+}
+
+export function disable(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  return handleRequest(async () => {
+    checkOrigin(request);
+    const actor = await auth();
+    if (!actor?.user?.id) throw new AppError("UNAUTHENTICATED");
+    const input = z.strictObject({ id: idSchema }).safeParse(await params);
+    if (!input.success) throw new AppError("INVALID_INPUT");
+    await disableAccount(actor.user.id, input.data.id);
+    return noContent();
+  });
+}

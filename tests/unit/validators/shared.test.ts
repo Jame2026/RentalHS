@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { paginationSchema } from "../../../src/shared/utils/validation.ts";
 import { roomStatus } from "../../../src/shared/constants/statuses.ts";

@@ -1,6 +1,7 @@
 import type { ApiErrorCode } from "@/shared/types/api.types";
 export const errorStatus = {
   INVALID_INPUT: 400,
+  UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,

@@ -10,7 +10,7 @@ test("signed-out owners see GitHub login and recovery options", async ({
   ).toBeVisible();
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(
-    page.getByRole("link", { name: "Reset password" }),
+    page.getByRole("link", { name: "Reset your GitHub password" }),
   ).toHaveAttribute("href", "https://github.com/password_reset");
 });
 test("demo home redirects and unknown locales show the error page", async ({

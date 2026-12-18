@@ -1,0 +1,61 @@
+import { credentialsSchema } from "@/shared/schemas/auth.schema";
+import { application } from "../../config/application";
+import { matchesPassword } from "../../auth/password";
+import { prisma } from "../../database/prisma";
+import { digest, lockUser, secret, sessionSeconds, throttle } from "./security";
+
+export async function startSession(userId: string, expectedHash?: string) {
+  return prisma.$transaction(async (tx) => {
+    if (!(await lockUser(tx, userId))) return null;
+    const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+    if (
+      user.disabledAt ||
+      (expectedHash !== undefined &&
+        (user.passwordHash !== expectedHash || !user.emailVerified))
+    )
+      return null;
+    const sid = secret();
+    const expires = new Date(Date.now() + sessionSeconds * 1000);
+    await tx.session.deleteMany({
+      where: { userId, expires: { lte: new Date() } },
+    });
+    await tx.session.create({
+      data: { userId, sessionToken: digest(sid), expires },
+    });
+    return { id: user.id, name: user.name, email: user.email, sid };
+  });
+}
+
+export async function passwordSignIn(input: unknown) {
+  const parsed = credentialsSchema.safeParse(input);
+  if (!parsed.success || application.demo) return null;
+  const { email, password } = parsed.data;
+  if (
+    !(await throttle("login", "global", 100, 60)) ||
+    !(await throttle("password", email, 10, 600))
+  )
+    return null;
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, passwordHash: true },
+  });
+  const valid = await matchesPassword(password, user?.passwordHash ?? null);
+  if (!valid || !user?.passwordHash) return null;
+  return startSession(user.id, user.passwordHash);
+}
+
+export async function activeSession(sid: string, userId: string) {
+  return prisma.session.findFirst({
+    where: {
+      sessionToken: digest(sid),
+      userId,
+      expires: { gt: new Date() },
+      user: { disabledAt: null },
+    },
+    select: { expires: true },
+  });
+}
+
+export async function signOutSession(sid: string) {
+  await prisma.session.deleteMany({ where: { sessionToken: digest(sid) } });
+}

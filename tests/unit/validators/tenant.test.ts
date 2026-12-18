@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { tenantChange } from "../../../src/shared/schemas/tenant.schema.ts";
 test("tenant changes trim names and allow explicit vacancy", () => {

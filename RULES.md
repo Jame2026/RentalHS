@@ -1,7 +1,20 @@
-# Project conventions
+# RHMS development rules
 
-- Keep credentials in local environment variables. Protect persistent data with owner authentication.
-- Validate API input on the server. Keep database access outside client components.
-- Keep English and Khmer translation keys aligned.
-- Use Aptos for English and Kantumruy Pro for Khmer. Use weight 600 for headings, buttons and labels, and 400 for text, table data, inputs and invoices.
-- Keep demo changes separate from PostgreSQL.
+## Code boundaries
+
+- Use strict TypeScript and pnpm. Commit the lockfile. Parse unknown inputs with Zod before using them.
+- Use Server Components by default. Keep browser interactions in small Client Components. Keep Prisma, secrets and private storage behind server-only modules.
+- Route handlers translate HTTP. Services enforce policy and business rules. Repositories perform scoped database operations.
+- Use Tailwind CSS, daisyUI and Heroicons. Supply both translation keys with every visible label, validation error and document field.
+
+## Data integrity
+
+- Derive access from the authenticated user and current membership. Verify the property of every linked record.
+- Store USD cents and whole KHR as integers. Use precise decimal arithmetic for rates and readings. Reject mixed-currency allocations.
+- Use one transaction for payment, allocations, receipt and audit event. Enforce uniqueness in PostgreSQL and handle retries.
+- Preserve issued documents and posted entries. Make corrections through linked adjustments or reversals. Archive occupied inventory only after resolving active commitments.
+- Store event timestamps in UTC. Interpret billing dates in Asia/Phnom_Penh.
+
+## Completion
+
+Add automated tests for the changed behavior, including failure paths. Run type checks, lint, applicable tests and build. Review migrations against existing records. Document exceptions and keep unverified items pending.

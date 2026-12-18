@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { updateTenant } from "../../../src/backend/modules/tenants/tenant.service.ts";
 import { rentals } from "../../fixtures/rentals.ts";

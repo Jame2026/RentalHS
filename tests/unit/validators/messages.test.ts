@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import test from "node:test";
+import { test } from "vitest";
 import { sections } from "../../../src/i18n/messages.ts";
 
 function readSection(lang: string, section: string): Record<string, string> {

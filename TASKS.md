@@ -1,0 +1,102 @@
+# RHMS implementation checklist
+
+All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a task complete only after recording the change reference and test result beside it.
+
+## 01 · Foundation
+
+- [x] **G01 · Project foundation** — [Foundation tooling and CI](CHANGELOG.md#g01--foundation-tooling) verified on 2026-12-18.
+  - [x] [G01 acceptance evidence](docs/g01-verification.md) — Clean checkout built, both migrations applied to empty PostgreSQL, 34 tests passed.
+
+## 02 · Identity and property access
+
+- [x] **G02 · Authentication** — [Auth.js sign-in, sign-out, recovery and account disabling](CHANGELOG.md#g02--authentication) verified on 2026-12-18.
+  - [x] [G02 acceptance evidence](docs/g02-verification.md) — Reset replay returned 400. A disabled session received 401.
+- [ ] **G03 · Authorization** — Map roles to properties and enforce permissions in services.
+  - [ ] Run the G03 acceptance check and attach evidence.
+
+## 03 · Bilingual interface
+
+- [ ] **G04 · Interface** — Build the responsive daisyUI shell, themes, navigation and form controls.
+  - [ ] Run the G04 acceptance check and attach evidence.
+- [ ] **G05 · Localization** — Wire next-intl, font loading, date, numeral and currency formatting.
+  - [ ] Run the G05 acceptance check and attach evidence.
+
+## 04 · Property inventory
+
+- [ ] **G07 · Properties** — Create buildings and floors, assign owners and support archiving.
+  - [ ] Run the G07 acceptance check and attach evidence.
+- [ ] **G08 · Rooms** — Add room types, rates, deposits, amenities, photos and availability filters.
+  - [ ] Run the G08 acceptance check and attach evidence.
+
+## 05 · Tenant records
+
+- [ ] **G09 · Tenants** — Store contacts, occupants, private documents and rental history.
+  - [ ] Run the G09 acceptance check and attach evidence.
+
+## 06 · Leases and deposits
+
+- [ ] **G10 · Contracts** — Implement signing, check-in, renewal, termination and printable agreements.
+  - [ ] Run the G10 acceptance check and attach evidence.
+- [ ] **G11 · Deposits** — Record collections, authorized deductions and refunds in a separate ledger.
+  - [ ] Run the G11 acceptance check and attach evidence.
+
+## 07 · Meter readings
+
+- [ ] **G12 · Utilities** — Capture dated meter readings, photos, replacements and effective rates.
+  - [ ] Run the G12 acceptance check and attach evidence.
+
+## 08 · Monthly billing
+
+- [ ] **G13 · Invoices** — Generate monthly drafts, itemize charges and adjustments, issue and print bills.
+  - [ ] Run the G13 acceptance check and attach evidence.
+
+## 09 · Collections and receipts
+
+- [ ] **G14 · Payments** — Record cash and transfer payments, allocations, evidence, refunds and reversals.
+  - [ ] Run the G14 acceptance check and attach evidence.
+- [ ] **G15 · Receipts** — Number each confirmed payment and produce bilingual printable receipts.
+  - [ ] Run the G15 acceptance check and attach evidence.
+
+## 10 · Dashboard and reporting
+
+- [ ] **G06 · Dashboard** — Aggregate occupancy, receipts, unpaid balances, costs and expiring leases.
+  - [ ] Run the G06 acceptance check and attach evidence.
+- [ ] **G16 · Expenses** — Track categorized property expenses and attachments.
+  - [ ] Run the G16 acceptance check and attach evidence.
+- [ ] **G17 · Financial reports** — Export PDF and Excel reports for collections, expenses, arrears, occupancy and usage.
+  - [ ] Run the G17 acceptance check and attach evidence.
+
+## 11 · Administration and recovery
+
+- [ ] **G23 · Audit history** — Record actor, property, action, target, time and outcome for sensitive changes.
+  - [ ] Run the G23 acceptance check and attach evidence.
+- [ ] **G24 · Backup and restore** — Schedule daily database and private file backups and document recovery.
+  - [ ] Run the G24 acceptance check and attach evidence.
+- [ ] **G25 · Settings** — Manage branding, numbering, rates, exchange rates and document preferences.
+  - [ ] Run the G25 acceptance check and attach evidence.
+
+## 12 · MVP release
+
+- [ ] **G26 · Testing and security** — Automate business, access, rendering and performance checks in CI.
+  - [ ] Run the G26 acceptance check and attach evidence.
+- [ ] **G27 · Deployment** — Prepare staging, monitoring, migrations, production release and rollback.
+  - [ ] Run the G27 acceptance check and attach evidence.
+
+## 13 · Repairs
+
+- [ ] **G18 · Maintenance** — Assign repairs, attach photos, track progress and link costs.
+  - [ ] Run the G18 acceptance check and attach evidence.
+
+## 14 · Messaging and KHQR
+
+- [ ] **G19 · Notifications** — Schedule due, overdue, expiration and confirmation notices with delivery history.
+  - [ ] Run the G19 acceptance check and attach evidence.
+- [ ] **G20 · KHQR payments** — Create payment references and verify transactions with the provider.
+  - [ ] Run the G20 acceptance check and attach evidence.
+- [ ] **G21 · Telegram** — Link consenting recipients and send localized reminders and invoice links.
+  - [ ] Run the G21 acceptance check and attach evidence.
+
+## 15 · Tenant self-service
+
+- [ ] **G22 · Tenant portal** — Expose personal contracts, invoices, receipts, usage and repair requests.
+  - [ ] Run the G22 acceptance check and attach evidence.

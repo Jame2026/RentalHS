@@ -1,0 +1,30 @@
+# RHMS frontend and backend architecture
+
+Use a modular monolith with one Next.js deployment and PostgreSQL. A scheduler invokes repeatable jobs using the same domain services as interactive requests.
+
+| Location | Responsibility |
+|---|---|
+| src/app/[locale]/(dashboard) | Staff pages and layouts |
+| src/app/[locale]/portal | Tenant pages in phase 15 |
+| src/app/api/v1 | REST route handlers |
+| src/app/api/auth | Auth.js routes |
+| src/frontend/components | daisyUI controls, navigation, dialogs and tables |
+| src/frontend/features | Domain forms, filters, API clients and query hooks |
+| src/backend/modules | Domain services, policies, repositories and response mappers |
+| src/backend/integrations | Private files, KHQR, Telegram and email adapters |
+| src/backend/jobs | Billing, reminders and retry handling |
+| src/shared | Browser-safe schemas, types, constants and pure utilities |
+| src/i18n and messages | Locale selection and km/en dictionaries |
+| prisma and tests | Schema, migrations, seeds and automated checks |
+
+## Example change from screen to database
+
+A staff member opens /km/tenants. The Server Component obtains the session and calls the tenant list service directly. The policy resolves accessible properties. The repository applies that scope before pagination. A mapper returns only fields needed by the table.
+
+The interactive TenantForm uses React Hook Form and the shared Zod schema. On submit, POST /api/v1/tenants validates again. The service verifies create access and saves the tenant with an audit event. On success, refresh the scoped list. On error, translate the returned code and preserve form inputs.
+
+## Module boundaries
+
+Keep tenant.service.ts, tenant.policy.ts, tenant.repository.ts and tenant.mapper.ts together under src/backend/modules/tenants. Expose a narrow service interface to other modules. Add a controller only when multiple handlers share transport logic.
+
+Billing reads signed contract terms and meter data. Payments allocate against issued invoices. Reports read committed entries. Queue external delivery after a successful commit using a transactional outbox. Include property and account scope in private cache keys and clear them on logout.

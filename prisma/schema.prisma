@@ -50,6 +50,8 @@ model User {
   name          String?
   email         String?              @unique
   emailVerified DateTime?            @map("email_verified")
+  passwordHash  String?              @map("password_hash")
+  disabledAt    DateTime?            @map("disabled_at")
   image         String?
   accounts      Account[]
   sessions      Session[]
@@ -95,7 +97,17 @@ model Session {
   createdAt    DateTime @default(now()) @map("created_at")
 
   @@index([userId])
+  @@index([expires])
   @@map("sessions")
+}
+
+model AuthThrottle {
+  key     String   @id
+  hits    Int
+  expires DateTime @map("expires")
+
+  @@index([expires])
+  @@map("auth_throttles")
 }
 
 model VerificationToken {
@@ -104,6 +116,7 @@ model VerificationToken {
   expires    DateTime
 
   @@id([identifier, token])
+  @@index([expires])
   @@map("verification_tokens")
 }
 
