@@ -1,0 +1,25 @@
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale } from "next-intl/server";
+import { cookies } from "next/headers";
+import "@fontsource-variable/kantumruy-pro";
+import "@/frontend/styles/globals.css";
+import { ThemeProvider } from "@/frontend/providers/ThemeProvider";
+
+export const metadata = { title: "Rental House" };
+
+export default async function Layout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const dark = (await cookies()).get("theme")?.value === "dark";
+  return (
+    <html lang={await getLocale()} data-theme={dark ? "dark" : "light"}>
+      <body>
+        <NextIntlClientProvider>
+          <ThemeProvider initialDark={dark}>{children}</ThemeProvider>
+        </NextIntlClientProvider>
+      </body>
+    </html>
+  );
+}

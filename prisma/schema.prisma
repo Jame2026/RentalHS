@@ -1,0 +1,16 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Rental {
+  id        String   @id @default(cuid())
+  unit      String   @unique
+  tenant    String
+  rent      Int
+  createdAt DateTime @default(now())
+}

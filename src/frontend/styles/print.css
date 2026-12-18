@@ -1,0 +1,20 @@
+@media print {
+  header,
+  footer,
+  nav,
+  button,
+  dialog,
+  input,
+  select {
+    display: none !important;
+  }
+  body,
+  .panel {
+    background: white !important;
+    color: black !important;
+    box-shadow: none;
+  }
+  tr {
+    break-inside: avoid;
+  }
+}

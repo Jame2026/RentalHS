@@ -1,0 +1,17 @@
+body {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+  min-height: 100vh;
+}
+html[data-theme="light"] body {
+  background: #f5f7f9;
+  color: #172f39;
+}
+.btn-primary {
+  background: #08776c;
+  color: white;
+  border: 0;
+}
+.panel {
+  @apply rounded-2xl bg-base-100 border border-base-300 shadow-sm;
+}

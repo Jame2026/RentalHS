@@ -1,0 +1,32 @@
+@font-face {
+  font-family: RentalAptos;
+  src:
+    local("Aptos"), local("Aptos Regular"), url("/fonts/Aptos-Regular.woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: RentalAptos;
+  src: local("Aptos SemiBold"), url("/fonts/Aptos-SemiBold.woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+body {
+  font-family: RentalAptos, "Kantumruy Pro Variable", Arial, sans-serif;
+}
+html:lang(km) body {
+  font-family: "Kantumruy Pro Variable", RentalAptos, sans-serif;
+}
+h1,
+h2,
+h3,
+button,
+.btn,
+label,
+th {
+  font-weight: 600;
+}
+input,
+td {
+  font-weight: 400;
+}
