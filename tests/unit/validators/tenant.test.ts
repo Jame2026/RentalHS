@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tenantChange } from "../src/shared/schemas/tenant.schema.ts";
+import { tenantChange } from "../../../src/shared/schemas/tenant.schema.ts";
 test("tenant changes trim names and allow explicit vacancy", () => {
   assert.equal(
     tenantChange.parse({ previous: "", tenant: " Dara " }).tenant,

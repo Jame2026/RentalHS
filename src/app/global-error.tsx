@@ -1,4 +1,7 @@
 "use client";
+import en from "../../messages/en/common.json";
+import km from "../../messages/km/common.json";
+
 export default function GlobalError({
   reset,
 }: {
@@ -9,10 +12,10 @@ export default function GlobalError({
     <html lang="en">
       <body>
         <main>
-          <h1>Something went wrong</h1>
-          <p lang="km">មានបញ្ហាកើតឡើង</p>
+          <h1>{en.unexpected}</h1>
+          <p lang="km">{km.unexpected}</p>
           <button onClick={reset}>
-            Try again · <span lang="km">ព្យាយាមម្ដងទៀត</span>
+            {en.retry} · <span lang="km">{km.retry}</span>
           </button>
         </main>
       </body>

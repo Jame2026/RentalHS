@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { withTestDatabase } from "../../setup/database.mjs";
+import { createRentalStore } from "../../../src/backend/database/rentals.ts";
+test("PostgreSQL migrations, seed reruns, concurrent assignments and billing relationships", async () => {
+  await withTestDatabase(async (db) => {
+    const tables =
+      await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
+    assert.equal(tables.length, 34);
+    assert.equal(await db.userRole.count(), 1);
+    assert.equal(await db.rolePermission.count(), 4);
+    assert.equal(await db.setting.count(), 3);
+    assert.equal(await db.tenant.count(), 2);
+    const scope = {
+      propertyId: "default",
+      ownerId: "default-owner",
+      floorId: "default-floor",
+    };
+    const store = createRentalStore(db, scope);
+    assert.deepEqual(await store.list(), [
+      { id: "old1", unit: "A", tenant: "Dara", rent: 250 },
+      { id: "old2", unit: "B", tenant: "", rent: 180 },
+      { id: "old3", unit: "C", tenant: "Dara", rent: 280 },
+    ]);
+    const original = await db.contract.findFirstOrThrow({
+      where: { roomId: "old1" },
+    });
+    assert.equal(original.startDate.toISOString().slice(0, 10), "2026-02-01");
+    assert.deepEqual(
+      await createRentalStore(db, { ...scope, ownerId: "other" }).list(),
+      [],
+    );
+    const room = await store.create({ unit: "D", tenant: "Lin", rent: 350 });
+    assert.equal((await store.find(room.id)).tenant, "Lin");
+    const update = (id, previous, tenant) =>
+      store.changeTenant({ where: { id, tenant: previous }, data: { tenant } });
+    assert.equal(await update("old1", "Dara", "Dara S"), 1);
+    assert.equal(await update("old1", "Dara", "stale"), 0);
+    assert.equal((await store.find("old3")).tenant, "Dara");
+    assert.equal(await update("old1", "Dara S", ""), 1);
+    assert.equal((await store.find("old1")).tenant, "");
+    assert.equal(
+      (await db.contract.findUniqueOrThrow({ where: { id: original.id } }))
+        .status,
+      "terminated",
+    );
+    const results = await Promise.all([
+      update("old2", "", "A"),
+      update("old2", "", "B"),
+    ]);
+    assert.deepEqual(results.sort(), [0, 1]);
+    assert.equal(
+      await db.contract.count({ where: { roomId: "old2", status: "active" } }),
+      1,
+    );
+    const meter = await db.meter.create({
+      data: { roomId: room.id, serial: "M1", utility: "water" },
+    });
+    const date = new Date("2026-03-01T00:00:00Z");
+    const reading = { meterId: meter.id, readingDate: date, value: "100.25" };
+    await db.meterReading.create({ data: reading });
+    await assert.rejects(db.meterReading.create({ data: reading }), {
+      code: "P2002",
+    });
+    const contract = await db.contract.findFirstOrThrow({
+      where: { roomId: "old3" },
+    });
+    const signer = await db.contractTenant.findFirstOrThrow({
+      where: { contractId: contract.id },
+    });
+    await db.contractTenant.create({
+      data: {
+        contract: { connect: { id: contract.id } },
+        tenant: { create: { name: "Co-tenant" } },
+      },
+    });
+    assert.equal(await update("old3", "Dara", ""), 0);
+    const invoice = await db.invoice.create({
+      data: {
+        contractId: contract.id,
+        number: "I1",
+        issueDate: date,
+        dueDate: date,
+        total: "280.00",
+        items: { create: { description: "Rent", unitPrice: "280.00" } },
+      },
+    });
+    for (const [reference, amount] of [
+      ["p1", "150.25"],
+      ["p2", "129.75"],
+    ]) {
+      await db.payment.create({
+        data: {
+          tenantId: signer.tenantId,
+          reference,
+          amount,
+          status: "paid",
+          paidAt: date,
+          allocations: { create: { invoiceId: invoice.id, amount } },
+          receipt: { create: { number: "receipt-" + reference } },
+        },
+      });
+    }
+    const billed = await db.invoice.findUniqueOrThrow({
+      where: { id: invoice.id },
+      include: {
+        items: true,
+        allocations: { include: { payment: { include: { receipt: true } } } },
+      },
+    });
+    assert.equal(billed.items.length, 1);
+    assert.equal(billed.allocations.length, 2);
+    assert.ok(billed.allocations.every((a) => a.payment.receipt));
+    assert.ok(
+      billed.allocations[0].amount
+        .add(billed.allocations[1].amount)
+        .equals(billed.total),
+    );
+  });
+});

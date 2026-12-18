@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { cookies } from "next/headers";
-import "@fontsource-variable/kantumruy-pro";
+import { aptosStyles } from "@/frontend/fonts/aptos";
 import "@/frontend/styles/globals.css";
 import { ThemeProvider } from "@/frontend/providers/ThemeProvider";
 
@@ -15,6 +15,9 @@ export default async function Layout({
   const dark = (await cookies()).get("theme")?.value === "dark";
   return (
     <html lang={await getLocale()} data-theme={dark ? "dark" : "light"}>
+      <head>
+        <style>{await aptosStyles()}</style>
+      </head>
       <body>
         <NextIntlClientProvider>
           <ThemeProvider initialDark={dark}>{children}</ThemeProvider>

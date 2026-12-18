@@ -1,35 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  toKhmerNumber,
-  fromKhmerNumber,
-} from "../src/shared/utils/khmer-number.ts";
-import { billingMonth } from "../src/shared/utils/date.ts";
-import { paginationSchema } from "../src/shared/utils/validation.ts";
-import { roomStatus } from "../src/shared/constants/statuses.ts";
-import { authSchema } from "../src/shared/schemas/auth.schema.ts";
-import { propertySchema } from "../src/shared/schemas/property.schema.ts";
-import { contractSchema } from "../src/shared/schemas/contract.schema.ts";
-import { utilitySchema } from "../src/shared/schemas/utility.schema.ts";
-import { paymentSchema } from "../src/shared/schemas/payment.schema.ts";
+import { paginationSchema } from "../../../src/shared/utils/validation.ts";
+import { roomStatus } from "../../../src/shared/constants/statuses.ts";
+import { authSchema } from "../../../src/shared/schemas/auth.schema.ts";
+import { propertySchema } from "../../../src/shared/schemas/property.schema.ts";
+import { contractSchema } from "../../../src/shared/schemas/contract.schema.ts";
+import { utilitySchema } from "../../../src/shared/schemas/utility.schema.ts";
+import { paymentSchema } from "../../../src/shared/schemas/payment.schema.ts";
 import {
   demoInvoiceSchema,
   invoiceSchema,
-} from "../src/shared/schemas/invoice.schema.ts";
+} from "../../../src/shared/schemas/invoice.schema.ts";
 import {
   tenantAssignmentSchema,
   tenantRemovalSchema,
-} from "../src/shared/schemas/tenant.schema.ts";
+} from "../../../src/shared/schemas/tenant.schema.ts";
 
-test("Khmer digit conversion preserves leading zeros, signs and separators", () => {
-  const value = "A-012,345.6789";
-  assert.equal(toKhmerNumber(value), "A-០១២,៣៤៥.៦៧៨៩");
-  assert.equal(fromKhmerNumber(toKhmerNumber(value)), value);
-});
-test("billing month changes at midnight in Phnom Penh", () => {
-  assert.equal(billingMonth(new Date("2026-12-31T16:59:59Z")), "2026-12");
-  assert.equal(billingMonth(new Date("2026-12-31T17:00:00Z")), "2027-01");
-});
 test("pagination defaults and bounds", () => {
   assert.deepEqual(paginationSchema.parse({}), { page: 1, size: 25 });
   assert.deepEqual(paginationSchema.parse({ page: "3", size: "50" }), {

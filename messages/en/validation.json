@@ -1,0 +1,4 @@
+{
+  "error": "Could not save. Check the fields and use a unique unit name.",
+  "failed": "Could not update this unit. Refresh and try again."
+}

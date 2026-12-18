@@ -1,0 +1,13 @@
+{
+  "rooms": "Rooms",
+  "units": "Units",
+  "occupied": "Occupied",
+  "vacant": "Vacant",
+  "unit": "Unit",
+  "add": "Add unit",
+  "optional": "Leave blank for a vacant unit",
+  "search": "Search units or tenants",
+  "empty": "No matching units",
+  "all": "All units",
+  "noVacancy": "No vacant units. Add a unit on the dashboard first."
+}

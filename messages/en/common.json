@@ -1,0 +1,22 @@
+{
+  "brand": "Rental House",
+  "status": "Status",
+  "cancel": "Cancel",
+  "save": "Save",
+  "prev": "Previous",
+  "next": "Next",
+  "theme": "Dark mode",
+  "details": "Details",
+  "close": "Close",
+  "utilities": "Utilities",
+  "expenses": "Expenses",
+  "maintenance": "Maintenance",
+  "reports": "Reports",
+  "users": "Users",
+  "settings": "Settings",
+  "portal": "Tenant portal",
+  "pending": "This section is not available yet.",
+  "missing": "Page not found",
+  "unexpected": "Something went wrong",
+  "retry": "Try again"
+}

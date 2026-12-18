@@ -8,4 +8,5 @@ coverage/
 playwright-report/
 test-results/
 public/fonts/*.woff2
+src/frontend/fonts/aptos/*.woff2
 .pnpm-store/

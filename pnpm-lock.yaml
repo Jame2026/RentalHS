@@ -185,9 +185,6 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/kantumruy-pro':
-        specifier: 5.3.1
-        version: 5.3.1
       '@heroicons/react':
         specifier: 2.2.0
         version: 2.2.0(react@19.3.1)
@@ -422,9 +419,6 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
-  '@fontsource-variable/kantumruy-pro@5.3.1':
-    resolution: {integrity: sha512-BQ3R+iDAieuN+6zKaPMWetFL7iq3kcYZ2BWPceZOiecosqTuz4Yn6PUXw+QM7u6CBsPRfd0xh7t7IntJnXsmuQ==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -3187,8 +3181,6 @@ snapshots:
     dependencies:
       '@eslint/core': 0.17.0
       levn: 0.4.1
-
-  '@fontsource-variable/kantumruy-pro@5.3.1': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
 

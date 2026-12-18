@@ -1,25 +1,28 @@
 @font-face {
-  font-family: RentalAptos;
-  src:
-    local("Aptos"), local("Aptos Regular"), url("/fonts/Aptos-Regular.woff2");
+  font-family: "Kantumruy Pro";
+  src: url("../fonts/kantumruy-pro/KantumruyPro-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
-  font-family: RentalAptos;
-  src: local("Aptos SemiBold"), url("/fonts/Aptos-SemiBold.woff2");
+  font-family: "Kantumruy Pro";
+  src: url("../fonts/kantumruy-pro/KantumruyPro-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-display: swap;
 }
 body {
-  font-family: RentalAptos, "Kantumruy Pro Variable", Arial, sans-serif;
+  font-family: RentalAptos, Arial, "Kantumruy Pro", sans-serif;
+  font-weight: 400;
 }
 html:lang(km) body {
-  font-family: "Kantumruy Pro Variable", RentalAptos, sans-serif;
+  font-family: "Kantumruy Pro", RentalAptos, sans-serif;
 }
 h1,
 h2,
 h3,
+h4,
+h5,
+h6,
 button,
 .btn,
 label,
@@ -27,6 +30,8 @@ th {
   font-weight: 600;
 }
 input,
+select,
+textarea,
 td {
   font-weight: 400;
 }

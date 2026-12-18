@@ -1,1 +1,0 @@
-Optional licensed web fonts go here as Aptos-Regular.woff2 and Aptos-SemiBold.woff2.

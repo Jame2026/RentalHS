@@ -1,0 +1,9 @@
+{
+  "tenants": "Tenants",
+  "tenant": "Tenant",
+  "edit": "Edit tenant",
+  "assign": "Add tenant",
+  "remove": "Remove tenant",
+  "confirm": "Remove {tenant} from {unit}? The unit will become vacant.",
+  "noTenants": "No tenants found"
+}

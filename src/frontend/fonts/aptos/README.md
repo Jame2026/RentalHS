@@ -1,0 +1,1 @@
+Place web-licensed Aptos-Regular.woff2 (400) and Aptos-SemiBold.woff2 (600) here before building. The app checks each weight independently and prefers a locally installed face. These optional files are ignored by Git.
