@@ -26,16 +26,18 @@ import { downloadInvoice } from "../invoices/downloadInvoice";
 export default function Dashboard({
   initial,
   view,
+  initialStatus = "all",
 }: {
   initial: Rental[];
   view: "dashboard" | "rooms" | "invoices";
+  initialStatus?: string;
 }) {
   const t = useTranslations();
   const { demo } = useAuth();
   const { canManage } = usePermissions();
   const rows = useTenants(initial);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useState(initialStatus);
   const [selected, setSelected] = useState("");
   const [adding, setAdding] = useState(false);
   const [pdfError, setPdfError] = useState(false);

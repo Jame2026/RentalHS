@@ -21,7 +21,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "test:db": "node --test \"tests/integration/database/*.test.mjs\"",
+    "owner:setup": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prisma/owner-setup.ts",
+    "test:db": "node --test --test-concurrency=1 \"tests/integration/database/*.test.mjs\"",
     "db:push": "prisma db push",
     "pdf:install": "playwright install chromium"
   },
@@ -39,6 +40,7 @@
     "react-hook-form": "7.93.0",
     "react-is": "19.3.1",
     "recharts": "3.11.3",
+    "swagger-ui-dist": "^5.36.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -1,6 +1,10 @@
 "use client";
 import { useLocale } from "next-intl";
-export function LanguageSwitcher() {
+export function LanguageSwitcher({
+  className = "btn btn-ghost",
+}: {
+  className?: string;
+}) {
   const locale = useLocale();
   const next = locale === "en" ? "km" : "en";
   function switchLanguage() {
@@ -10,7 +14,12 @@ export function LanguageSwitcher() {
     window.location.assign(url.href);
   }
   return (
-    <button className="btn btn-ghost" onClick={switchLanguage}>
+    <button
+      type="button"
+      className={className}
+      lang={next}
+      onClick={switchLanguage}
+    >
       {next === "km" ? "ខ្មែរ" : "English"}
     </button>
   );

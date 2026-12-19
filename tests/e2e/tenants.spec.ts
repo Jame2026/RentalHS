@@ -1,8 +1,9 @@
 import { test, expect } from "../setup/browser";
-test("add a room, assign, edit and vacate it from the dashboard", async ({
+test("add a room, assign, edit and vacate it from the rooms page", async ({
   page,
 }) => {
-  await page.goto("/");
+  // The rooms page hosts unit management; "/" now opens the Khmer overview.
+  await page.goto("/en/rooms");
   await page.getByText(/Demo ·/).waitFor();
   await page.getByRole("button", { name: "Add unit" }).click();
   await page.locator('[name="unit"]').fill("C-301");

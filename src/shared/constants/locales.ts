@@ -1,3 +1,4 @@
 export const locales = ["en", "km"] as const;
 export type Locale = (typeof locales)[number];
-export const defaultLocale: Locale = "en";
+// Khmer-first: unprefixed visits land on the Khmer interface.
+export const defaultLocale: Locale = "km";

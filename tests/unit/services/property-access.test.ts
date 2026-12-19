@@ -1,15 +1,67 @@
-import { expect, test } from "vitest";
-import type { Principal } from "@/backend/auth/roles";
-import { requirePropertyAccess } from "@/backend/guards/require-property-access";
+import { describe, expect, test } from "vitest";
+import { authorize, permittedProperties } from "@/backend/auth/authorize";
+import type { Principal, PropertyRole } from "@/backend/auth/roles";
+import {
+  isPropertyRole,
+  permissionCodes,
+  rolePermissions,
+} from "@/shared/constants/permissions";
 
-const owner: Principal = { role: "owner", propertyId: "property-a" };
-
-test("the property guard allows access within the assigned property", () => {
-  expect(() => requirePropertyAccess(owner, "property-a")).not.toThrow();
+const actor = (entries: [string, PropertyRole][]): Principal => ({
+  userId: "user",
+  memberships: new Map(entries),
 });
 
-test("the property guard denies another property even for an owner", () => {
-  expect(() => requirePropertyAccess(owner, "property-b")).toThrow(
-    expect.objectContaining({ code: "FORBIDDEN" }),
-  );
+describe("property authorization", () => {
+  const managerA = actor([["property-a", "manager"]]);
+
+  test("a manager acts only within the assigned property", () => {
+    expect(authorize(managerA, "tenants:read", "property-a")).toBe(true);
+    expect(authorize(managerA, "tenants:update", "property-a")).toBe(true);
+    for (const permission of permissionCodes)
+      expect(authorize(managerA, permission, "property-b")).toBe(false);
+  });
+
+  test("staff handle intake but cannot generate invoices", () => {
+    const staff = actor([["property-a", "staff"]]);
+    expect(authorize(staff, "tenants:update", "property-a")).toBe(true);
+    expect(authorize(staff, "rooms:create", "property-a")).toBe(false);
+    expect(authorize(staff, "invoices:generate", "property-a")).toBe(false);
+  });
+
+  test("an owner holds every permission, but only in owned properties", () => {
+    const owner = actor([["property-a", "owner"]]);
+    for (const permission of permissionCodes) {
+      expect(authorize(owner, permission, "property-a")).toBe(true);
+      expect(authorize(owner, permission, "property-b")).toBe(false);
+    }
+  });
+
+  test("a user without memberships is denied everywhere", () => {
+    const nobody = actor([]);
+    expect(authorize(nobody, "rooms:read", "property-a")).toBe(false);
+    expect(permittedProperties(nobody, "rooms:read")).toEqual([]);
+  });
+
+  test("permitted properties follow each membership's role", () => {
+    const mixed = actor([
+      ["property-c", "staff"],
+      ["property-a", "manager"],
+    ]);
+    expect(permittedProperties(mixed, "tenants:read")).toEqual([
+      "property-a",
+      "property-c",
+    ]);
+    expect(permittedProperties(mixed, "invoices:generate")).toEqual([
+      "property-a",
+    ]);
+  });
+
+  test("every role grant names a known permission", () => {
+    for (const grants of Object.values(rolePermissions))
+      for (const permission of grants)
+        expect(permissionCodes).toContain(permission);
+    expect(isPropertyRole("manager")).toBe(true);
+    expect(isPropertyRole("super_admin")).toBe(false);
+  });
 });

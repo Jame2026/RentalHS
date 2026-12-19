@@ -4,10 +4,11 @@ import { requirePermission } from "../../guards/require-permission";
 import { handleRequest } from "../../errors/error-handler";
 import { AppError } from "../../errors/app-error";
 import { readJson } from "../../lib/response";
+import { application } from "../../config/application";
 import { rentals } from "./room.repository";
 export function createRoom(request: Request) {
   return handleRequest(async () => {
-    await requirePermission("rooms:create");
+    await requirePermission("rooms:create", application.propertyId);
     const result = roomSchema.safeParse(await readJson(request));
     if (!result.success) throw new AppError("INVALID_INPUT");
     try {

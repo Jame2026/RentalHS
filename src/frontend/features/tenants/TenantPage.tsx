@@ -17,14 +17,15 @@ type Props = {
   initial: TenantAssignment[];
   mode: "list" | "create" | "details" | "edit";
   id?: string;
+  initialQuery?: string;
 };
 
-export function TenantPage({ initial, mode, id }: Props) {
+export function TenantPage({ initial, mode, id, initialQuery = "" }: Props) {
   const rows = useTenants(initial);
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [unit, setUnit] = useState("");
   const [removing, setRemoving] = useState(false);
   const base = `/${locale}/tenants`;

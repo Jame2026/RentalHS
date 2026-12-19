@@ -18,7 +18,9 @@ export default async function Layout({
       <head>
         <style>{await aptosStyles()}</style>
       </head>
-      <body>
+      {/* Browser extensions add attributes to <body> before hydration. This
+          ignores only <body>'s own attributes, not its children. */}
+      <body suppressHydrationWarning>
         <NextIntlClientProvider>
           <ThemeProvider initialDark={dark}>{children}</ThemeProvider>
         </NextIntlClientProvider>

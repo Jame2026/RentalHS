@@ -10,12 +10,12 @@ export function ThemeSwitcher() {
   const Icon = dark ? SunIcon : MoonIcon;
   return (
     <Button
-      className="btn-ghost btn-circle"
+      className="btn-ghost btn-square btn-sm"
       aria-label={t("theme")}
       aria-pressed={dark}
       onClick={toggle}
     >
-      <Icon className="size-5" />
+      <Icon aria-hidden="true" className="size-5" />
     </Button>
   );
 }

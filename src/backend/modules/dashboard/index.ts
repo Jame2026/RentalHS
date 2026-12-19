@@ -1,18 +1,25 @@
 import { redirect } from "next/navigation";
 import { getLocale } from "next-intl/server";
-import { getSession } from "../../auth/session";
+import { getAccountSession } from "../../auth/session";
 import { application } from "../../config/application";
-import { requirePermission } from "../../guards/require-permission";
+import { permittedProperties } from "../../auth/authorize";
+import { requireAuth } from "../../guards/require-auth";
+import { requireScope } from "../../guards/require-permission";
 import { rentals } from "../rooms/room.repository";
 import { sample } from "./sample";
+
+// Rooms in every property where the user may read rooms.
+export { getDashboardData } from "./dashboard.service";
+
 export async function loadRentals() {
   if (application.demo) return sample;
-  await requirePermission("rooms:read");
-  return rentals.list();
+  return rentals.list(await requireScope("rooms:read"));
 }
 
+// Pages show an empty list, not an error, to a user without memberships yet.
 export async function getOwnerRentals() {
-  if (!application.demo && !(await getSession()))
-    redirect(`/${await getLocale()}/login`);
-  return loadRentals();
+  if (application.demo) return sample;
+  if (!(await getAccountSession())) redirect(`/${await getLocale()}/login`);
+  const actor = await requireAuth();
+  return rentals.list(permittedProperties(actor, "rooms:read"));
 }

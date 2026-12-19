@@ -11,11 +11,26 @@
   font-display: swap;
 }
 body {
-  font-family: RentalAptos, Arial, "Kantumruy Pro", sans-serif;
+  font-family: RentalAptos, system-ui, Arial, "Kantumruy Pro", sans-serif;
   font-weight: 400;
+  font-size: 14px;
+  line-height: 1.5;
 }
+/* Khmer marks sit above and below the line, so give them extra room. */
 html:lang(km) body {
-  font-family: "Kantumruy Pro", RentalAptos, sans-serif;
+  font-family: "Kantumruy Pro", RentalAptos, system-ui, sans-serif;
+  line-height: 1.7;
+}
+html:lang(km) .khmer-safe,
+html:lang(km) .btn,
+html:lang(km) .input,
+html:lang(km) .select {
+  line-height: 1.7;
+}
+/* English section labels are uppercase. Khmer has no case, so keep it natural. */
+html:lang(en) .caps {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 h1,
 h2,

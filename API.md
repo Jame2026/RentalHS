@@ -5,7 +5,7 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | Method | Path | Purpose |
 |---|---|---|
 | POST | /auth/forgot-password | Accept email and return 202 regardless of account eligibility |
-| POST | /auth/reset-password | Consume token and set a 15–128 character password, revoking all sessions (204). Invalid or expired links return 400 |
+| POST | /auth/reset-password | Consume token and set a 6–128 character password, revoking all sessions (204). Invalid or expired links return 400 |
 | POST | /users/{id}/disable | Super administrator disables another account, revoking sessions and reset links. Repeated requests return 204 |
 | GET, POST | /properties | List accessible properties or create one |
 | GET, POST | /rooms | Filter inventory or create a room |
@@ -14,8 +14,13 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | POST | /contracts | Validate occupancy and create a contract |
 | POST | /contracts/{id}/deposits | Post a deposit entry |
 | POST | /meters/{id}/readings | Record date, reading and evidence |
-| POST | /invoices/generate | Create monthly drafts by property and period |
-| POST | /invoices/{id}/issue | Freeze charges and assign a number |
+| GET | /billing/summary, /billing/contracts | Period totals and billable contracts with calculated charges. Query: period=YYYY-MM, optional propertyId |
+| POST | /billing/preview | Calculate statements for chosen contracts without saving |
+| POST | /billing/generate | Issue one regular invoice per contract and month. Each contract sends the previewed expectedTotalMinor; a moved amount is skipped as changed |
+| GET | /billing/history | Recent billing runs within the caller's properties |
+| POST | /billing/overdue/preview, /billing/overdue/apply | List overdue invoices and apply the approved penalty rule once per invoice and month. Apply returns 409 without an approved rule |
+| GET, PATCH | /billing/automation | Read or change the automation schedule. Changing needs billing:configure |
+| POST | /invoices/{id}/issue | Freeze charges and assign a number (planned; generated invoices are issued directly) |
 | GET | /invoices/{id}/pdf | Download an authorized copy |
 | POST | /payments | Record a payment and its allocations |
 | POST | /payments/{id}/reversals | Correct a posted payment with a reason |
@@ -45,7 +50,7 @@ Return 201 on creation. A matching retry returns the saved result. Reject change
 
 ## Errors and pagination
 
-Use 401 for missing authentication, 403 for denied actions, 404 for absent or out-of-scope records, 409 for conflicting state and 422 for invalid fields. Translate stable codes in the UI.
+Use 401 for missing authentication, 403 for denied actions (including a permission the caller holds in no property), 404 for absent or out-of-scope records such as another property’s tenant, 409 for conflicting state and 422 for invalid fields. Translate stable codes in the UI.
 
 ```json
 {"success":false,"error":{"code":"ALLOCATION_EXCEEDS_BALANCE","field":"allocations"}}

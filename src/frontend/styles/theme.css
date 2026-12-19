@@ -3,15 +3,29 @@ body {
   color: var(--color-base-content);
   min-height: 100vh;
 }
-html[data-theme="light"] body {
-  background: #f5f7f9;
-  color: #172f39;
-}
-.btn-primary {
-  background: #08776c;
-  color: white;
-  border: 0;
-}
 .panel {
-  @apply rounded-2xl bg-base-100 border border-base-300 shadow-sm;
+  @apply rounded-xl bg-base-100 border border-base-300 shadow-card;
+}
+.btn-payment {
+  --btn-color: var(--color-payment);
+  --btn-fg: #ffffff;
+}
+.btn-payment:hover {
+  --btn-color: var(--color-payment-hover);
+}
+html[data-theme="dark"] {
+  --color-secondary-text: #94a3b8;
+  --color-tint-primary: rgb(79 70 229 / 0.18);
+  --color-tint-success: rgb(16 185 129 / 0.16);
+  --color-tint-warning: rgb(245 158 11 / 0.16);
+  --color-tint-error: rgb(239 68 68 / 0.16);
+  --color-chart-billed: #818cf8;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

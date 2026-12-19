@@ -1,0 +1,43 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { isActive, type NavItem } from "../../lib/navigation";
+
+export function SidebarItem({
+  item,
+  collapsed,
+  onNavigate,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const active = isActive(usePathname(), locale, item.href);
+  const Icon = item.icon;
+  const label = t(item.label);
+  return (
+    <li>
+      <Link
+        href={`/${locale}${item.href}`}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        title={collapsed ? label : undefined}
+        className={`flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          collapsed ? "justify-center" : ""
+        } ${
+          active
+            ? "bg-sidebar-active font-semibold text-white"
+            : "text-sidebar-text hover:bg-sidebar-hover hover:text-white"
+        }`}
+      >
+        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        <span className={collapsed ? "sr-only" : "truncate khmer-safe"}>
+          {label}
+        </span>
+      </Link>
+    </li>
+  );
+}

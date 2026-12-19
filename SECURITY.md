@@ -10,7 +10,7 @@
 | Staff | Assigned properties and explicit grants | Readings, tenant intake and permitted collections |
 | Tenant | Own linked records | Personal documents, receipts and repair requests |
 
-Deny unassigned actions. Resolve current membership on the server for pages, exports, downloads, jobs and API requests. Verify every child record belongs to the allowed scope. Restrict identity-document viewing to explicitly authorized personnel.
+Owner, manager and staff apply per property through memberships. Owners hold every permission. Managers hold all but billing:configure. Staff hold rooms:read, tenants:read and tenants:update, so they see no invoices or billing totals. Super Admin grants no property data by itself. The role grants live in [src/shared/constants/permissions.ts](src/shared/constants/permissions.ts) and the seed mirrors them into role_permissions. Deny unassigned actions. Resolve current membership on the server for pages, exports, downloads, jobs and API requests. Verify every child record belongs to the allowed scope. Restrict identity-document viewing to explicitly authorized personnel.
 
 ## Controls to implement
 

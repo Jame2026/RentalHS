@@ -1,7 +1,7 @@
 import { getTranslations, getLocale } from "next-intl/server";
 import Link from "next/link";
 import { AuthButton } from "@/frontend/features/auth/AuthButton";
-import { DashboardLayout } from "@/frontend/components/layouts/DashboardLayout";
+import { AuthLayout } from "@/frontend/components/layouts/AuthLayout";
 import { application } from "@/backend/config/application";
 import { getAccountSession } from "@/backend/auth/session";
 import { PasswordForm } from "@/frontend/features/auth/PasswordForm";
@@ -10,15 +10,13 @@ export default async function Login() {
   const locale = await getLocale();
   const session = await getAccountSession();
   return (
-    <DashboardLayout signedIn={!!session}>
+    <AuthLayout signedIn={!!session}>
       <section className="panel max-w-md mx-auto p-8 grid gap-5">
         <h1 className="text-2xl">{t("brand")}</h1>
-        {application.demo || session?.user?.id === application.ownerId ? (
+        {application.demo || session ? (
           <Link className="btn btn-primary" href={`/${locale}/dashboard`}>
             {t("dashboard")}
           </Link>
-        ) : session ? (
-          <p>{t("noDashboard")}</p>
         ) : (
           <>
             <PasswordForm mode="signIn" />
@@ -29,6 +27,6 @@ export default async function Login() {
           {t("forgot")}
         </Link>
       </section>
-    </DashboardLayout>
+    </AuthLayout>
   );
 }

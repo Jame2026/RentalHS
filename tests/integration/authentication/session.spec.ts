@@ -29,6 +29,22 @@ test("signed-out API callers cannot read or change owner data", async ({
     ["PATCH", "tenants/1"],
     ["DELETE", "tenants/1"],
     ["POST", "invoices"],
+    ["GET", "invoices/1/pdf"],
+    ["GET", "billing/summary"],
+    ["GET", "billing/contracts?period=2026-11"],
+    ["POST", "billing/preview"],
+    ["POST", "billing/generate"],
+    ["GET", "billing/history"],
+    ["POST", "billing/overdue/preview"],
+    ["POST", "billing/overdue/apply"],
+    ["GET", "billing/automation"],
+    ["PATCH", "billing/automation"],
+    ["GET", "tenants/1/ledger"],
+    ["GET", "tenants/1/ledger/summary"],
+    ["GET", "tenants/1/ledger/entry-1"],
+    ["GET", "tenants/1/ledger/export/csv"],
+    ["GET", "tenants/1/ledger/export/pdf"],
+    ["POST", "payments"],
   ]) {
     const response = await request.fetch("/api/v1/" + path, { method });
     expect(response.status(), path).toBe(401);

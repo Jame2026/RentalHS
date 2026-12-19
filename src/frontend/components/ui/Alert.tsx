@@ -1,7 +1,22 @@
 import type { ComponentProps } from "react";
 
-export function Alert({ className = "", ...props }: ComponentProps<"div">) {
+const tones = {
+  error: "alert-error",
+  success: "alert-success",
+  info: "alert-info",
+} as const;
+
+// Errors interrupt screen readers; success and info are announced politely.
+export function Alert({
+  className = "",
+  tone = "error",
+  ...props
+}: ComponentProps<"div"> & { tone?: keyof typeof tones }) {
   return (
-    <div role="alert" className={`alert alert-error ${className}`} {...props} />
+    <div
+      role={tone === "error" ? "alert" : "status"}
+      className={`alert alert-soft ${tones[tone]} ${className}`}
+      {...props}
+    />
   );
 }

@@ -38,6 +38,53 @@ enum InvoiceStatus {
   voided
 }
 
+enum PaymentMethod {
+  cash
+  aba
+  acleda
+  wing
+  khqr
+  bank
+  other
+}
+
+enum LedgerEntryType {
+  deposit_required
+  deposit_received
+  deposit_refund
+  deposit_release
+  advance_payment
+  rent
+  electricity
+  water
+  fee
+  additional_charge
+  penalty
+  discount
+  payment
+  refund
+  debit_adjustment
+  credit_adjustment
+  payment_reversal
+  invoice_reversal
+}
+
+enum ChargeKind {
+  charge
+  discount
+}
+
+enum InvoiceItemKind {
+  rent
+  fee
+  electricity
+  water
+  charge
+  discount
+  penalty
+  other
+}
+
 enum MaintenanceStatus {
   open
   in_progress
@@ -46,23 +93,28 @@ enum MaintenanceStatus {
 }
 
 model User {
-  id            String               @id @default(cuid())
-  name          String?
-  email         String?              @unique
-  emailVerified DateTime?            @map("email_verified")
-  passwordHash  String?              @map("password_hash")
-  disabledAt    DateTime?            @map("disabled_at")
-  image         String?
-  accounts      Account[]
-  sessions      Session[]
-  roles         UserRole[]
-  properties    Property[]
-  tenant        Tenant?
-  notifications Notification[]
-  auditLogs     AuditLog[]
-  requests      MaintenanceRequest[]
-  createdAt     DateTime             @default(now()) @map("created_at")
-  updatedAt     DateTime             @default(now()) @updatedAt @map("updated_at")
+  id               String               @id @default(cuid())
+  name             String?
+  email            String?              @unique
+  emailVerified    DateTime?            @map("email_verified")
+  phone            String?
+  passwordHash     String?              @map("password_hash")
+  disabledAt       DateTime?            @map("disabled_at")
+  image            String?
+  accounts         Account[]
+  sessions         Session[]
+  roles            UserRole[]
+  memberships      Membership[]
+  properties       Property[]
+  tenant           Tenant?
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  requests         MaintenanceRequest[]
+  approvedCharges  TenantCharge[]
+  recordedPayments Payment[]            @relation("PaymentRecorder")
+  ledgerEntries    TenantLedgerEntry[]
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @default(now()) @updatedAt @map("updated_at")
 
   @@map("users")
 }
@@ -126,6 +178,7 @@ model Role {
   name        String
   permissions RolePermission[]
   users       UserRole[]
+  memberships Membership[]
   createdAt   DateTime         @default(now()) @map("created_at")
 
   @@map("roles")
@@ -165,19 +218,37 @@ model UserRole {
 }
 
 model Property {
-  id        String        @id @default(cuid())
-  ownerId   String        @map("owner_id")
-  owner     User          @relation(fields: [ownerId], references: [id])
-  name      String
-  address   String?
-  floors    Floor[]
-  rates     UtilityRate[]
-  expenses  Expense[]
-  createdAt DateTime      @default(now()) @map("created_at")
-  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at")
+  id          String              @id @default(cuid())
+  ownerId     String              @map("owner_id")
+  owner       User                @relation(fields: [ownerId], references: [id])
+  name        String
+  address     String?
+  floors      Floor[]
+  rates       UtilityRate[]
+  expenses    Expense[]
+  memberships Membership[]
+  ledger      TenantLedgerEntry[]
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at")
 
   @@index([ownerId])
   @@map("properties")
+}
+
+// One property role per user and property. Platform roles stay in user_roles.
+model Membership {
+  userId     String   @map("user_id")
+  propertyId String   @map("property_id")
+  roleId     String   @map("role_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId], references: [id])
+  role       Role     @relation(fields: [roleId], references: [id])
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@id([userId, propertyId])
+  @@index([propertyId])
+  @@index([roleId])
+  @@map("memberships")
 }
 
 model Floor {
@@ -223,17 +294,18 @@ model Room {
 }
 
 model Tenant {
-  id        String           @id @default(cuid())
-  userId    String?          @unique @map("user_id")
-  user      User?            @relation(fields: [userId], references: [id])
+  id        String              @id @default(cuid())
+  userId    String?             @unique @map("user_id")
+  user      User?               @relation(fields: [userId], references: [id])
   name      String
   phone     String?
   email     String?
   documents TenantDocument[]
   contracts ContractTenant[]
   payments  Payment[]
-  createdAt DateTime         @default(now()) @map("created_at")
-  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at")
+  ledger    TenantLedgerEntry[]
+  createdAt DateTime            @default(now()) @map("created_at")
+  updatedAt DateTime            @default(now()) @updatedAt @map("updated_at")
 
   @@map("tenants")
 }
@@ -251,19 +323,22 @@ model TenantDocument {
 }
 
 model Contract {
-  id        String           @id @default(cuid())
-  roomId    String           @map("room_id")
-  room      Room             @relation(fields: [roomId], references: [id])
-  startDate DateTime         @map("start_date") @db.Date
-  endDate   DateTime?        @map("end_date") @db.Date
-  status    ContractStatus   @default(draft)
-  rent      Decimal          @db.Decimal(18, 2)
-  currency  Currency         @default(USD)
+  id        String              @id @default(cuid())
+  roomId    String              @map("room_id")
+  room      Room                @relation(fields: [roomId], references: [id])
+  startDate DateTime            @map("start_date") @db.Date
+  endDate   DateTime?           @map("end_date") @db.Date
+  status    ContractStatus      @default(draft)
+  rent      Decimal             @db.Decimal(18, 2)
+  currency  Currency            @default(USD)
   tenants   ContractTenant[]
   deposits  Deposit[]
   invoices  Invoice[]
-  createdAt DateTime         @default(now()) @map("created_at")
-  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at")
+  fees      ContractFee[]
+  charges   TenantCharge[]
+  ledger    TenantLedgerEntry[]
+  createdAt DateTime            @default(now()) @map("created_at")
+  updatedAt DateTime            @default(now()) @updatedAt @map("updated_at")
 
   @@index([roomId, status])
   @@map("contracts")
@@ -283,15 +358,55 @@ model ContractTenant {
   @@map("contract_tenants")
 }
 
+// Recurring monthly service charges such as internet or garbage collection.
+model ContractFee {
+  id          String    @id @default(cuid())
+  contractId  String    @map("contract_id")
+  contract    Contract  @relation(fields: [contractId], references: [id])
+  description String
+  amountMinor BigInt    @map("amount_minor")
+  currency    Currency  @default(USD)
+  startsOn    DateTime? @map("starts_on") @db.Date
+  endsOn      DateTime? @map("ends_on") @db.Date
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([contractId])
+  @@map("contract_fees")
+}
+
+// One-off charges or discounts for a billing period. Only approved rows bill.
+model TenantCharge {
+  id           String     @id @default(cuid())
+  contractId   String     @map("contract_id")
+  contract     Contract   @relation(fields: [contractId], references: [id])
+  period       DateTime   @db.Date
+  kind         ChargeKind @default(charge)
+  description  String
+  amountMinor  BigInt     @map("amount_minor")
+  currency     Currency   @default(USD)
+  approvedAt   DateTime?  @map("approved_at")
+  approvedById String?    @map("approved_by_id")
+  approvedBy   User?      @relation(fields: [approvedById], references: [id])
+  invoiceId    String?    @map("invoice_id")
+  invoice      Invoice?   @relation(fields: [invoiceId], references: [id])
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@index([contractId, period])
+  @@index([approvedById])
+  @@index([invoiceId])
+  @@map("tenant_charges")
+}
+
 model Deposit {
-  id         String    @id @default(cuid())
-  contractId String    @map("contract_id")
-  contract   Contract  @relation(fields: [contractId], references: [id])
-  amount     Decimal   @db.Decimal(18, 2)
-  currency   Currency  @default(USD)
-  receivedAt DateTime  @default(now()) @map("received_at")
-  returnedAt DateTime? @map("returned_at")
-  createdAt  DateTime  @default(now()) @map("created_at")
+  id         String              @id @default(cuid())
+  contractId String              @map("contract_id")
+  contract   Contract            @relation(fields: [contractId], references: [id])
+  amount     Decimal             @db.Decimal(18, 2)
+  currency   Currency            @default(USD)
+  receivedAt DateTime            @default(now()) @map("received_at")
+  returnedAt DateTime?           @map("returned_at")
+  ledger     TenantLedgerEntry[]
+  createdAt  DateTime            @default(now()) @map("created_at")
 
   @@index([contractId])
   @@map("deposits")
@@ -312,13 +427,16 @@ model UtilityRate {
 }
 
 model Meter {
-  id        String         @id @default(cuid())
-  roomId    String         @map("room_id")
-  room      Room           @relation(fields: [roomId], references: [id])
-  serial    String         @unique
-  utility   UtilityKind
-  readings  MeterReading[]
-  createdAt DateTime       @default(now()) @map("created_at")
+  id          String         @id @default(cuid())
+  roomId      String         @map("room_id")
+  room        Room           @relation(fields: [roomId], references: [id])
+  serial      String         @unique
+  utility     UtilityKind
+  // A replacement meter is a new row; the old one records its removal date.
+  installedOn DateTime?      @map("installed_on") @db.Date
+  removedOn   DateTime?      @map("removed_on") @db.Date
+  readings    MeterReading[]
+  createdAt   DateTime       @default(now()) @map("created_at")
 
   @@index([roomId])
   @@map("meters")
@@ -336,51 +454,77 @@ model MeterReading {
   @@map("meter_readings")
 }
 
+// A regular monthly invoice has a period; the unique key allows one per
+// contract and month. Adjustments leave period empty.
 model Invoice {
-  id          String              @id @default(cuid())
-  contractId  String              @map("contract_id")
-  contract    Contract            @relation(fields: [contractId], references: [id])
-  number      String              @unique
-  issueDate   DateTime            @map("issue_date") @db.Date
-  dueDate     DateTime            @map("due_date") @db.Date
-  currency    Currency            @default(USD)
-  total       Decimal             @db.Decimal(18, 2)
-  status      InvoiceStatus       @default(draft)
-  items       InvoiceItem[]
-  allocations PaymentAllocation[]
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at")
+  id               String              @id @default(cuid())
+  contractId       String              @map("contract_id")
+  contract         Contract            @relation(fields: [contractId], references: [id])
+  number           String              @unique
+  period           DateTime?           @db.Date
+  issueDate        DateTime            @map("issue_date") @db.Date
+  dueDate          DateTime            @map("due_date") @db.Date
+  currency         Currency            @default(USD)
+  totalMinor       BigInt              @map("total_minor")
+  exchangeRate     Decimal?            @map("exchange_rate") @db.Decimal(20, 8)
+  exchangeRateDate DateTime?           @map("exchange_rate_date") @db.Date
+  snapshot         Json?
+  status           InvoiceStatus       @default(draft)
+  items            InvoiceItem[]
+  allocations      PaymentAllocation[]
+  charges          TenantCharge[]
+  ledger           TenantLedgerEntry[]
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @default(now()) @updatedAt @map("updated_at")
 
+  @@unique([contractId, period])
   @@index([contractId, issueDate])
+  @@index([status, dueDate])
   @@map("invoices")
 }
 
 model InvoiceItem {
-  id          String   @id @default(cuid())
-  invoiceId   String   @map("invoice_id")
-  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+  id          String          @id @default(cuid())
+  invoiceId   String          @map("invoice_id")
+  invoice     Invoice         @relation(fields: [invoiceId], references: [id])
+  kind        InvoiceItemKind @default(other)
   description String
-  quantity    Decimal  @default(1) @db.Decimal(18, 4)
-  unitPrice   Decimal  @map("unit_price") @db.Decimal(18, 6)
-  createdAt   DateTime @default(now()) @map("created_at")
+  quantity    Decimal         @default(1) @db.Decimal(18, 4)
+  unitPrice   Decimal         @map("unit_price") @db.Decimal(18, 6)
+  // Amount in the invoice currency after rounding and conversion.
+  amountMinor BigInt          @default(0) @map("amount_minor")
+  // Duplicate guard for generated lines such as a monthly penalty.
+  sourceKey   String?         @map("source_key")
+  snapshot    Json?
+  createdAt   DateTime        @default(now()) @map("created_at")
 
+  @@unique([invoiceId, sourceKey])
   @@index([invoiceId])
   @@map("invoice_items")
 }
 
 model Payment {
-  id          String              @id @default(cuid())
-  tenantId    String              @map("tenant_id")
-  tenant      Tenant              @relation(fields: [tenantId], references: [id])
-  amount      Decimal             @db.Decimal(18, 2)
-  currency    Currency            @default(USD)
-  status      PaymentStatus       @default(pending)
-  reference   String?             @unique
-  paidAt      DateTime?           @map("paid_at")
-  allocations PaymentAllocation[]
-  receipt     Receipt?
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at")
+  id           String              @id @default(cuid())
+  // PAY-YYYY-000001 from payment_number_seq.
+  number       String?             @unique
+  tenantId     String              @map("tenant_id")
+  tenant       Tenant              @relation(fields: [tenantId], references: [id])
+  amount       Decimal             @db.Decimal(18, 2)
+  currency     Currency            @default(USD)
+  status       PaymentStatus       @default(pending)
+  reference    String?             @unique
+  method       PaymentMethod       @default(cash)
+  notes        String?
+  // Client-generated key; a resubmitted form returns the first payment.
+  requestKey   String?             @unique @map("request_key")
+  recordedById String?             @map("recorded_by_id")
+  recordedBy   User?               @relation("PaymentRecorder", fields: [recordedById], references: [id])
+  paidAt       DateTime?           @map("paid_at")
+  allocations  PaymentAllocation[]
+  receipt      Receipt?
+  ledger       TenantLedgerEntry[]
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @default(now()) @updatedAt @map("updated_at")
 
   @@index([tenantId])
   @@map("payments")
@@ -517,6 +661,53 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([userId, createdAt])
   @@map("audit_logs")
+}
+
+// Append-only tenant account history. A trigger rejects updates and deletes;
+// corrections are new entries linked through reversalOfId. Exactly one of
+// debit and credit is positive. The idempotency key makes each source post once.
+model TenantLedgerEntry {
+  id              String             @id @default(cuid())
+  propertyId      String             @map("property_id")
+  property        Property           @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  tenantId        String             @map("tenant_id")
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  contractId      String?            @map("contract_id")
+  contract        Contract?          @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  invoiceId       String?            @map("invoice_id")
+  invoice         Invoice?           @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  paymentId       String?            @map("payment_id")
+  payment         Payment?           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  depositId       String?            @map("deposit_id")
+  deposit         Deposit?           @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  type            LedgerEntryType    @map("transaction_type")
+  transactionDate DateTime           @map("transaction_date") @db.Date
+  postingSequence BigInt             @default(autoincrement()) @map("posting_sequence")
+  description     String
+  details         Json?
+  reference       String?            @map("reference_number")
+  currency        Currency
+  debitMinor      BigInt             @default(0) @map("debit_minor")
+  creditMinor     BigInt             @default(0) @map("credit_minor")
+  sourceType      String             @map("source_type")
+  sourceId        String             @map("source_id")
+  sourceLineId    String?            @map("source_line_id")
+  idempotencyKey  String             @unique @map("idempotency_key")
+  reversalOfId    String?            @unique @map("reversal_of_id")
+  reversalOf      TenantLedgerEntry? @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy      TenantLedgerEntry? @relation("LedgerReversal")
+  createdById     String?            @map("created_by")
+  createdBy       User?              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  @@index([tenantId, currency, transactionDate, postingSequence])
+  @@index([propertyId])
+  @@index([contractId])
+  @@index([invoiceId])
+  @@index([paymentId])
+  @@index([depositId])
+  @@index([createdById])
+  @@map("tenant_ledger_entries")
 }
 
 model ExchangeRate {

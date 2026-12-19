@@ -2,8 +2,11 @@ import type { Locale } from "../shared/constants/locales";
 
 export const sections = [
   "common",
+  "shell",
   "auth",
   "dashboard",
+  "billing",
+  "tenant-ledger",
   "properties",
   "rooms",
   "tenants",

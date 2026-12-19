@@ -4,10 +4,24 @@ import { withTestDatabase } from "../../setup/database.mjs";
 import { createRentalStore } from "../../../src/backend/database/rentals.ts";
 
 import { verifyAuthentication } from "../../setup/authentication.mjs";
+import { verifyAuthorization } from "../../setup/authorization.mjs";
+
+async function ownerMembership(db) {
+  const rows = await db.membership.findMany({
+    select: {
+      userId: true,
+      propertyId: true,
+      role: { select: { code: true } },
+    },
+  });
+  assert.deepEqual(rows, [
+    { userId: "default-owner", propertyId: "default", role: { code: "owner" } },
+  ]);
+}
 async function verifyFresh(db, url) {
   const tables =
     await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-  assert.equal(tables.length, 35);
+  assert.equal(tables.length, 39);
   assert.equal(await db.authThrottle.count(), 0);
   const owner = await db.user.findUniqueOrThrow({
     where: { id: "default-owner" },
@@ -17,26 +31,26 @@ async function verifyFresh(db, url) {
   assert.equal(await db.property.count(), 1);
   assert.equal(await db.room.count(), 0);
   assert.equal(await db.tenant.count(), 0);
-  assert.equal(await db.rolePermission.count(), 4);
+  assert.equal(await db.rolePermission.count(), 20);
+  await ownerMembership(db);
   await verifyAuthentication(db, url);
+  await verifyAuthorization(db, url);
 }
 
 test("PostgreSQL migrations, seed reruns, concurrent assignments and billing relationships", async () => {
   await withTestDatabase(verifyFresh, async (db) => {
     const tables =
       await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-    assert.equal(tables.length, 35);
-    assert.equal(await db.userRole.count(), 1);
-    assert.equal(await db.rolePermission.count(), 4);
+    assert.equal(tables.length, 39);
+    assert.equal(await db.userRole.count(), 0);
+    await ownerMembership(db);
+    assert.equal(await db.rolePermission.count(), 20);
     assert.equal(await db.setting.count(), 3);
     assert.equal(await db.tenant.count(), 2);
-    const scope = {
-      propertyId: "default",
-      ownerId: "default-owner",
-      floorId: "default-floor",
-    };
+    const scope = { propertyId: "default", floorId: "default-floor" };
     const store = createRentalStore(db, scope);
-    assert.deepEqual(await store.list(), [
+    const own = ["default"];
+    assert.deepEqual(await store.list(own), [
       { id: "old1", unit: "A", tenant: "Dara", rent: 250 },
       { id: "old2", unit: "B", tenant: "", rent: 180 },
       { id: "old3", unit: "C", tenant: "Dara", rent: 280 },
@@ -45,19 +59,21 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
       where: { roomId: "old1" },
     });
     assert.equal(original.startDate.toISOString().slice(0, 10), "2026-02-01");
-    assert.deepEqual(
-      await createRentalStore(db, { ...scope, ownerId: "other" }).list(),
-      [],
-    );
+    assert.deepEqual(await store.list(["other"]), []);
+    assert.equal(await store.find("old1", ["other"]), null);
     const room = await store.create({ unit: "D", tenant: "Lin", rent: 350 });
-    assert.equal((await store.find(room.id)).tenant, "Lin");
-    const update = (id, previous, tenant) =>
-      store.changeTenant({ where: { id, tenant: previous }, data: { tenant } });
+    assert.equal((await store.find(room.id, own)).tenant, "Lin");
+    const update = (id, previous, tenant, propertyIds = own) =>
+      store.changeTenant(
+        { where: { id, tenant: previous }, data: { tenant } },
+        propertyIds,
+      );
+    assert.equal(await update("old1", "Dara", "Outsider", ["other"]), 0);
     assert.equal(await update("old1", "Dara", "Dara S"), 1);
     assert.equal(await update("old1", "Dara", "stale"), 0);
-    assert.equal((await store.find("old3")).tenant, "Dara");
+    assert.equal((await store.find("old3", own)).tenant, "Dara");
     assert.equal(await update("old1", "Dara S", ""), 1);
-    assert.equal((await store.find("old1")).tenant, "");
+    assert.equal((await store.find("old1", own)).tenant, "");
     assert.equal(
       (await db.contract.findUniqueOrThrow({ where: { id: original.id } }))
         .status,
@@ -100,7 +116,7 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
         number: "I1",
         issueDate: date,
         dueDate: date,
-        total: "280.00",
+        totalMinor: 28000n,
         items: { create: { description: "Rent", unitPrice: "280.00" } },
       },
     });
@@ -130,10 +146,12 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
     assert.equal(billed.items.length, 1);
     assert.equal(billed.allocations.length, 2);
     assert.ok(billed.allocations.every((a) => a.payment.receipt));
-    assert.ok(
+    assert.equal(
       billed.allocations[0].amount
         .add(billed.allocations[1].amount)
-        .equals(billed.total),
+        .mul(100)
+        .toString(),
+      billed.totalMinor.toString(),
     );
   });
 });

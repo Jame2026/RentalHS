@@ -33,9 +33,17 @@ PDF generation requires a Node.js host with Playwright Chromium and the regular 
 
 ## Password access
 
-The PostgreSQL login is separate from application accounts. The seed leaves the owner without a password. For password access, an administrator must first verify the owner's email and provision its lowercase address and verification timestamp on `default-owner`. Use Forgot password to set the initial password. Only that owner can access the dashboard pending G03. No super administrator is granted by default.
+The PostgreSQL login is separate from application accounts. The seed leaves the owner without a password. For password access, an administrator must first verify the owner's email and provision its lowercase address and verification timestamp on `default-owner`. Use Forgot password to set the initial password. Any active account may sign in, but it sees only the properties where it holds a membership. The migration gives each property owner an owner membership. No super administrator is granted by default.
+
+To set the owner's sign-in details locally without mail delivery, stop `pnpm dev`, run `pnpm db:generate` and `pnpm db:migrate`, then run `pnpm owner:setup --email <address> --phone <number>` in an interactive terminal. It asks for the password and a confirmation without echoing either. It stores the email as verified, keeps the phone as text and grants the super administrator role. It also ends existing owner sessions and reset links. Set DEMO_MODE=false before signing in.
 
 Set AUTH_URL to the exact application origin. Configure RECOVERY_DELIVERY_URL with a trusted HTTPS mail service and RECOVERY_DELIVERY_SECRET with its bearer secret. The service receives a JSON POST containing `email`, `token` and `expires`. Send a link to `/en/reset-password#token=<token>` or `/km/reset-password#token=<token>` on the application origin. Keep the token out of logs. Links expire after 15 minutes. Without delivery configuration the request still returns 202 and sends nothing.
+
+## API docs
+
+Outside production, open [Swagger UI](http://localhost:3000/api/v1/docs) for the G02 authentication endpoints. The raw OpenAPI 3.1 document is at `/api/v1/docs/openapi.json`. Production returns 404 for these routes unless `API_DOCS=true`. Set `API_DOCS=false` to turn them off everywhere.
+
+Open the docs on the same origin as AUTH_URL, or the Origin check rejects the account endpoints with 403. Demo mode rejects them as well. To try the disable endpoint, call `GET /api/auth/csrf`, then sign in with `POST /api/auth/callback/credentials` using that token. The browser then sends the session cookie. Use synthetic accounts only.
 
 ## Empty database
 

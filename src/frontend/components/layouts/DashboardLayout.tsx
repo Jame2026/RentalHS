@@ -1,18 +1,70 @@
-import type { ReactNode } from "react";
-import { Header } from "./Header";
-import { Footer } from "./Footer";
+"use client";
+import { useState, type ReactNode } from "react";
+import type {
+  AccountProfile,
+  NotificationItem,
+} from "@/shared/types/dashboard.types";
+import { Sidebar } from "./Sidebar";
+import { MobileDrawer } from "./MobileDrawer";
+import { TopNavbar } from "./TopNavbar";
+
+type Props = {
+  children: ReactNode;
+  profile: AccountProfile;
+  notifications: NotificationItem[];
+  initialCollapsed: boolean;
+  actions?: ReactNode;
+  logout?: ReactNode;
+};
+
+// Fixed sidebar from 1024 px, a drawer below. The choice to collapse the
+// sidebar is kept in a cookie so the server renders the same width.
 export function DashboardLayout({
   children,
-  signedIn,
-}: {
-  children: ReactNode;
-  signedIn: boolean;
-}) {
+  profile,
+  notifications,
+  initialCollapsed,
+  actions,
+  logout,
+}: Props) {
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [drawer, setDrawer] = useState(false);
+  function toggle() {
+    const next = !collapsed;
+    document.cookie =
+      "sidebar=" +
+      (next ? "collapsed" : "expanded") +
+      "; Path=/; Max-Age=31536000; SameSite=Lax";
+    setCollapsed(next);
+  }
   return (
-    <>
-      <Header signedIn={signedIn} />
-      <main className="mx-auto max-w-6xl px-5 py-10">{children}</main>
-      <Footer />
-    </>
+    <div className="min-h-screen bg-base-200">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-200 lg:block ${
+          collapsed ? "w-[72px]" : "w-60"
+        }`}
+      >
+        <Sidebar collapsed={collapsed} />
+      </aside>
+      <MobileDrawer open={drawer} onClose={() => setDrawer(false)} />
+      <div
+        className={`min-w-0 transition-[padding] duration-200 ${
+          collapsed ? "lg:pl-[72px]" : "lg:pl-60"
+        }`}
+      >
+        <TopNavbar
+          profile={profile}
+          notifications={notifications}
+          collapsed={collapsed}
+          onToggleSidebar={toggle}
+          onOpenDrawer={() => setDrawer(true)}
+          actions={actions}
+          logout={logout}
+        />
+        <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6">
+          {children}
+        </main>
+      </div>
+    </div>
   );
 }

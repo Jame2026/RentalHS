@@ -1,11 +1,19 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import { getTranslations, getLocale } from "next-intl/server";
-import { getSession } from "@/backend/auth/session";
+import { cookies } from "next/headers";
+import { getLocale } from "next-intl/server";
+import { getAccountSession } from "@/backend/auth/session";
 import { application } from "@/backend/config/application";
+import {
+  demoProfile,
+  getAccountProfile,
+  getNotifications,
+} from "@/backend/modules/users/profile.service";
 import { DashboardLayout } from "@/frontend/components/layouts/DashboardLayout";
+import { AuthButton } from "@/frontend/features/auth/AuthButton";
+import { RecordPaymentButton } from "@/frontend/features/payments/components/RecordPaymentButton";
 import { SessionProvider } from "@/frontend/providers/SessionProvider";
 import { QueryProvider } from "@/frontend/providers/QueryProvider";
+import { dropdownItem } from "@/frontend/components/ui/Dropdown";
 
 export default async function OwnerLayout({
   children,
@@ -13,22 +21,29 @@ export default async function OwnerLayout({
   children: React.ReactNode;
 }) {
   const locale = await getLocale();
-  const session = await getSession();
+  const session = await getAccountSession();
   const { demo } = application;
-  if (!demo && !session) redirect(`/${locale}/login`);
-  const t = await getTranslations();
+  const userId = session?.user?.id;
+  if (!demo && !userId) redirect(`/${locale}/login`);
+  const profile = userId ? await getAccountProfile(userId) : demoProfile;
+  const collapsed = (await cookies()).get("sidebar")?.value === "collapsed";
   return (
-    <DashboardLayout signedIn={!!session}>
-      <nav className="flex flex-wrap gap-2 mb-6">
-        {["dashboard", "rooms", "tenants", "invoices"].map((key) => (
-          <Link className="btn btn-sm" key={key} href={`/${locale}/${key}`}>
-            {t(key)}
-          </Link>
-        ))}
-      </nav>
-      <SessionProvider demo={demo} session={session}>
-        <QueryProvider>{children}</QueryProvider>
-      </SessionProvider>
-    </DashboardLayout>
+    <SessionProvider demo={demo} session={session}>
+      <QueryProvider>
+        <DashboardLayout
+          profile={profile}
+          notifications={getNotifications(demo)}
+          initialCollapsed={collapsed}
+          actions={<RecordPaymentButton />}
+          logout={
+            session && (
+              <AuthButton signedIn className={dropdownItem + " text-error"} />
+            )
+          }
+        >
+          {children}
+        </DashboardLayout>
+      </QueryProvider>
+    </SessionProvider>
   );
 }

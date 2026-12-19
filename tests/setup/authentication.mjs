@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { chromium, expect } from "playwright/test";
 import { hashPassword } from "../../src/backend/auth/password.ts";
+import { login, startApp } from "./app.mjs";
 
 export async function verifyAuthentication(db, url) {
   const email = "owner@example.test",
@@ -43,58 +43,20 @@ export async function verifyAuthentication(db, url) {
   });
   inbox.listen(0, "127.0.0.1");
   await once(inbox, "listening");
-  const origin = "http://127.0.0.1:3149";
-  const server = spawn(
-    process.execPath,
-    [
-      "node_modules/next/dist/bin/next",
-      "start",
-      "-H",
-      "127.0.0.1",
-      "-p",
-      "3149",
-    ],
-    {
-      windowsHide: true,
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        DATABASE_URL: url,
-        DEMO_MODE: "false",
-        AUTH_URL: origin,
-        AUTH_SECRET: randomBytes(32).toString("hex"),
-        RECOVERY_DELIVERY_SECRET: key,
-        RECOVERY_DELIVERY_URL: "http://127.0.0.1:" + inbox.address().port,
-      },
-    },
-  );
-  let browser;
+  let browser, server;
   try {
-    await expect
-      .poll(
-        async () =>
-          fetch(origin + "/en/login")
-            .then((r) => r.status)
-            .catch(() => 0),
-        { timeout: 20000 },
-      )
-      .toBe(200);
+    const app = await startApp(url, 3149, {
+      RECOVERY_DELIVERY_SECRET: key,
+      RECOVERY_DELIVERY_URL: "http://127.0.0.1:" + inbox.address().port,
+    });
+    const { origin } = app;
+    server = app.server;
     browser = await chromium.launch();
     const page = await browser.newPage({ baseURL: origin });
     const admin = await browser.newPage({
       baseURL: origin,
       viewport: { width: 375, height: 812 },
     });
-    async function login(p, address, pass, locale = "en") {
-      await p.goto("/" + locale + "/login", { waitUntil: "networkidle" });
-      await p.locator("[name=email]").fill(address);
-      await p.locator("[name=password]").fill(pass);
-      await p
-        .locator("form")
-        .filter({ has: p.locator("input[type=password]") })
-        .getByRole("button")
-        .click();
-    }
     const session = async (p) =>
       (await p.request.get("/api/auth/session")).json();
     await login(page, email, password);
@@ -123,6 +85,7 @@ export async function verifyAuthentication(db, url) {
     assert.equal(await session(page), null);
     await login(page, email, next);
     await page.waitForURL("**/en/dashboard");
+    await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.waitForURL("**/en/login");
     assert.equal(await session(page), null);
@@ -130,8 +93,9 @@ export async function verifyAuthentication(db, url) {
     await login(page, email, next);
     await page.waitForURL("**/en/dashboard");
     await login(admin, "admin@example.test", password, "km");
+    // Both database suites run in parallel, so allow for a slow first sign-in.
     await expect
-      .poll(async () => (await session(admin))?.user.id)
+      .poll(async () => (await session(admin))?.user.id, { timeout: 20_000 })
       .toBe("admin");
     assert.equal((await disable(admin, "default-owner")).status(), 204);
     assert.equal((await disable(admin, "default-owner")).status(), 204);
@@ -148,7 +112,7 @@ export async function verifyAuthentication(db, url) {
     );
   } finally {
     await browser?.close();
-    server.kill();
+    server?.kill();
     inbox.close();
   }
 }

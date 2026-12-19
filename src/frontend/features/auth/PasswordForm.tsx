@@ -88,10 +88,9 @@ export function PasswordForm({
                   mode === "reset" ? "new-password" : "current-password"
                 }
                 required
-                minLength={15}
+                minLength={6}
                 maxLength={128}
               />
-              <span className="text-sm">{t("passwordHint")}</span>
             </label>
           )}
           <button disabled={busy} className="btn btn-primary">

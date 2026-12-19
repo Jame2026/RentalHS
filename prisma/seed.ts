@@ -9,10 +9,10 @@ const db = new PrismaClient();
 async function main() {
   await db.$transaction(
     async (tx) => {
-      const role = await seedRoles(tx);
-      await seedPermissions(tx, role.id);
-      const owner = await seedUsers(tx, role.id);
-      await seedProperties(tx, owner.id);
+      const roles = await seedRoles(tx);
+      await seedPermissions(tx, roles);
+      const owner = await seedUsers(tx);
+      await seedProperties(tx, owner.id, roles.owner);
       await seedSettings(tx);
     },
     { timeout: 30000 },
