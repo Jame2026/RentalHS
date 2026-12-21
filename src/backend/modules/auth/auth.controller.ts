@@ -1,6 +1,5 @@
-import { after } from "next/server";
 import { z } from "zod";
-import { auth } from "./index";
+import { getAccountSession } from "../../auth/session";
 import { application } from "../../config/application";
 import { recoverySchema, resetSchema } from "@/shared/schemas/auth.schema";
 import { idSchema } from "@/shared/utils/validation";
@@ -31,7 +30,7 @@ export function forgotPassword(request: Request) {
     if (!(await throttle("forgot", "global", 60, 60)))
       throw new AppError("TOO_MANY_REQUESTS");
     // Delivery and account lookup happen after the same response for every address.
-    after(async () => {
+    setImmediate(async () => {
       try {
         await requestRecovery(input.data.email);
       } catch (error) {
@@ -63,7 +62,7 @@ export function disable(
 ) {
   return handleRequest(async () => {
     checkOrigin(request);
-    const actor = await auth();
+    const actor = await getAccountSession();
     if (!actor?.user?.id) throw new AppError("UNAUTHENTICATED");
     const input = z.strictObject({ id: idSchema }).safeParse(await params);
     if (!input.success) throw new AppError("INVALID_INPUT");

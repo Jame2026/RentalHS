@@ -1,0 +1,271 @@
+import { Router } from "express";
+import { handleRequest } from "../errors/error-handler";
+import { handlers as authHandlers } from "../modules/auth";
+import {
+  disable,
+  forgotPassword,
+  reset,
+} from "../modules/auth/auth.controller";
+import {
+  getAutomationSettings,
+  getContracts,
+  getHistory,
+  getSummary,
+  patchAutomation,
+  postGenerate,
+  postOverdueApply,
+  postOverduePreview,
+  postPreview,
+} from "../modules/billing";
+import {
+  listContractsRoute,
+  patchCapacity,
+  patchContract,
+  patchOccupant,
+  patchTerms,
+  postCheckout,
+  postCheckoutPreview,
+  postContractInvoice,
+  postDocument,
+  postEmail,
+  postMoveOut,
+  postOccupant,
+  postRenewal,
+  postRevealId,
+  postSettlement,
+  readAgreementPdf,
+  readContract,
+  readDocumentFile,
+  readInvoicePreview,
+  readTerms,
+} from "../modules/contracts";
+import { loadRentals } from "../modules/dashboard";
+import {
+  applyDeposit,
+  forfeitDeposit,
+  listDepositContracts,
+  listDepositsRoute,
+  postDepositRecord,
+  readDeposit,
+  refundDeposit,
+  reverseDepositTransaction,
+  voidDeposit,
+} from "../modules/deposits";
+import {
+  getDocsAsset,
+  getDocsPage,
+  getOpenApi,
+} from "../modules/docs/docs.controller";
+import { getExpenseList, getReceipt } from "../modules/expenses";
+import {
+  getItem,
+  getItemRooms,
+  getItems,
+  patchItem,
+  postAdjustment,
+  postArchive as postInventoryArchive,
+  postItem,
+  postPurchase,
+  postRestore as postInventoryRestore,
+  postReversal,
+  postUsage,
+} from "../modules/inventory";
+import { generateInvoice } from "../modules/invoices";
+import { getInvoicePdf } from "../modules/invoices/invoice.pdf";
+import {
+  deleteFile,
+  patchProperty,
+  postArchive as postPropertyArchive,
+  postFile,
+  postProperty,
+  postRestore as postPropertyRestore,
+  readFile,
+  readProperties,
+  readProperty,
+} from "../modules/properties";
+import { patchMaintenance, postRoom, readRoom } from "../modules/rooms";
+import {
+  exportTenantLedgerCsv,
+  exportTenantLedgerPdf,
+  getTenantLedger,
+  getTenantLedgerEntry,
+  getTenantLedgerSummary,
+  postPayment,
+} from "../modules/tenant-ledger";
+import {
+  createTenant,
+  getTenant,
+  getTenantPhoto,
+  listTenants,
+  patchTenant,
+  patchTenantProfile,
+  postRegistration,
+  removeTenant,
+} from "../modules/tenants";
+import { adapt } from "./web-adapter";
+
+export function createApiRouter(): Router {
+  const router = Router();
+
+  router.get("/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  // Auth.js routes served directly by Express
+  router.get(
+    "/auth/{*splat}",
+    adapt((req: Request) => authHandlers.GET(req as never)),
+  );
+  router.post(
+    "/auth/{*splat}",
+    adapt((req: Request) => authHandlers.POST(req as never)),
+  );
+
+  // Legacy routes
+  router.post("/invoice", adapt(generateInvoice));
+  router.post("/rentals", adapt(postRoom));
+  router.patch("/rentals/:id", adapt(patchTenant));
+
+  // v1: Auth & Users
+  router.post("/v1/auth/forgot-password", adapt(forgotPassword));
+  router.post("/v1/auth/reset-password", adapt(reset));
+  router.post("/v1/users/:id/disable", adapt(disable));
+
+  // v1: Billing
+  router.get("/v1/billing/automation", adapt(getAutomationSettings));
+  router.patch("/v1/billing/automation", adapt(patchAutomation));
+  router.get("/v1/billing/contracts", adapt(getContracts));
+  router.post("/v1/billing/generate", adapt(postGenerate));
+  router.get("/v1/billing/history", adapt(getHistory));
+  router.post("/v1/billing/overdue/apply", adapt(postOverdueApply));
+  router.post("/v1/billing/overdue/preview", adapt(postOverduePreview));
+  router.post("/v1/billing/preview", adapt(postPreview));
+  router.get("/v1/billing/summary", adapt(getSummary));
+
+  // v1: Contracts
+  router.get("/v1/contracts", adapt(listContractsRoute));
+  router.get("/v1/contracts/terms", adapt(readTerms));
+  router.patch("/v1/contracts/terms", adapt(patchTerms));
+  router.get("/v1/contracts/:id", adapt(readContract));
+  router.patch("/v1/contracts/:id", adapt(patchContract));
+  router.get("/v1/contracts/:id/agreement", adapt(readAgreementPdf));
+  router.patch("/v1/contracts/:id/capacity", adapt(patchCapacity));
+  router.post("/v1/contracts/:id/checkout/preview", adapt(postCheckoutPreview));
+  router.post("/v1/contracts/:id/checkout", adapt(postCheckout));
+  router.post("/v1/contracts/:id/deposit", adapt(postSettlement));
+  router.post("/v1/contracts/:id/documents", adapt(postDocument));
+  router.get("/v1/contracts/:id/documents/:documentId", adapt(readDocumentFile));
+  router.post("/v1/contracts/:id/email", adapt(postEmail));
+  router.get("/v1/contracts/:id/invoices", adapt(readInvoicePreview));
+  router.post("/v1/contracts/:id/invoices", adapt(postContractInvoice));
+  router.post("/v1/contracts/:id/occupants", adapt(postOccupant));
+  router.patch("/v1/contracts/:id/occupants/:occupantId", adapt(patchOccupant));
+  router.post(
+    "/v1/contracts/:id/occupants/:occupantId/move-out",
+    adapt(postMoveOut),
+  );
+  router.post(
+    "/v1/contracts/:id/occupants/:occupantId/reveal-id",
+    adapt(postRevealId),
+  );
+  router.post("/v1/contracts/:id/renew", adapt(postRenewal));
+
+  // v1: Deposits
+  router.get("/v1/deposits", adapt(listDepositsRoute));
+  router.post("/v1/deposits", adapt(postDepositRecord));
+  router.get("/v1/deposits/contracts", adapt(listDepositContracts));
+  router.get("/v1/deposits/:id", adapt(readDeposit));
+  router.post("/v1/deposits/:id/apply", adapt(applyDeposit));
+  router.post("/v1/deposits/:id/forfeit", adapt(forfeitDeposit));
+  router.post("/v1/deposits/:id/refund", adapt(refundDeposit));
+  router.post(
+    "/v1/deposits/:id/transactions/:transactionId/reverse",
+    adapt(reverseDepositTransaction),
+  );
+  router.post("/v1/deposits/:id/void", adapt(voidDeposit));
+
+  // v1: Docs
+  router.get("/v1/docs", adapt(getDocsPage));
+  router.get("/v1/docs/openapi.json", adapt(getOpenApi));
+  router.get("/v1/docs/assets/:file", adapt(getDocsAsset));
+
+  // v1: Expenses
+  router.get("/v1/expenses", adapt(getExpenseList));
+  router.get("/v1/expenses/:id/receipt", adapt(getReceipt));
+
+  // v1: Inventory
+  router.get("/v1/inventory", adapt(getItems));
+  router.post("/v1/inventory", adapt(postItem));
+  router.get("/v1/inventory/:id", adapt(getItem));
+  router.patch("/v1/inventory/:id", adapt(patchItem));
+  router.post("/v1/inventory/:id/adjustments", adapt(postAdjustment));
+  router.post("/v1/inventory/:id/archive", adapt(postInventoryArchive));
+  router.post(
+    "/v1/inventory/:id/movements/:movementId/reverse",
+    adapt(postReversal),
+  );
+  router.post("/v1/inventory/:id/purchases", adapt(postPurchase));
+  router.post("/v1/inventory/:id/restore", adapt(postInventoryRestore));
+  router.get("/v1/inventory/:id/rooms", adapt(getItemRooms));
+  router.post("/v1/inventory/:id/usage", adapt(postUsage));
+
+  // v1: Invoices & Payments
+  router.post("/v1/invoices", adapt(generateInvoice));
+  router.get(
+    "/v1/invoices/:id/pdf",
+    adapt(async (_request, { params }) => {
+      const { id } = await (params as Promise<{ id: string }>);
+      return getInvoicePdf(id.slice(0, 64));
+    }),
+  );
+  router.post("/v1/payments", adapt(postPayment));
+
+  // v1: Properties
+  router.get("/v1/properties", adapt(readProperties));
+  router.post("/v1/properties", adapt(postProperty));
+  router.get("/v1/properties/:id", adapt(readProperty));
+  router.patch("/v1/properties/:id", adapt(patchProperty));
+  router.post("/v1/properties/:id/archive", adapt(postPropertyArchive));
+  router.post("/v1/properties/:id/restore", adapt(postPropertyRestore));
+  router.post("/v1/properties/:id/files", adapt(postFile));
+  router.get("/v1/properties/:id/files/:fileId", adapt(readFile));
+  router.delete("/v1/properties/:id/files/:fileId", adapt(deleteFile));
+
+  // v1: Rooms
+  router.get(
+    "/v1/rooms",
+    adapt(() =>
+      handleRequest(async () =>
+        Response.json(await loadRentals(), {
+          headers: { "Cache-Control": "no-store" },
+        }),
+      ),
+    ),
+  );
+  router.post("/v1/rooms", adapt(postRoom));
+  router.get("/v1/rooms/:id", adapt(readRoom));
+  router.patch("/v1/rooms/:id/maintenance", adapt(patchMaintenance));
+
+  // v1: Tenants & Ledger
+  router.get("/v1/tenants", adapt(listTenants));
+  router.post("/v1/tenants", adapt(createTenant));
+  router.post("/v1/tenants/register", adapt(postRegistration));
+  router.get("/v1/tenants/photos/:tenantId", adapt(getTenantPhoto));
+  router.get("/v1/tenants/:id", adapt(getTenant));
+  router.patch("/v1/tenants/:id", adapt(patchTenant));
+  router.delete("/v1/tenants/:id", adapt(removeTenant));
+  router.patch("/v1/tenants/:id/profile", adapt(patchTenantProfile));
+  router.get("/v1/tenants/:id/ledger", adapt(getTenantLedger));
+  router.get("/v1/tenants/:id/ledger/summary", adapt(getTenantLedgerSummary));
+  router.get(
+    "/v1/tenants/:id/ledger/export/csv",
+    adapt(exportTenantLedgerCsv),
+  );
+  router.get(
+    "/v1/tenants/:id/ledger/export/pdf",
+    adapt(exportTenantLedgerPdf),
+  );
+  router.get("/v1/tenants/:id/ledger/:entryId", adapt(getTenantLedgerEntry));
+
+  return router;
+}
