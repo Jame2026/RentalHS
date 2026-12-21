@@ -11,6 +11,7 @@ import type { Permission } from "@/shared/constants/permissions";
 import type {
   PropertyActionResult,
   PropertyDetail,
+  PropertyExportRecord,
   PropertyList,
 } from "@/shared/types/property.types";
 import { permittedProperties } from "../../auth/authorize";
@@ -33,7 +34,11 @@ import {
   openPropertyFile,
   removePropertyFile,
 } from "./property.files";
-import { listProperties, propertyDetail } from "./property.queries";
+import {
+  listProperties,
+  listPropertyExportRecords,
+  propertyDetail,
+} from "./property.queries";
 import { samplePropertyDetail, samplePropertyRow } from "./property.sample";
 
 type Context = { params: Promise<{ id: string }> };
@@ -59,6 +64,26 @@ export async function getProperties(archived: boolean): Promise<PropertyList> {
     canCreate: permittedProperties(actor, "properties:manage").length > 0,
     sample: false,
   };
+}
+
+export async function getPropertyExportRecords(
+  archived: boolean,
+): Promise<PropertyExportRecord[]> {
+  if (application.demo) {
+    if (archived) return [];
+    const sample = samplePropertyDetail("demo", { q: "", page: 1 });
+    return sample
+      ? [{ id: sample.id, canBill: true, values: sample.profile }]
+      : [];
+  }
+  const actor = await requireAuth();
+  await startDueRenewals(prisma);
+  return listPropertyExportRecords(
+    prisma,
+    permittedProperties(actor, "properties:read"),
+    permittedProperties(actor, "contracts:read"),
+    archived,
+  );
 }
 
 // A property outside the user's own is reported as absent.

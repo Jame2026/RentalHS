@@ -4,32 +4,52 @@
 
 ## Local demo
 
-Use Node.js 24 and pnpm 12.26.0. From a fresh checkout, run the following in the repository root.
+Use Node.js 24 and pnpm 12.26.0. The Express scripts load `.env` explicitly. If it is missing, copy `.env.example` to `.env`. Keep existing settings intact. For synthetic data use `DEMO_MODE=true` and `AUTH_URL=http://localhost:5173`.
+
+In the first terminal, install dependencies and start Express from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm db:generate
 pnpm pdf:install
+pnpm dev:api
+```
+
+In a second terminal, start Next.js from the same directory.
+
+```sh
 pnpm dev
 ```
 
-Without a local environment file, development uses synthetic records. Open [Khmer](http://localhost:5173/km/dashboard) or [English](http://localhost:5173/en/dashboard). Demo edits reset on reload. Use the owner setup below for persistent records.
+Check [Express directly](http://127.0.0.1:4000/api/health) and [through Next.js](http://localhost:5173/api/health). Both should return `{"status":"ok"}`. If only the direct check works, check the Next.js rewrite target. Open [Khmer](http://localhost:5173/km/dashboard) or [English](http://localhost:5173/en/dashboard). Demo edits reset on reload. Use the owner setup below for persistent records.
+
+## Server configuration and deployment
+
+| Setting | Used by | Local default or example |
+|---|---|---|
+| `API_HOST` and `API_PORT` | Express listener | `127.0.0.1` and `4000` |
+| `API_URL` | Next.js rewrite destination, without an `/api` suffix | `http://127.0.0.1:4000` |
+| `AUTH_URL` | Public application origin for authentication and origin checks | `http://localhost:5173` |
+
+Set `API_URL` before `pnpm build` to an address reachable from the Next.js host. Rebuild when the destination changes. Keep Express behind a trusted proxy on a private network. The server trusts forwarded headers. Configure both processes with the same database, `AUTH_SECRET`, public HTTPS `AUTH_URL` and `DEMO_MODE=false`.
+
+Run `pnpm start:api` and `pnpm start` as separate services. Set `NODE_ENV=production` for Express. The API runs TypeScript directly, so include the backend source, `.env`, generated Prisma client and `tsx` (currently a dev dependency) on the API host. Verify both health URLs using the deployed origins.
 
 ## Development checks
 
 - `pnpm format` applies Prettier to source and configuration. `pnpm format:check` checks without writing. Generated files, migrations, the lockfile and Markdown are excluded.
 - `pnpm lint` and `pnpm typecheck` run ESLint and TypeScript.
 - `pnpm test` runs Vitest once. `pnpm test:watch` reruns unit tests as files change.
-- `pnpm test:all` runs Vitest, the production build, PostgreSQL integration and all Playwright projects. Start Docker first. Playwright starts local servers on ports 3147 and 3148. The database test uses an ephemeral PostgreSQL 16 container independent of your configured database.
+- `pnpm test:all` runs Vitest, the production build, PostgreSQL integration and all Playwright projects. Start Docker first. Playwright starts Next.js on ports 3147 and 3148. It does not start Express. For API tests, point the build at an isolated test API and match its authentication and demo settings to the project under test. The database test uses an ephemeral PostgreSQL 16 container independent of your configured database.
 - Run `pnpm build` and install Playwright Chromium before running `pnpm test:db` separately. The G02 check starts the built app on port 3149 and a temporary loopback mail receiver.
 
 ## Owner setup
 
-1. Copy .env.example to .env and set DEMO_MODE=false.
+1. Create `.env` from `.env.example` if needed and set `DEMO_MODE=false`.
 2. Set DB_HOST, DB_PORT, DB_NAME (for example `RentalHS`), DB_USER and DB_PASSWORD for a dedicated PostgreSQL database. The login must exist in PostgreSQL and have permission to create tables for migrations. Keep the password in the ignored .env file. A complete DATABASE_URL takes precedence over these fields. Follow the relevant migration steps below.
 3. Set AUTH_SECRET to a random secret generated with pnpm exec node -p "require('crypto').randomBytes(32).toString('hex')".
 4. For GitHub access, register a GitHub OAuth app with callback http://localhost:5173/api/auth/callback/github and set AUTH_GITHUB_ID and AUTH_GITHUB_SECRET. Set OWNER_GITHUB_ID to the numeric GitHub user ID of the permitted owner. Rotate AUTH_SECRET when changing owners to invalidate prior sessions.
-5. Run pnpm dev and sign in. Use the actual HTTPS origin for deployed callbacks. Keep demo mode private since it allows anonymous PDF generation.
+5. Start or restart both `pnpm dev:api` and `pnpm dev`, then sign in through Next.js. Use the actual HTTPS origin for deployed callbacks. Keep demo mode private since it allows anonymous PDF generation.
 
 PDF generation requires a Node.js host with Playwright Chromium and the regular WOFF2 files from src/frontend/fonts available at runtime. Kantumruy Pro is bundled. Aptos is optional and uses the server's installed face or a fallback when its file is absent. Run pnpm pdf:install on the host. For Linux containers install Chromium system dependencies as well.
 

@@ -2,6 +2,8 @@
 
 [Index](../AGENTS.md#document-index) · Related: [Architecture](ARCHITECTURE.md) · [Database](DATABASE.md) · [Security](SECURITY.md) · [Testing](TESTING.md)
 
+Express 5 serves the API. Next.js forwards requests from the application origin. Register routes in `src/backend/server/routes.ts` relative to the `/api` mount. For example, `router.get("/v1/tenants", adapt(listTenants))` serves `GET /api/v1/tenants`. The unversioned `GET /api/health` returns `{"status":"ok"}` without checking the database.
+
 Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password recovery and reset are public, rate-limited endpoints. All three account operations below require the application origin. Verify session and property access for protected requests. IDs below are illustrative. Dates use YYYY-MM-DD. Monetary amounts use string minor units.
 
 | Method | Path | Purpose |

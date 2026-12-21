@@ -3,7 +3,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import type { PropertyList } from "@/shared/types/property.types";
+import type {
+  PropertyExportRecord,
+  PropertyList,
+} from "@/shared/types/property.types";
+import type { PropertyInput } from "@/shared/schemas/property.schema";
+import { ExcelActions } from "./excel/ExcelActions";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
@@ -13,11 +18,17 @@ import { PlusIcon } from "@/frontend/lib/icons";
 import { PropertyStatusBadge } from "./components/PropertyStatusBadge";
 import { PropertyForm } from "./components/PropertyForm";
 
-export function PropertiesPage({ list }: { list: PropertyList }) {
+export function PropertiesPage({
+  list,
+  exportRecords,
+}: {
+  list: PropertyList;
+  exportRecords?: PropertyExportRecord[];
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<PropertyInput | true | false>(false);
   const [notice, setNotice] = useState("");
   const base = `/${locale}/properties`;
   const tabs = [
@@ -34,12 +45,22 @@ export function PropertiesPage({ list }: { list: PropertyList }) {
         title={t("properties")}
         subtitle={t("propSubtitle")}
         actions={
-          list.canCreate && (
-            <Button className="btn-primary" onClick={() => setAdding(true)}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("propAdd")}
-            </Button>
-          )
+          <>
+            <ExcelActions
+              list={list}
+              exportRecords={exportRecords}
+              apply={(data) => {
+                if (list.canCreate && data.sheet === "Property")
+                  setAdding(data.values);
+              }}
+            />
+            {list.canCreate && (
+              <Button className="btn-neutral" onClick={() => setAdding(true)}>
+                <PlusIcon aria-hidden="true" className="size-4" />
+                {t("propAdd")}
+              </Button>
+            )}
+          </>
         }
       />
       {list.sample && <Alert tone="info">{t("propSample")}</Alert>}
@@ -112,6 +133,7 @@ export function PropertiesPage({ list }: { list: PropertyList }) {
       </section>
       {adding && (
         <PropertyForm
+          initial={adding === true ? undefined : adding}
           onClose={() => setAdding(false)}
           onSaved={(result) => {
             setAdding(false);

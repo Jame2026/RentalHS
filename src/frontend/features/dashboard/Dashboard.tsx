@@ -3,7 +3,7 @@ import { SearchBar } from "../../components/common/SearchBar";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Rental } from "@/shared/schemas/room.schema";
+import type { Rental, RoomInput } from "@/shared/schemas/room.schema";
 import type { RoomFormOptions } from "@/shared/types/property.types";
 import { PlusIcon } from "../../lib/icons";
 import { useAuth } from "../../hooks/useAuth";
@@ -21,6 +21,7 @@ import {
 } from "../tenants";
 import { RoomList } from "../rooms/RoomList";
 import { RoomForm } from "../rooms/RoomForm";
+import { RoomExcelActions } from "../rooms/excel/RoomExcelActions";
 import { downloadInvoice } from "../invoices/downloadInvoice";
 
 export default function Dashboard({
@@ -42,7 +43,9 @@ export default function Dashboard({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(initialStatus);
   const [selected, setSelected] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<
+    false | true | { values: RoomInput; manual: boolean }
+  >(false);
   const [pdfError, setPdfError] = useState(false);
   const listed = view === "invoices" ? rows.filter((r) => r.tenant) : rows;
   const matches = listed.filter(
@@ -62,12 +65,23 @@ export default function Dashboard({
           <h1 className="text-3xl">{t(view)}</h1>
           {demo && <p className="text-sm opacity-75 mt-2">{t("demo")}</p>}
         </div>
-        {!!roomOptions?.properties.length && (
-          <Button className="btn-primary" onClick={() => setAdding(true)}>
-            <PlusIcon className="size-5" />
-            {t("add")}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {view === "rooms" && (
+            <RoomExcelActions
+              rows={listed}
+              options={roomOptions}
+              apply={(data) => {
+                if (roomOptions?.properties.length) setAdding(data);
+              }}
+            />
+          )}
+          {!!roomOptions?.properties.length && (
+            <Button className="btn-primary" onClick={() => setAdding(true)}>
+              <PlusIcon className="size-5" />
+              {t("add")}
+            </Button>
+          )}
+        </div>
       </div>
 
       <section className="panel">
@@ -117,6 +131,7 @@ export default function Dashboard({
       {adding && roomOptions && (
         <RoomForm
           options={roomOptions}
+          initial={adding === true ? undefined : adding}
           onClose={() => setAdding(false)}
           onSaved={(room) => {
             client.setQueryData<Rental[]>(

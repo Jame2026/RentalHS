@@ -222,11 +222,18 @@ const room: Section[] = [
   ],
 ];
 
-export function sections(sheet: Sheet, canBill = true) {
-  return sheet === "Room"
-    ? room
-    : property.filter(
-        ([, fields]) => canBill || !fields[0].key.startsWith("billing."),
-      );
+export function sections(sheet: Sheet, canBill = true): Section[] {
+  if (sheet === "Room") return room;
+  const required: Field[] = [];
+  const optional: Section[] = [];
+  for (const [title, fields] of property) {
+    const rest: Field[] = [];
+    for (const field of fields) {
+      if (!canBill && field.key.startsWith("billing.")) continue;
+      (field.required ? required : rest).push(field);
+    }
+    if (rest.length) optional.push([title, rest]);
+  }
+  return [["excelRequired", required], ...optional];
 }
 export const isFlag = (f: Field) => f.choices === yesNo;

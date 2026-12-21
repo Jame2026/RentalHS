@@ -18,7 +18,9 @@ Include account recovery, audit history, exports and tested restoration. Later r
 
 ## Technical baseline
 
-Use one Next.js App Router application with strict TypeScript, React, pnpm, PostgreSQL and Prisma. Use Auth.js, next-intl, Zod, React Hook Form, TanStack Query for interactive data, Recharts, Pino, Vitest and Playwright. Build with Tailwind CSS, daisyUI and Heroicons. Use Kantumruy Pro for Khmer and Aptos Regular and SemiBold for English.
+Run the Next.js App Router frontend and Express 5 API as separate Node.js processes in one TypeScript repository. Next.js forwards browser API requests to Express. Server Components can also call backend services directly. Both processes share the PostgreSQL database through Prisma.
+
+Use strict TypeScript, pnpm, React, Auth.js, next-intl, Zod, React Hook Form, TanStack Query for interactive data, Recharts, Pino, Vitest and Playwright. Build with Tailwind CSS, daisyUI and Heroicons. Use Kantumruy Pro for Khmer and Aptos Regular and SemiBold for English.
 
 ## Decisions before live billing
 

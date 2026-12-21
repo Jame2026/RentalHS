@@ -180,10 +180,12 @@ function Section({
 // the rest is in panels. Users who may not configure billing do not see it.
 export function PropertyForm({
   property,
+  initial,
   onClose,
   onSaved,
 }: {
   property?: PropertyDetail;
+  initial?: PropertyInput;
   onClose: () => void;
   onSaved: (result: PropertyActionResult) => void;
 }) {
@@ -205,7 +207,7 @@ export function PropertyForm({
           ...property.profile,
           billing: canBill ? property.profile.billing : null,
         }
-      : empty,
+      : (initial ?? empty),
   });
   const billing = useWatch({ control, name: "billing" });
   const save = useMutation({

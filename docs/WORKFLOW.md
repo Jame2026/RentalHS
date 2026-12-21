@@ -4,7 +4,9 @@
 
 ## Property and room Excel forms
 
-Choose **Download template** in either form. Fill column B for one property and one room. Keep the sheet names and layout intact. Use the dropdowns and enter plain values in the blue cells. A star marks a required field.
+On Properties, **Export XLSX** downloads the current Active or Archived list and a blank Property sheet. Fill in that sheet and choose **Import XLSX** beside **Add property** to review a new property. Changes to the list sheet are ignored.
+
+Choose **Download template** in either form. Fill column B for one property and one room. The Property sheet groups required fields at the top. Press Enter to move down the input column and use the dropdowns where available. A star marks a required field.
 
 1. In Add property, select **Import XLSX**, review the Property sheet and save. Skip this step for an existing property.
 2. Enter the exact saved property name on the Room sheet. In Add room, import the workbook and review the rent, deposit and overrides before saving. A blank deposit uses the property's deposit months. A blank override inherits the property rate, and zero waives the charge.

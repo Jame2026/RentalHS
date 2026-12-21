@@ -25,7 +25,7 @@ import { Select } from "@/frontend/components/ui/Select";
 import { useAuth } from "@/frontend/hooks/useAuth";
 import { apiClient } from "@/frontend/lib/api-client";
 import { propertyErrorKey } from "../properties/api/properties.api";
-import { ExcelActions } from "../properties/excel/ExcelActions";
+import { RoomExcelActions } from "./excel/RoomExcelActions";
 
 const pair = "grid gap-4 sm:grid-cols-2";
 
@@ -52,12 +52,14 @@ function demoRoom(input: RoomInput, options: RoomFormOptions): Rental {
 export function RoomForm({
   options,
   propertyLocked = false,
+  initial,
   onClose,
   onSaved,
 }: {
   options: RoomFormOptions;
   // The form was opened on a property, so the room goes there.
   propertyLocked?: boolean;
+  initial?: { values: RoomInput; manual: boolean };
   onClose: () => void;
   onSaved: (room: Rental) => void;
 }) {
@@ -74,7 +76,7 @@ export function RoomForm({
     formState: { errors },
   } = useForm<RoomInput>({
     resolver: zodResolver(roomSchema),
-    defaultValues: {
+    defaultValues: initial?.values ?? {
       propertyId: properties[0]?.id ?? "",
       unit: "",
       floor: String(properties[0]?.floors[0] ?? ""),
@@ -98,7 +100,7 @@ export function RoomForm({
     name: ["propertyId", "currency", "rent"],
   });
   const property = properties.find((row) => row.id === propertyId);
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(initial?.manual ?? false);
   const suggested =
     standardDeposit(
       fromKhmerNumber(rent),
@@ -179,11 +181,10 @@ export function RoomForm({
           },
         )}
       >
-        <ExcelActions
+        <RoomExcelActions
           disabled={save.isPending}
           source={() => ({ sheet: "Room", options, values: getValues() })}
           apply={(data) => {
-            if (data.sheet !== "Room") return;
             setManual(data.manual);
             reset(data.values);
           }}

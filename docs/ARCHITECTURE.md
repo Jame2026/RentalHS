@@ -2,14 +2,16 @@
 
 [Index](../AGENTS.md#document-index) · Related: [Rules](RULES.md) · [Database](DATABASE.md) · [API](API.md) · [Security](SECURITY.md) · [Design](DESIGN.md)
 
-Use a modular monolith with one Next.js deployment and PostgreSQL. A scheduler invokes repeatable jobs using the same domain services as interactive requests.
+Next.js serves pages on port 5173 and Express 5 listens on `127.0.0.1:4000` by default. Both processes use the same domain modules and PostgreSQL database. See [Setup](setup.md) for startup and deployment.
 
 | Location | Responsibility |
 |---|---|
 | src/app/[locale]/(dashboard) | Staff pages and layouts |
 | src/app/[locale]/portal | Tenant pages in phase 15 |
-| src/app/api/v1 | REST route handlers |
-| src/app/api/auth | Auth.js routes |
+| next.config.ts | Forward API and localized print requests to Express |
+| src/backend/server/index.ts | Start Express, mount the router at `/api`, serve print routes and handle errors |
+| src/backend/server/routes.ts | Register REST, Auth.js, health and legacy endpoints |
+| src/backend/server/web-adapter.ts | Convert Express requests to Web requests and send handler responses back through Express |
 | src/frontend/components | daisyUI controls, navigation, dialogs and tables |
 | src/frontend/features | Domain forms, filters, API clients and query hooks |
 | src/backend/modules | Domain services, policies, repositories and response mappers |
@@ -18,6 +20,12 @@ Use a modular monolith with one Next.js deployment and PostgreSQL. A scheduler i
 | src/shared | Browser-safe schemas, types, constants and pure utilities |
 | src/i18n and messages | Locale selection and km/en dictionaries |
 | prisma and tests | Schema, migrations, seeds and automated checks |
+
+## Request routing
+
+Browser clients use relative URLs. Next.js rewrites `/api/*` to the same path on `API_URL`. Express dispatches `/api/auth/*` to Auth.js and `/api/v1/*` to application handlers. The adapter runs each handler in its request context, passes route parameters as a promise and preserves separate `Set-Cookie` headers.
+
+Next.js also forwards `/:locale/contracts/:id/agreement/print` and `/:locale/tenants/:id/ledger/print` for `en` and `km`. Express registers these paths outside the API router.
 
 ## Example change from screen to database
 

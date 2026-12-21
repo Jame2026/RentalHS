@@ -1,5 +1,6 @@
 import { test, expect } from "../setup/browser";
 import type { Page } from "playwright/test";
+import { Workbook } from "exceljs";
 async function download(page: Page, label: string) {
   const [file] = await Promise.all([
     page.waitForEvent("download"),
@@ -14,6 +15,7 @@ test("download template and reimport the current property before saving", async 
   await page.goto("/en/properties/demo");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Import XLSX" }).click();
   const template = await download(page, "Download template");
   await template.saveAs(info.outputPath(template.suggestedFilename()));
   const file = await download(page, "Export XLSX");
@@ -28,6 +30,31 @@ test("download template and reimport the current property before saving", async 
   await expect(dialog.locator('[name="billing.accountNumber"]')).toHaveValue(
     "000 123 456",
   );
+  await page.goto("/en/properties");
+  await page.getByRole("button", { name: "Export XLSX" }).click();
+  const report = await download(page, "Properties list");
+  const book = new Workbook();
+  await book.xlsx.readFile(await report.path());
+  expect(book.getWorksheet("Properties")?.getCell("B2").value).toBe(original);
+  expect(book.getWorksheet("Import")?.getCell("A3").value).toBe("name");
+  expect(book.getWorksheet("Import")?.getCell("A4").value).toBe("");
+  expect(book.getWorksheet("Lists")).toBeTruthy();
+  await page.getByRole("button", { name: "Export XLSX" }).click();
+  const formsReport = await download(page, "All property forms");
+  const formsBook = new Workbook();
+  await formsBook.xlsx.readFile(await formsReport.path());
+  expect(formsBook.getWorksheet("Import")?.getCell("A4").value).toBe(original);
+  expect(
+    formsBook.worksheets.some((s) => s.name.startsWith("Form - ")),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Import XLSX" }).click();
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.getByRole("button", { name: /Import XLSX.*Upload/i }).click(),
+  ]);
+  await chooser.setFiles(path);
+  await expect(dialog).toHaveAccessibleName("Add property");
+  await expect(name).toHaveValue(original);
 });
 test("room export and import preserve leading zeros and manual deposit on mobile", async ({
   page,

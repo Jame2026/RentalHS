@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
 import type { Request as ExpressRequest, RequestHandler } from "express";
+import { NextRequest } from "next/server";
 import { requestContext } from "./request-context";
 
 type WebHandler =
@@ -25,17 +26,17 @@ function toWebRequest(req: ExpressRequest): Request {
     }
   }
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
-  const init: RequestInit & { duplex?: "half" } = {
+  const init = {
     method: req.method,
     headers,
     ...(hasBody
       ? {
           body: Readable.toWeb(req) as ReadableStream<Uint8Array>,
-          duplex: "half",
+          duplex: "half" as const,
         }
       : {}),
   };
-  return new Request(url, init);
+  return new NextRequest(url, init);
 }
 
 // Adapts a standard Web Request/Response handler to Express while keeping

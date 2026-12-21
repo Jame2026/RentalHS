@@ -6,7 +6,8 @@
 
 - Use strict TypeScript and pnpm. Commit the lockfile. Parse unknown inputs with Zod before using them.
 - Use Server Components by default. Keep browser interactions in small Client Components. Keep Prisma, secrets and private storage behind server-only modules.
-- Route handlers translate HTTP. Services enforce policy and business rules. Repositories perform scoped database operations.
+- Register Express endpoints in `src/backend/server/routes.ts` relative to the `/api` mount. Use `adapt()` for Web Request/Response handlers. Keep HTTP translation in handlers, policy and business rules in services, and scoped database operations in repositories.
+- Use same-origin paths such as `/api/v1/tenants` in browser clients. Keep the Express origin in server configuration.
 - Use Tailwind CSS, daisyUI and Heroicons. Supply both translation keys with every visible label, validation error and document field.
 
 ## Data integrity

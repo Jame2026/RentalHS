@@ -2,6 +2,8 @@
 
 Preserve unrelated work. Match the workflow to the request.
 
+Next.js App Router serves the frontend. Express 5 serves the API and Auth.js. Register API routes in `src/backend/server/routes.ts` under the existing `/api` mount. Check [Architecture](docs/ARCHITECTURE.md) for request handling and [Setup](docs/setup.md) for running both processes.
+
 ## Document index
 
 Read only the documents the request touches.

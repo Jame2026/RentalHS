@@ -52,6 +52,11 @@ export type RoomBlocker = { roomId: string; unit: string };
 // The saved form. Owner contacts are blank and billing is null for users who
 // may not read contracts. Billing fields never set are blank.
 export type PropertyProfile = PropertyInput;
+export type PropertyExportRecord = {
+  id: string;
+  canBill: boolean;
+  values: PropertyProfile;
+};
 export type PropertyFileView = {
   id: string;
   kind: PropertyFileKind;

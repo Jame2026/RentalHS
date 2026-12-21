@@ -2,7 +2,10 @@ import type {
   PropertyFileInput,
   PropertyInput,
 } from "@/shared/schemas/property.schema";
-import type { PropertyActionResult } from "@/shared/types/property.types";
+import type {
+  PropertyActionResult,
+  PropertyDetail,
+} from "@/shared/types/property.types";
 import { apiClient } from "@/frontend/lib/api-client";
 
 const base = "/api/v1/properties";
@@ -11,6 +14,11 @@ const send = async (path: string, input: unknown, method?: "PATCH") =>
   (await (await apiClient(path, input, method)).json()) as PropertyActionResult;
 
 export const propertiesApi = {
+  detail: async (id: string) => {
+    const response = await fetch(url(id));
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return (await response.json()) as PropertyDetail;
+  },
   create: (input: PropertyInput) => send(base, input),
   update: (id: string, input: PropertyInput & { version: string }) =>
     send(url(id), input, "PATCH"),

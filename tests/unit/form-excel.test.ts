@@ -3,6 +3,7 @@ import { Workbook } from "exceljs";
 import {
   importWorkbook,
   exportWorkbook,
+  exportPropertyForms,
   type FormDataSource,
 } from "@/frontend/features/properties/excel/workbook";
 import { propertyInput } from "../fixtures/property";
@@ -68,9 +69,40 @@ test("template is bilingual and covers both forms without private data", async (
     });
     const book = new Workbook();
     await book.xlsx.load(output);
-    expect(book.worksheets.map((s) => s.name)).toEqual(["Property", "Room"]);
-    expect(book.worksheets[0].getCell("B5").value).toBe("");
-    expect(book.worksheets[1].getCell("B8").dataValidation.type).toBe("list");
+    expect(book.worksheets.map((s) => s.name)).toEqual([
+      "Form",
+      "Import",
+      "Room Form",
+      "Room Import",
+      "Lists",
+    ]);
+    const formSheet = book.getWorksheet("Form")!;
+    expect(formSheet.pageSetup.orientation).toBe("landscape");
+    expect(formSheet.pageSetup.fitToWidth).toBe(1);
+    const sheet = book.getWorksheet("Import")!;
+    expect(sheet.getCell("A3").value).toBe("name");
+    expect(sheet.getCell("A4").value).toBe("");
+    expect(sheet.getCell("B3").value).toBe("type");
+    expect(sheet.getCell("B4").dataValidation.type).toBe("list");
+    expect(String(sheet.getCell("B4").dataValidation.formulae?.[0])).toMatch(
+      /^Lists!\$[A-Z]+\$2:\$[A-Z]+\$\d+$/,
+    );
+    expect(sheet.getColumn("A").width).toBeGreaterThanOrEqual(24);
+    const required: number[] = [];
+    sheet.getRow(2).eachCell((cell, colNumber) => {
+      if (cell.text.endsWith(" *")) required.push(colNumber);
+    });
+    expect(required).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    const roomForm = book.getWorksheet("Room Form")!;
+    expect(roomForm.pageSetup.orientation).toBe("landscape");
+    expect(roomForm.pageSetup.fitToWidth).toBe(1);
+    const roomImport = book.getWorksheet("Room Import")!;
+    expect(roomImport.getCell("A3").value).toBe("propertyId");
+    expect(roomImport.getCell("B3").value).toBe("unit");
+    expect(roomImport.getCell("D4").dataValidation.type).toBe("list");
+    expect(
+      String(roomImport.getCell("D4").dataValidation.formulae?.[0]),
+    ).toMatch(/^Lists!\$[A-Z]+\$2:\$[A-Z]+\$\d+$/);
   }
 });
 test("property round trip preserves contacts, amenities and billing permissions", async () => {
@@ -104,17 +136,124 @@ test("room round trip validates property scope and preserves identifiers and zer
   ).rejects.toThrow("excelPropertyMissing");
   const book = new Workbook();
   await book.xlsx.load(bytes);
-  const ws = book.worksheets[0];
-  ws.getCell("B12").value = "";
+  expect(book.worksheets.map((s) => s.name)).toEqual([
+    "Room Form",
+    "Room Import",
+    "Lists",
+  ]);
+  const ws = book.getWorksheet("Room Import")!;
+  const colOf = (key: string) => {
+    let found = 0;
+    ws.getRow(3).eachCell((cell, col) => {
+      if (cell.value === key) found = col;
+    });
+    return found;
+  };
+  ws.getRow(4).getCell(colOf("defaultDeposit")).value = "";
   expect(
     await importWorkbook(await book.xlsx.writeBuffer(), room),
   ).toMatchObject({ manual: false, values: { defaultDeposit: "188.25" } });
-  ws.getCell("B7").value = 5;
+  ws.getRow(4).getCell(colOf("floor")).value = 5;
   await expect(
     importWorkbook(await book.xlsx.writeBuffer(), room),
   ).rejects.toThrow("roomFloor");
-  ws.getCell("B7").value = { formula: "1+1", result: 2 };
+  ws.getRow(4).getCell(colOf("floor")).value = { formula: "1+1", result: 2 };
   await expect(
     importWorkbook(await book.xlsx.writeBuffer(), room),
   ).rejects.toThrow("excelInvalid");
+});
+test("exportPropertyForms exports full form data for every record and respects billing scope", async () => {
+  const first: Extract<FormDataSource, { sheet: "Property" }> = {
+    sheet: "Property",
+    canBill: true,
+    values: propertyInput({
+      code: "A001",
+      name: "Jame Rent",
+      ownerPhone: "012 345 678",
+      amenities: ["parking", "wifi"],
+      petsAllowed: true,
+    }),
+  };
+  const second: Extract<FormDataSource, { sheet: "Property" }> = {
+    sheet: "Property",
+    canBill: false,
+    values: propertyInput({
+      code: "PROP/001",
+      name: "Rental House",
+      ownerPhone: "",
+      billing: null,
+    }),
+  };
+  const bytes = await exportPropertyForms(
+    t,
+    {
+      archived: false,
+      canCreate: true,
+      sample: false,
+      rows: [
+        {
+          id: "1",
+          code: "A001",
+          name: "Jame Rent",
+          type: "room_rental",
+          status: "active",
+          address: "731 Main Street",
+          rooms: 0,
+          occupied: 0,
+          reserved: 0,
+          available: 0,
+          maintenance: 0,
+          occupancy: 0,
+          archived: false,
+        },
+        {
+          id: "2",
+          code: "PROP/001",
+          name: "Rental House",
+          type: "room_rental",
+          status: "active",
+          address: "Phnom Penh",
+          rooms: 1,
+          occupied: 0,
+          reserved: 0,
+          available: 1,
+          maintenance: 0,
+          occupancy: 0,
+          archived: false,
+        },
+      ],
+    },
+    [first, second],
+  );
+  const book = new Workbook();
+  await book.xlsx.load(bytes);
+  expect(book.worksheets.map((s) => s.name)).toEqual([
+    "Properties",
+    "Import",
+    "Form - A001",
+    "Form - PROP 001",
+    "Lists",
+  ]);
+  const importWs = book.getWorksheet("Import")!;
+  expect(importWs.getCell("A4").value).toBe("Jame Rent");
+  expect(importWs.getCell("A5").value).toBe("Rental House");
+  const keys = new Map<string, number>();
+  importWs.getRow(3).eachCell((cell, col) => {
+    if (typeof cell.value === "string") keys.set(cell.value, col);
+  });
+  expect(importWs.getRow(4).getCell(keys.get("ownerPhone")!).value).toBe(
+    "012 345 678",
+  );
+  expect(
+    importWs.getRow(4).getCell(keys.get("billing.electricityRate")!).value,
+  ).toBe(first.values.billing!.electricityRate);
+  expect(
+    importWs.getRow(5).getCell(keys.get("billing.electricityRate")!).value,
+  ).toBe("");
+  const formA = book.getWorksheet("Form - A001")!;
+  expect(formA.getCell("D1").value).toBe("A001");
+  expect(formA.getCell("B5").value).toBe("Jame Rent");
+  const formB = book.getWorksheet("Form - PROP 001")!;
+  expect(formB.getCell("D1").value).toBe("PROP/001");
+  expect(JSON.stringify(formB.getSheetValues())).not.toContain("billing.");
 });

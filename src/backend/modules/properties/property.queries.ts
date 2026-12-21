@@ -2,6 +2,7 @@ import type { PropertyRoomsQuery } from "../../../shared/schemas/property.schema
 import { roomsPerPage } from "../../../shared/schemas/property.schema.ts";
 import type {
   PropertyDetail,
+  PropertyExportRecord,
   PropertyRow,
   RoomRow,
 } from "../../../shared/types/property.types.ts";
@@ -67,6 +68,37 @@ export async function listProperties(
       };
     },
   );
+}
+
+export async function listPropertyExportRecords(
+  db: Db,
+  readableIds: readonly string[],
+  contractIds: readonly string[],
+  archived = false,
+  today = localDate(),
+): Promise<PropertyExportRecord[]> {
+  if (!readableIds.length) return [];
+  const [properties, rates] = await Promise.all([
+    db.property.findMany({
+      where: {
+        id: { in: [...readableIds] },
+        archivedAt: archived ? { not: null } : null,
+      },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      include: {
+        floors: { orderBy: { number: "asc" }, select: { number: true } },
+      },
+    }),
+    loadRates(db, [...readableIds], asDate(today)),
+  ]);
+  return properties.map((property) => {
+    const seesMoney = contractIds.includes(property.id);
+    return {
+      id: property.id,
+      canBill: seesMoney,
+      values: toProfile(property, rates, seesMoney),
+    };
+  });
 }
 
 // Search, status filter and one page, in floor and room order.
