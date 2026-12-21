@@ -1,5 +1,7 @@
 # G02 authentication verification
 
+[Index](../AGENTS.md#document-index) · Related: [Tasks](TASKS.md) · [Testing](TESTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
 2026-12-18 · Node 24, PostgreSQL 16 in Docker, Chromium
 
 The [acceptance scenario](../tests/setup/authentication.mjs) used a synthetic owner and administrator, an English desktop window, a Khmer mobile viewport and a local delivery receiver.

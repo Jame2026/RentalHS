@@ -2,6 +2,25 @@
 
 Preserve unrelated work. Match the workflow to the request.
 
+## Document index
+
+Read only the documents the request touches.
+
+| Work | Read |
+|---|---|
+| Scope and technical baseline | [Project](docs/PROJECT.md), [Goals](docs/GOALS.md) |
+| Choosing or finishing a goal | [Tasks](docs/TASKS.md), [Roadmap](docs/ROADMAP.md), [Testing](docs/TESTING.md) |
+| Any code change | [Rules](docs/RULES.md) |
+| Module structure and boundaries | [Architecture](docs/ARCHITECTURE.md) |
+| Schema, migrations and balances | [Database](docs/DATABASE.md) |
+| REST endpoints and errors | [API](docs/API.md) |
+| Screens, typography and print | [Design](docs/DESIGN.md) |
+| Permissions and private data | [Security](docs/SECURITY.md) |
+| Rental operations and billing steps | [Workflow](docs/WORKFLOW.md) |
+| Local setup, commands and upgrades | [Setup](docs/setup.md) |
+| Reusable goal prompt | [Prompt](docs/PROMPT.md) |
+| History and acceptance evidence | [Changelog](docs/CHANGELOG.md), [G01 evidence](docs/g01-verification.md), [G02 evidence](docs/g02-verification.md), [G03 evidence](docs/g03-verification.md) |
+
 ## Small tasks
 
 For questions, minor edits and isolated fixes, this section takes precedence over the full goal workflow and general completion checklist.
@@ -12,7 +31,7 @@ For questions, minor edits and isolated fixes, this section takes precedence ove
 
 ## Goal work
 
-For full goals and broad changes, follow the workflow below. Read [PROJECT.md](PROJECT.md), [RULES.md](RULES.md) and the selected goal in [TASKS.md](TASKS.md). Inspect existing changes before editing.
+For full goals and broad changes, follow the workflow below. Read [PROJECT.md](docs/PROJECT.md), [RULES.md](docs/RULES.md) and the selected goal in [TASKS.md](docs/TASKS.md). Inspect existing changes before editing.
 
 ## Responsibilities
 
@@ -32,7 +51,7 @@ One developer can perform all responsibilities. Keep each change focused on the 
 1. Read the relevant design, database or API document. Describe assumptions that affect stored data or balances.
 2. Write a failing example or reproducible acceptance check. Implement the smallest complete change covering that behavior.
 3. Inspect package scripts before running checks. Report missing dependencies and skipped checks accurately.
-4. Review the diff for secrets, unrelated edits and missing translations. Update [CHANGELOG.md](CHANGELOG.md) for delivered changes.
+4. Review the diff for secrets, unrelated edits and missing translations. Update [CHANGELOG.md](docs/CHANGELOG.md) for delivered changes.
 5. Return the goal ID, changed files, test evidence, open decisions and next pending task. Leave incomplete checkboxes open.
 
 <!-- BEGIN:nextjs-agent-rules -->

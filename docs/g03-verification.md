@@ -1,5 +1,7 @@
 # G03 authorization verification
 
+[Index](../AGENTS.md#document-index) · Related: [Tasks](TASKS.md) · [Testing](TESTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
 2026-12-19 · Node 24, PostgreSQL 16 in Docker, Chromium
 
 The [HTTP acceptance check](../tests/setup/authorization.mjs) ran against the production build and a fresh database with synthetic Manager A and property B records.

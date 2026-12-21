@@ -1,18 +1,20 @@
 # RHMS implementation checklist
 
+[Index](../AGENTS.md#document-index) · Related: [Goals](GOALS.md) · [Roadmap](ROADMAP.md) · [Testing](TESTING.md) · [Workflow](WORKFLOW.md) · [Changelog](CHANGELOG.md) · [Prompt](PROMPT.md)
+
 All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a task complete only after recording the change reference and test result beside it.
 
 ## 01 · Foundation
 
 - [x] **G01 · Project foundation** — [Foundation tooling and CI](CHANGELOG.md#g01--foundation-tooling) verified on 2026-12-18.
-  - [x] [G01 acceptance evidence](docs/g01-verification.md) — Clean checkout built, both migrations applied to empty PostgreSQL, 34 tests passed.
+  - [x] [G01 acceptance evidence](g01-verification.md) — Clean checkout built, both migrations applied to empty PostgreSQL, 34 tests passed.
 
 ## 02 · Identity and property access
 
 - [x] **G02 · Authentication** — [Auth.js sign-in, sign-out, recovery and account disabling](CHANGELOG.md#g02--authentication) verified on 2026-12-18.
-  - [x] [G02 acceptance evidence](docs/g02-verification.md) — Reset replay returned 400. A disabled session received 401.
+  - [x] [G02 acceptance evidence](g02-verification.md) — Reset replay returned 400. A disabled session received 401.
 - [x] **G03 · Authorization** — [Property memberships and scoped permissions](CHANGELOG.md#g03--authorization) verified on 2026-12-19.
-  - [x] [G03 acceptance evidence](docs/g03-verification.md) — Manager A was denied read, change and export of a property B tenant.
+  - [x] [G03 acceptance evidence](g03-verification.md) — Manager A was denied read, change and export of a property B tenant.
 
 ## 03 · Bilingual interface
 
@@ -48,7 +50,7 @@ All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a tas
 ## 08 · Monthly billing
 
 - [ ] **G13 · Invoices** — Generate monthly drafts, itemize charges and adjustments, issue and print bills.
-  - [ ] Run the G13 acceptance check and attach evidence. Generation, duplicate prevention and penalties pass in [the database suite](tests/integration/database/billing.test.mjs); adjustments, the issue step and notification delivery remain.
+  - [ ] Run the G13 acceptance check and attach evidence. Generation, duplicate prevention and penalties pass in [the database suite](../tests/integration/database/billing.test.mjs); adjustments, the issue step and notification delivery remain.
 
 ## 09 · Collections and receipts
 

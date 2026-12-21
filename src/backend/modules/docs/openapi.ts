@@ -3,7 +3,7 @@ import { billingPaths } from "./openapi.billing";
 import { ledgerPaths } from "./openapi.ledger";
 
 // OpenAPI 3.1 contract for the G02 authentication and G13 billing endpoints. Keep it in step
-// with auth.controller.ts and API.md when those change.
+// with auth.controller.ts and docs/API.md when those change.
 
 const error = (codes: ErrorCode[], description: string) => ({
   description,

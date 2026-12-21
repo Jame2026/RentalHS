@@ -1,5 +1,7 @@
 # RHMS operating and development workflows
 
+[Index](../AGENTS.md#document-index) · Related: [Tasks](TASKS.md) · [Database](DATABASE.md) · [Design](DESIGN.md) · [Testing](TESTING.md) · [Changelog](CHANGELOG.md)
+
 ## Move-in
 
 1. Confirm property access, room availability and dates. Register every occupant and identify the primary contact.

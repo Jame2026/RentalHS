@@ -1,6 +1,8 @@
 # G01 · Foundation acceptance
 
-**Passed on 2026-12-18** against the [G01 scenario](../TESTING.md#acceptance-matrix). Codex ran the checks locally on Windows with Node.js 24.22.1, pnpm 12.26.0, Next.js 16.5.3, Prisma 6.19.3 and Docker PostgreSQL 16 Alpine.
+[Index](../AGENTS.md#document-index) · Related: [Tasks](TASKS.md) · [Testing](TESTING.md) · [Changelog](CHANGELOG.md) · [Setup](setup.md)
+
+**Passed on 2026-12-18** against the [G01 scenario](TESTING.md#acceptance-matrix). Codex ran the checks locally on Windows with Node.js 24.22.1, pnpm 12.26.0, Next.js 16.5.3, Prisma 6.19.3 and Docker PostgreSQL 16 Alpine.
 
 ## Candidate
 

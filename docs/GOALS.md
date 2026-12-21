@@ -1,5 +1,7 @@
 # RHMS project goals
 
+[Index](../AGENTS.md#document-index) · Related: [Project](PROJECT.md) · [Roadmap](ROADMAP.md) · [Tasks](TASKS.md) · [Testing](TESTING.md)
+
 The first release covers phases 01–12. Priority reflects business importance. Test each goal against the matching ID in [TESTING.md](TESTING.md).
 
 | ID | Goal | Outcome | Priority | Phase |

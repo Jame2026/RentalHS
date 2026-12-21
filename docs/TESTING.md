@@ -1,10 +1,12 @@
 # RHMS acceptance tests
 
+[Index](../AGENTS.md#document-index) · Related: [Goals](GOALS.md) · [Tasks](TASKS.md) · [Rules](RULES.md) · [Setup](setup.md) · [G01 evidence](g01-verification.md) · [G02 evidence](g02-verification.md) · [G03 evidence](g03-verification.md)
+
 Use Vitest for calculations and policy checks, isolated PostgreSQL for migrations and concurrent writes, and Playwright for browser journeys and PDF generation. Use synthetic records for two owners, two properties and two tenants. Freeze the clock at a Phnom Penh month boundary. Stub messaging and payment providers.
 
 ## Running the foundation checks
 
-Follow [local setup](docs/setup.md) to install dependencies and Chromium. Run `pnpm format:check`, `pnpm lint`, `pnpm typecheck` and `pnpm test:all` in a fresh checkout. The database suite migrates an empty PostgreSQL database, checks migration status, seeds it and verifies its contents. A separate populated database exercises the original Rental upgrade and repeat seeding.
+Follow [local setup](setup.md) to install dependencies and Chromium. Run `pnpm format:check`, `pnpm lint`, `pnpm typecheck` and `pnpm test:all` in a fresh checkout. The database suite migrates an empty PostgreSQL database, checks migration status, seeds it and verifies its contents. A separate populated database exercises the original Rental upgrade and repeat seeding.
 
 Vitest discovers `tests/unit/**/*.test.ts` and colocated `src/backend/modules/**/*.test.ts`. The Node test runner owns the Docker database suite. Playwright owns the API, authentication and browser specs. The foundation checks do not certify later business goals.
 

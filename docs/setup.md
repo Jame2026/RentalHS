@@ -1,5 +1,7 @@
 # RHMS setup
 
+[Index](../AGENTS.md#document-index) · Related: [Project](PROJECT.md) · [Database](DATABASE.md) · [Security](SECURITY.md) · [Testing](TESTING.md)
+
 ## Local demo
 
 Use Node.js 24 and pnpm 12.26.0. From a fresh checkout, run the following in the repository root.

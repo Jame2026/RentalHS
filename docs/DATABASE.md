@@ -1,5 +1,7 @@
 # RHMS PostgreSQL and Prisma design
 
+[Index](../AGENTS.md#document-index) · Related: [Architecture](ARCHITECTURE.md) · [API](API.md) · [Security](SECURITY.md) · [Rules](RULES.md) · [Setup](setup.md)
+
 ## Core records
 
 Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each property-scoped table carries property_id. Use composite references such as (property_id, room_id) to prevent cross-property links. Add a matching unique key on each referenced parent.

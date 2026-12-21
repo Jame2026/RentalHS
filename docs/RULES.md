@@ -1,5 +1,7 @@
 # RHMS development rules
 
+[Index](../AGENTS.md#document-index) · Related: [Architecture](ARCHITECTURE.md) · [Database](DATABASE.md) · [Security](SECURITY.md) · [Design](DESIGN.md) · [Testing](TESTING.md)
+
 ## Code boundaries
 
 - Use strict TypeScript and pnpm. Commit the lockfile. Parse unknown inputs with Zod before using them.

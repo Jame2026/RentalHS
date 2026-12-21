@@ -1,5 +1,7 @@
 # RHMS delivery roadmap
 
+[Index](../AGENTS.md#document-index) · Related: [Goals](GOALS.md) · [Tasks](TASKS.md) · [Testing](TESTING.md) · [Changelog](CHANGELOG.md)
+
 Use the exit checks below to decide when to advance. Build tests, access controls and audit events alongside each feature. Phase 12 verifies the combined release.
 
 | Phase | Deliverable | Goals | Exit check |

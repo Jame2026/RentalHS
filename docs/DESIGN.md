@@ -1,5 +1,7 @@
 # RHMS interface and typography
 
+[Index](../AGENTS.md#document-index) · Related: [Architecture](ARCHITECTURE.md) · [Rules](RULES.md) · [Workflow](WORKFLOW.md) · [Testing](TESTING.md)
+
 ## Layout
 
 Use a collapsible sidebar on desktop and a labeled drawer on mobile. Show the selected property, current page, language and account in the header. Keep the primary action visible. On narrow screens, show essential fields in cards and open the full record on demand.

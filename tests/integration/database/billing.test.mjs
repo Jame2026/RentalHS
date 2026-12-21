@@ -24,7 +24,7 @@ const request = (extra = {}) => ({
   ...extra,
 });
 
-// A lease with the reference meters, rates and fee from TESTING.md.
+// A lease with the reference meters, rates and fee from docs/TESTING.md.
 async function lease(db, unit, propertyFloor = "default-floor", water = true) {
   const room = await db.room.create({
     data: { unit, rent: 120, floorId: propertyFloor },

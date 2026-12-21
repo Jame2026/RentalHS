@@ -1,5 +1,7 @@
 # RHMS frontend and backend architecture
 
+[Index](../AGENTS.md#document-index) · Related: [Rules](RULES.md) · [Database](DATABASE.md) · [API](API.md) · [Security](SECURITY.md) · [Design](DESIGN.md)
+
 Use a modular monolith with one Next.js deployment and PostgreSQL. A scheduler invokes repeatable jobs using the same domain services as interactive requests.
 
 | Location | Responsibility |

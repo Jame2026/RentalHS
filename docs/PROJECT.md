@@ -1,5 +1,7 @@
 # Rental House Management System (RHMS)
 
+[Index](../AGENTS.md#document-index) · Related: [Goals](GOALS.md) · [Roadmap](ROADMAP.md) · [Tasks](TASKS.md) · [Architecture](ARCHITECTURE.md) · [Rules](RULES.md) · [Setup](setup.md)
+
 **ប្រព័ន្ធគ្រប់គ្រងផ្ទះជួល** · Cambodia · Planning baseline
 
 An owner should be able to open a room record, see who occupies it, explain every charge in Khmer or English and reconcile the balance against receipts. Managers work within assigned properties. Staff handle permitted daily tasks.
@@ -24,4 +26,4 @@ Proposed defaults are USD with KHR available, one currency per invoice and manua
 
 ## Start here
 
-Read [GOALS.md](GOALS.md) for scope and [ROADMAP.md](ROADMAP.md) for sequence. Pick the first pending item in [TASKS.md](TASKS.md). Use [AGENTS.md](AGENTS.md) to guide implementation and [TESTING.md](TESTING.md) to verify it.
+Read [GOALS.md](GOALS.md) for scope and [ROADMAP.md](ROADMAP.md) for sequence. Pick the first pending item in [TASKS.md](TASKS.md). Use [AGENTS.md](../AGENTS.md) to guide implementation and [TESTING.md](TESTING.md) to verify it.
