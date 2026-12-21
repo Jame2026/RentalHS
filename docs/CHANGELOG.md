@@ -4,6 +4,24 @@
 
 ## Unreleased
 
+### G07 · Full property profile
+
+2026-12-21
+
+- The [property form](../src/frontend/features/properties/components/PropertyForm.tsx) covers the [property specification](../properties_module_full_specification.md): full address and map, owner and manager contacts, rates, standard fees, due day, late fee, payment instructions, amenities and house rules. The [property page](../src/frontend/features/properties/PropertyPage.tsx) shows them.
+- [Monthly fees](../src/backend/modules/billing/billing.fees.ts) follow contract, then room, then property, then none. Water can be charged by meter, person or room. A changed rate starts the same day and never alters an existing invoice.
+- Contracts record parked motorbikes and cars and a trash fee. An empty contract fee now uses the property's fee; 0 means no fee.
+- A property can have its own late fee, charged once per invoice. Otherwise the rule in settings applies.
+- Photos, floor plans, legal documents and a payment QR code are private files. Invoice PDFs print the payment details, and agreements print the house rules.
+- A missing property or room page no longer hangs while it streams.
+- [One migration](../prisma/migrations/20261221000700_property_profile/migration.sql) maps the earlier property types and adds the columns. Existing properties keep empty fields until they are edited.
+
+### G08 · Room profiles
+
+2026-12-21
+
+The [Rooms page](../src/frontend/features/rooms/RoomList.tsx) links to room details and separates reserved rooms from vacancies. The bilingual [room form](../src/frontend/features/rooms/RoomForm.tsx) suggests deposits and accepts physical details, opening readings, utility and fee overrides, and photo links. [Migration 00800](../prisma/migrations/20261221000800_room_profile/migration.sql) scopes meter serials to each property and preserves existing rooms.
+
 ### G07 · Property details
 
 2026-12-21

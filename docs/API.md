@@ -10,10 +10,12 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | POST | /auth/reset-password | Consume token and set a 6–128 character password, revoking all sessions (204). Invalid or expired links return 400 |
 | POST | /users/{id}/disable | Super administrator disables another account, revoking sessions and reset links. Repeated requests return 204 |
 | GET, POST | /properties | List accessible properties with room counts (archived=1 for archived ones), or create one |
-| GET, PATCH | /properties/{id} | Property, totals by currency and a page of rooms (q, status, page), or edit it. A stale version, used code or removed floor with rooms returns 409 |
+| GET, PATCH | /properties/{id} | Property, totals by currency and a page of rooms (q, status, page), or edit it. A stale version, used code or removed floor with rooms returns 409 billing holds rates, fees and payment details; null keeps them, and sending it needs billing:configure |
 | POST | /properties/{id}/archive, /properties/{id}/restore | Hide or show a property. An active or upcoming contract returns 409 |
-| GET, POST | /rooms | List rooms with their status, or add one to a property and floor. A used room or meter number returns 409 |
-| GET | /rooms/{id} | One room with its limit, meters, status and tenant |
+| POST | /properties/{id}/files | Upload a photo or document (multipart: file, kind, title, expiresOn). A new cover or payment_qr replaces the old one |
+| GET, DELETE | /properties/{id}/files/{fileId} | Open or delete a file. A legal document without properties:update returns 404 |
+| GET, POST | /rooms | List rooms with property, floor, type, cover and status, or add one. Room and meter numbers must be unique within the property (409). New rooms accept available or maintenance. Future signed move-ins appear as reserved. See [room input](../src/shared/schemas/room.schema.ts) for decimal strings and newline-separated gallery URLs |
+| GET | /rooms/{id} | Room profile with deposit, physical details, photo links, overrides, current meters, latest readings, status and tenant |
 | PATCH | /rooms/{id}/maintenance | Start or end maintenance. A room with a contract returns 409 |
 | GET, POST | /tenants | Search scoped tenants or register one |
 | POST | /tenants/register | Save a person without a room, or a move-in at once: tenant, contract, opening readings, monthly charges, deposit and advance. Money or changed terms also need payments:record. Resending the same requestKey returns the first result |
@@ -39,7 +41,7 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | POST | /billing/preview | Calculate statements for chosen contracts without saving |
 | POST | /billing/generate | Issue one regular invoice per contract and month. Each contract sends the previewed expectedTotalMinor; a moved amount is skipped as changed |
 | GET | /billing/history | Recent billing runs within the caller's properties |
-| POST | /billing/overdue/preview, /billing/overdue/apply | List overdue invoices and apply the approved penalty rule once per invoice and month. Apply returns 409 without an approved rule |
+| POST | /billing/overdue/preview, /billing/overdue/apply | List overdue invoices and apply the approved penalty rule once per invoice and month. Apply returns 409 without an approved rule A property's own late fee is charged once per invoice. The preview returns the rule for each property |
 | GET, PATCH | /billing/automation | Read or change the automation schedule. Changing needs billing:configure |
 | POST | /invoices/{id}/issue | Freeze charges and assign a number (planned; generated invoices are issued directly) |
 | GET | /invoices/{id}/pdf | Download an authorized copy |

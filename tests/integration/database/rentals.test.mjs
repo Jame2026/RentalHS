@@ -15,6 +15,11 @@ const rental = (id, unit, tenant, rentMinor) => ({
   currency: "USD",
   status: tenant ? "occupied" : "available",
   movesIn: null,
+  property: "Rental House",
+  floor: 1,
+  type: null,
+  coverImageUrl: null,
+  capacity: null,
 });
 async function ownerMembership(db) {
   const rows = await db.membership.findMany({

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { dueDate } from "@/backend/modules/billing/billing.generator";
 import {
   monthlyFees,
+  roomRate,
   propertyPenalty,
   type BillingDefaults,
 } from "@/backend/modules/billing/billing.fees";
@@ -138,4 +139,40 @@ test("an address skips the parts that are missing", () => {
       country: "Cambodia",
     }),
   ).toBe("12, St. 271, Khan Chamkarmon, Phnom Penh 120101, Cambodia");
+});
+
+test("room charges respect explicit zero and lease fees", () => {
+  const room = {
+    currency: "USD" as const,
+    electricityRateOverride: decimal("0"),
+    waterRateOverride: null,
+    trashFeeOverride: decimal("0"),
+    wifiFeeOverride: decimal("3.50"),
+  };
+  const terms = { motorbikes: 0, cars: 0, fees: [] };
+  expect(roomRate(room, "electricity")).toEqual({
+    unitPrice: "0",
+    currency: "USD",
+  });
+  expect(roomRate(room, "water")).toBeNull();
+  expect(
+    monthlyFees(terms, defaults(), room).map((row) => row.amountMinor),
+  ).toEqual([350n]);
+  expect(
+    monthlyFees(
+      {
+        ...terms,
+        fees: [
+          {
+            kind: "internet",
+            currency: "USD",
+            amountMinor: 99n,
+            description: "Wi-Fi",
+          },
+        ],
+      },
+      defaults(),
+      room,
+    ).map((row) => row.amountMinor),
+  ).toEqual([99n]);
 });

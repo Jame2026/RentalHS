@@ -1,9 +1,9 @@
-import { notFound } from "next/navigation";
 import { AppError } from "@/backend/errors/app-error";
 import { getProperty } from "@/backend/modules/properties";
 import { getRoomFormOptions } from "@/backend/modules/rooms";
 import { PropertyPage } from "@/frontend/features/properties/PropertyPage";
 import { propertyRoomsSchema } from "@/shared/schemas/property.schema";
+import NotFound from "./not-found";
 
 export default async function Page({
   params,
@@ -30,7 +30,9 @@ export default async function Page({
     }),
     getRoomFormOptions(),
   ]);
-  if (!property) notFound();
+  // Rendered here because notFound() can leave a page that is already
+  // streaming unfinished. The status is 200 either way.
+  if (!property) return <NotFound />;
   return (
     <PropertyPage
       key={id}

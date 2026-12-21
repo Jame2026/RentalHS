@@ -134,9 +134,12 @@ export function toProfile(
 // The names of the fields that differ, for the activity log. No values, since
 // they include contacts and bank details.
 export function changedFields(before: PropertyProfile, input: Input) {
-  const differs = (a: unknown, b: unknown) =>
-    JSON.stringify(typeof a === "string" ? plain(a) : a) !==
-    JSON.stringify(typeof b === "string" ? plain(b) : b);
+  // An empty number and 0 are the same.
+  const same = (value: unknown) =>
+    JSON.stringify(
+      typeof value === "string" ? plain(value).replace(/^0$/, "") : value,
+    );
+  const differs = (a: unknown, b: unknown) => same(a) !== same(b);
   const keys = <T extends object>(from: T, to: object) =>
     (Object.keys(from) as (keyof T & string)[]).filter(
       (key) => key !== "billing" && differs(from[key], to[key as never]),

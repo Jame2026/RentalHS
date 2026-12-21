@@ -251,15 +251,33 @@ async function rooms(db) {
   assert.equal(saved.meters.length, 2);
   // Taken on every floor of the property, in any letter case.
   await rejects(room("A1", { floor: "1" }), "CONFLICT");
-  const ground=await other.room("A1",{floor:"0",electricityMeter:"PE-1",lastElectricReading:"123.45",lastMeterReadingDate:"2026-01-01",status:"maintenance",rent:"0",defaultDeposit:"0",areaSqm:"24.5",hasBalcony:true,waterRateOverride:"0",galleryImages:"https://example.org/1.jpg"});
-  const profile=await roomDetail(db,{readable:[other.id],managed:[other.id],contracts:[]},ground);
-  assert.equal(profile.floor,0);
-  assert.equal(profile.status,"maintenance");
-  assert.equal(profile.profile.defaultDeposit,"0");
-  assert.equal(profile.profile.waterRateOverride,"0");
-  assert.equal(profile.profile.hasBalcony,true);
-  assert.equal(profile.meters[0].value,"123.45");
-  assert.deepEqual(profile.profile.galleryImages,["https://example.org/1.jpg"]);
+  const ground = await other.room("A1", {
+    floor: "0",
+    electricityMeter: "PE-1",
+    lastElectricReading: "123.45",
+    lastMeterReadingDate: "2026-01-01",
+    status: "maintenance",
+    rent: "0",
+    defaultDeposit: "0",
+    areaSqm: "24.5",
+    hasBalcony: true,
+    waterRateOverride: "0",
+    galleryImages: "https://example.org/1.jpg",
+  });
+  const profile = await roomDetail(
+    db,
+    { readable: [other.id], managed: [other.id], contracts: [] },
+    ground,
+  );
+  assert.equal(profile.floor, 0);
+  assert.equal(profile.status, "maintenance");
+  assert.equal(profile.profile.defaultDeposit, "0");
+  assert.equal(profile.profile.waterRateOverride, "0");
+  assert.equal(profile.profile.hasBalcony, true);
+  assert.equal(profile.meters[0].value, "123.45");
+  assert.deepEqual(profile.profile.galleryImages, [
+    "https://example.org/1.jpg",
+  ]);
   await rejects(room("a2", { electricityMeter: "PE-1" }), "CONFLICT");
   await rejects(room("a3", { floor: "4" }), "INVALID_INPUT");
   await rejects(createRoom(db, actor, roomInput(other.id, "a4")), "NOT_FOUND");
@@ -288,7 +306,7 @@ async function edits(db) {
   const version = async () => (await detail(db, id)).version;
   const edit = async (values, from) =>
     updateProperty(db, actor, id, {
-      ...fields({ code: "EDIT-1", ...values }),
+      ...fields({ code: "EDIT-1", billing: null, ...values }),
       version: from ?? (await version()),
     });
   const old = await version();
@@ -387,7 +405,7 @@ async function archiving(db) {
   await rejects(setMaintenance(db, actor, first, true), "CONFLICT");
   await rejects(
     updateProperty(db, actor, id, {
-      ...fields({ code: property.code }),
+      ...fields({ code: property.code, billing: null }),
       version: property.version,
     }),
     "CONFLICT",
@@ -434,6 +452,7 @@ async function billing(db) {
     wifiFee: "5",
     motorbikeFee: "2",
     dueDay: "31",
+    graceDays: "0",
   });
   const id = await createProperty(
     db,
@@ -445,11 +464,16 @@ async function billing(db) {
   const roomId = await createRoom(
     db,
     actor,
-    roomInput(id, "1", { electricityMeter: "BE-1", waterMeter: "BW-1" }),
+    roomInput(id, "1", {
+      electricityMeter: "BE-1",
+      waterMeter: "BW-1",
+      lastMeterReadingDate: "2026-01-01",
+    }),
   );
   const contract = await lease(db, roomId, "2026-01-01", { motorbikes: 2 });
   await db.contractOccupant.createMany({
-    data: ["2026-01-01", "2026-11-10", "2026-12-01"].map((from, index) => ({
+    // The contract tenant already has an occupant row from the database trigger.
+    data: ["2026-11-10", "2026-12-01"].map((from, index) => ({
       contractId: contract.id,
       name: "Person " + index,
       relationship: "family",
@@ -488,6 +512,36 @@ async function billing(db) {
     (await billedMeters(db, contract.id, today)).map((row) => row.utility),
     ["electricity"],
   );
+
+  await db.room.update({
+    where: { id: roomId },
+    data: {
+      electricityRateOverride: "0.2",
+      waterRateOverride: "1",
+      trashFeeOverride: "0",
+      wifiFeeOverride: "3",
+    },
+  });
+  // 100.50 rent + 30 electricity + 2 water + 3 Wi-Fi + 4 parking.
+  assert.equal((await bill()).totalMinor, 13950n);
+  await db.contract.update({
+    where: { id: contract.id },
+    data: { electricityRate: "0" },
+  });
+  assert.equal((await bill()).totalMinor, 10950n);
+  await db.contract.update({
+    where: { id: contract.id },
+    data: { electricityRate: null },
+  });
+  await db.room.update({
+    where: { id: roomId },
+    data: {
+      electricityRateOverride: null,
+      waterRateOverride: null,
+      trashFeeOverride: null,
+      wifiFeeOverride: null,
+    },
+  });
 
   // 0 cancels a default, and the contract's own water rate needs readings.
   await db.contractFee.create({

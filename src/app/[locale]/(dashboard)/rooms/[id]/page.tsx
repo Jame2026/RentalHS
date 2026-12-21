@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
 import { AppError } from "@/backend/errors/app-error";
 import { getRoom } from "@/backend/modules/rooms";
 import { RoomPage } from "@/frontend/features/rooms/RoomPage";
+import NotFound from "./not-found";
 
 export default async function Page({
   params,
@@ -18,6 +18,8 @@ export default async function Page({
       return null;
     throw error;
   });
-  if (!room) notFound();
+  // Rendered here because notFound() can leave a page that is already
+  // streaming unfinished. The status is 200 either way.
+  if (!room) return <NotFound />;
   return <RoomPage key={id} room={room} />;
 }

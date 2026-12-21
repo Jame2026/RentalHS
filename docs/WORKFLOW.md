@@ -13,7 +13,7 @@ The [registration form](../src/frontend/features/tenants/components/TenantRegist
 ## Month-end billing
 
 1. Select the property and billing month. Flag missing readings and unexpected decreases for review. For a replacement, close the old meter and record the new starting value.
-2. Multiply each usage difference by the applicable rate. Add rent and approved adjustments. Hold drafts with missing conversions or unapproved split periods.
+2. Multiply each usage difference by the applicable rate. Add rent and approved adjustments. Hold drafts with missing conversions or unapproved split periods. Fees and rates come from the contract, then the room, then the property. Flat water uses the people living there at the end of the month, at least one.
 3. Review the draft, issue it once and print the selected language. Show previous unpaid balances separately to avoid charging them twice.
 4. Record each confirmed installment and issue its receipt. A positive balance past the due date is overdue even after a partial payment.
 5. Reconcile receipts less reversals by currency against collections. Compare operating cash collected less paid expenses with the cash report. Keep deposits separate.
