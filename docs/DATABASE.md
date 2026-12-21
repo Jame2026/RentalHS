@@ -10,7 +10,7 @@ Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each p
 |---|---|
 | users, accounts, sessions, verification_tokens | Auth.js identities, session expiry and disabled_at |
 | roles, permissions, role_permissions, memberships | One role per (user_id, property_id). Platform roles such as super_admin stay in user_roles |
-| properties, floors, room_types, rooms | Floor belongs to property. Room code unique within property |
+| properties, floors, room_types, rooms | Property code unique, picked by next_property_code() when empty. Floor belongs to property. A trigger copies the floor's property_id to the room, and an index on (property_id, lower(unit)) keeps room numbers unique. Rent is an exact decimal with its currency. archived_at hides a record. Status and totals are calculated, never stored |
 | tenants, tenant_documents | Full name, phone text, email, gender, birth date, emergency contact, private photo key, optional portal user. property_id places a tenant who has no contract yet |
 | contracts, contract_tenants | Room, start, exclusive end, monthly rent, currency, due day, status and occupants |
 | contract_occupants | Everyone living under a contract, with stay dates. A trigger adds a row for each contract_tenants insert. Rows are closed, not deleted |

@@ -1,0 +1,263 @@
+import { z } from "zod";
+import {
+  propertyFileSchema,
+  propertyListSchema,
+  propertyRoomsSchema,
+  propertySchema,
+  propertyUpdateSchema,
+  type PropertyRoomsQuery,
+} from "@/shared/schemas/property.schema";
+import type { Permission } from "@/shared/constants/permissions";
+import type {
+  PropertyActionResult,
+  PropertyDetail,
+  PropertyList,
+} from "@/shared/types/property.types";
+import { permittedProperties } from "../../auth/authorize";
+import { application } from "../../config/application";
+import { prisma } from "../../database/prisma";
+import { AppError } from "../../errors/app-error";
+import { handleRequest } from "../../errors/error-handler";
+import { requireAuth } from "../../guards/require-auth";
+import { readJson } from "../../lib/response";
+import { startDueRenewals } from "../contracts/contract.rollover";
+import {
+  archiveProperty,
+  createProperty,
+  restoreProperty,
+  updateProperty,
+} from "./property.actions";
+import { maxDocumentBytes } from "@/shared/schemas/contract.schema";
+import {
+  addPropertyFile,
+  openPropertyFile,
+  removePropertyFile,
+} from "./property.files";
+import { listProperties, propertyDetail } from "./property.queries";
+import { samplePropertyDetail, samplePropertyRow } from "./property.sample";
+
+type Context = { params: Promise<{ id: string }> };
+
+// Everyone signed in may open the list; it shows only their properties.
+export async function getProperties(archived: boolean): Promise<PropertyList> {
+  if (application.demo)
+    return {
+      rows: archived ? [] : [samplePropertyRow()],
+      archived,
+      canCreate: true,
+      sample: true,
+    };
+  const actor = await requireAuth();
+  await startDueRenewals(prisma);
+  return {
+    rows: await listProperties(
+      prisma,
+      permittedProperties(actor, "properties:read"),
+      archived,
+    ),
+    archived,
+    canCreate: permittedProperties(actor, "properties:manage").length > 0,
+    sample: false,
+  };
+}
+
+// A property outside the user's own is reported as absent.
+export async function getProperty(
+  id: string,
+  query: PropertyRoomsQuery,
+): Promise<PropertyDetail> {
+  const found = application.demo
+    ? samplePropertyDetail(id, query)
+    : await loadProperty(id, query);
+  if (!found) throw new AppError("NOT_FOUND");
+  return found;
+}
+
+async function loadProperty(id: string, query: PropertyRoomsQuery) {
+  const actor = await requireAuth();
+  const scope = (permission: Permission) =>
+    permittedProperties(actor, permission);
+  await startDueRenewals(prisma);
+  const found = await propertyDetail(
+    prisma,
+    {
+      readable: scope("properties:read"),
+      roomManaged: scope("rooms:create"),
+      editable: scope("properties:update"),
+      managed: scope("properties:manage"),
+      billing: scope("billing:configure"),
+      contracts: scope("contracts:read"),
+    },
+    id,
+    query,
+  );
+  return found && { ...found, sample: false };
+}
+
+const json = (data: unknown, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
+  const result = schema.safeParse(input);
+  if (!result.success) throw new AppError("INVALID_INPUT");
+  return result.data;
+}
+const query = (request: Request) =>
+  Object.fromEntries(
+    [...new URL(request.url).searchParams].filter(([, value]) => value),
+  );
+
+export const readProperties = (request: Request) =>
+  handleRequest(async () => {
+    if (!application.demo) await requireAuth();
+    const { archived } = parse(propertyListSchema, query(request));
+    return json(await getProperties(archived));
+  });
+
+export const readProperty = (request: Request, { params }: Context) =>
+  handleRequest(async () => {
+    if (!application.demo) await requireAuth();
+    return json(
+      await getProperty(
+        (await params).id,
+        parse(propertyRoomsSchema, query(request)),
+      ),
+    );
+  });
+
+// Demo pages have nothing to save, so the change is checked and dropped.
+async function change(
+  permission: Permission,
+  id: string,
+  run: (actor: {
+    userId: string;
+    propertyIds: string[];
+    billingPropertyIds: string[];
+  }) => Promise<unknown>,
+) {
+  if (application.demo) return json({ id, sample: true });
+  const actor = await requireAuth();
+  const propertyIds = permittedProperties(actor, permission);
+  if (!propertyIds.length) throw new AppError("FORBIDDEN");
+  // In reach but not permitted here is a refusal, not an absence.
+  if (
+    id &&
+    !propertyIds.includes(id) &&
+    permittedProperties(actor, "properties:read").includes(id)
+  )
+    throw new AppError("FORBIDDEN");
+  const created = await run({
+    userId: actor.userId,
+    propertyIds,
+    billingPropertyIds: permittedProperties(actor, "billing:configure"),
+  });
+  return json(
+    {
+      id: typeof created === "string" ? created : id,
+      sample: false,
+    } satisfies PropertyActionResult,
+    typeof created === "string" ? 201 : 200,
+  );
+}
+
+export const postProperty = (request: Request) =>
+  handleRequest(() =>
+    change("properties:manage", "", async ({ userId }) =>
+      createProperty(
+        prisma,
+        userId,
+        parse(propertySchema, await readJson(request)),
+      ),
+    ),
+  );
+
+export const patchProperty = (request: Request, { params }: Context) =>
+  handleRequest(async () => {
+    const { id } = await params;
+    return change("properties:update", id, async (actor) =>
+      updateProperty(
+        prisma,
+        actor,
+        id,
+        parse(propertyUpdateSchema, await readJson(request)),
+        actor.billingPropertyIds.includes(id),
+      ),
+    );
+  });
+
+export const postArchive = (_request: Request, { params }: Context) =>
+  handleRequest(async () => {
+    const { id } = await params;
+    return change("properties:manage", id, (actor) =>
+      archiveProperty(prisma, actor, id),
+    );
+  });
+
+export const postRestore = (_request: Request, { params }: Context) =>
+  handleRequest(async () => {
+    const { id } = await params;
+    return change("properties:manage", id, (actor) =>
+      restoreProperty(prisma, actor, id),
+    );
+  });
+
+type FileContext = { params: Promise<{ id: string; fileId: string }> };
+
+export const postFile = (request: Request, { params }: Context) =>
+  handleRequest(async () => {
+    const { id } = await params;
+    return change("properties:update", id, async (actor) => {
+      const length = Number(request.headers.get("content-length"));
+      // Refuse before reading, so an oversized body is never held in memory.
+      if (!length || length > maxDocumentBytes + 64 * 1024)
+        throw new AppError("INVALID_INPUT");
+      const form = await request.formData().catch(() => null);
+      const file = form?.get("file");
+      if (!(file instanceof File) || !file.size)
+        throw new AppError("INVALID_INPUT");
+      const input = parse(propertyFileSchema, {
+        kind: form?.get("kind"),
+        title: form?.get("title"),
+        expiresOn: form?.get("expiresOn"),
+      });
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await addPropertyFile(prisma, actor, id, input, {
+        name: file.name,
+        bytes,
+      });
+    });
+  });
+
+export const deleteFile = (_request: Request, { params }: FileContext) =>
+  handleRequest(async () => {
+    const { id, fileId } = await params;
+    return change("properties:update", id, (actor) =>
+      removePropertyFile(prisma, actor, id, fileId),
+    );
+  });
+
+export const readFile = (_request: Request, { params }: FileContext) =>
+  handleRequest(async () => {
+    if (application.demo) throw new AppError("NOT_FOUND");
+    const actor = await requireAuth();
+    const { id, fileId } = await params;
+    const file = await openPropertyFile(
+      prisma,
+      {
+        readable: permittedProperties(actor, "properties:read"),
+        editable: permittedProperties(actor, "properties:update"),
+      },
+      id,
+      fileId,
+    );
+    return new Response(new Uint8Array(file.bytes), {
+      headers: {
+        "Content-Type": file.type,
+        "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, (char) => "%" + char.charCodeAt(0).toString(16).toUpperCase())}`,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  });

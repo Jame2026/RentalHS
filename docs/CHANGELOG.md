@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+### G07 · Property details
+
+2026-12-21
+
+- Added the [Properties list](../src/frontend/features/properties/PropertiesPage.tsx), the [Property Details page](../src/frontend/features/properties/PropertyPage.tsx) and a small [room page](../src/frontend/features/rooms/RoomPage.tsx) with a maintenance switch, in Khmer and English.
+- [One rule](../src/shared/utils/room.ts) now decides a room's status everywhere: Occupied, Available or Maintenance. A contract past its end date stays Occupied until checkout. A tenant who moves in later shows the room as Available with the date.
+- Archiving is refused while a room has an active or upcoming contract. An archived property leaves lists and room selection and takes no new contracts. Its records stay, and it can be restored.
+- New rooms go to a chosen property and floor with a type, limit, exact rate, currency and meter numbers. A room number is unique in its property. Before, every room went to floor 1 of the default property.
+- New permissions: properties:read for everyone, properties:update for owners and managers, properties:manage for owners. Staff see no totals or contract rent.
+- [One migration](../prisma/migrations/20261221000600_property_details/migration.sql) adds the columns, numbers existing properties from PROP-001 and adds four room types. It stops without changes if a property already uses a room number twice.
+- `pnpm db:sample` adds an example property with 9 rooms. The normal seed never does.
+
 ### Tenant profile form
 
 2026-12-21

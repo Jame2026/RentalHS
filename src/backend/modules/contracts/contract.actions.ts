@@ -16,6 +16,7 @@ import {
   fixedFees,
   inScope,
   isUniqueViolation,
+  keepsFee,
   lockContract,
   minorAmount,
   roomTaken,
@@ -40,6 +41,8 @@ const termColumns = (input: Terms, currency: Currency) => {
     electricityRate: input.electricityRate || null,
     waterRate: input.waterRate || null,
     dueDay: input.dueDay ? Number(input.dueDay) : null,
+    motorbikes: Number(input.motorbikes || 0),
+    cars: Number(input.cars || 0),
   };
 };
 
@@ -71,6 +74,8 @@ export function updateContract(
       electricityRate: contract.electricityRate?.toString() ?? null,
       waterRate: contract.waterRate?.toString() ?? null,
       dueDay: contract.dueDay,
+      motorbikes: contract.motorbikes,
+      cars: contract.cars,
       fees: contract.fees
         .filter((fee) => fee.kind !== "other")
         .map((fee) => `${fee.kind}:${fee.amountMinor}`),
@@ -81,7 +86,7 @@ export function updateContract(
     });
     for (const { kind, field, description } of fixedFees) {
       const amountMinor = minorAmount(input[field], currency);
-      if (amountMinor === 0n) {
+      if (!keepsFee(kind, input[field])) {
         await tx.contractFee.deleteMany({ where: { contractId: id, kind } });
         continue;
       }
@@ -191,13 +196,13 @@ export async function renewContract(
           fees: {
             create: [
               ...fixedFees
+                .filter(({ kind, field }) => keepsFee(kind, input[field]))
                 .map(({ kind, field, description }) => ({
                   kind,
                   description,
                   amountMinor: minorAmount(input[field], currency),
                   currency,
-                }))
-                .filter((fee) => fee.amountMinor > 0n),
+                })),
               ...contract.fees
                 .filter((fee) => fee.kind === "other" && !fee.endsOn)
                 .map(({ kind, description, amountMinor, currency }) => ({

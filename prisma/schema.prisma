@@ -23,6 +23,7 @@ enum ContractStatus {
 
 enum ContractFeeKind {
   water
+  trash
   internet
   maintenance
   other
@@ -125,34 +126,36 @@ enum MaintenanceStatus {
 }
 
 model User {
-  id               String               @id @default(cuid())
-  name             String?
-  email            String?              @unique
-  emailVerified    DateTime?            @map("email_verified")
-  phone            String?
-  passwordHash     String?              @map("password_hash")
-  disabledAt       DateTime?            @map("disabled_at")
-  image            String?
-  accounts         Account[]
-  sessions         Session[]
-  roles            UserRole[]
-  memberships      Membership[]
-  properties       Property[]
-  tenant           Tenant?
-  notifications    Notification[]
-  auditLogs        AuditLog[]
-  requests         MaintenanceRequest[]
-  approvedCharges  TenantCharge[]
-  recordedPayments Payment[]            @relation("PaymentRecorder")
-  ledgerEntries    TenantLedgerEntry[]
-  deposits         Deposit[]
-  depositActions   DepositTransaction[]
-  contracts        Contract[]
-  occupants        ContractOccupant[]
-  documents        ContractDocument[]
-  emails           EmailLog[]
-  createdAt        DateTime             @default(now()) @map("created_at")
-  updatedAt        DateTime             @default(now()) @updatedAt @map("updated_at")
+  id                String               @id @default(cuid())
+  name              String?
+  email             String?              @unique
+  emailVerified     DateTime?            @map("email_verified")
+  phone             String?
+  passwordHash      String?              @map("password_hash")
+  disabledAt        DateTime?            @map("disabled_at")
+  image             String?
+  accounts          Account[]
+  sessions          Session[]
+  roles             UserRole[]
+  memberships       Membership[]
+  properties        Property[]
+  tenant            Tenant?
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+  requests          MaintenanceRequest[]
+  approvedCharges   TenantCharge[]
+  recordedPayments  Payment[]            @relation("PaymentRecorder")
+  ledgerEntries     TenantLedgerEntry[]
+  deposits          Deposit[]
+  depositActions    DepositTransaction[]
+  contracts         Contract[]
+  occupants         ContractOccupant[]
+  documents         ContractDocument[]
+  emails            EmailLog[]
+  createdProperties Property[]           @relation("PropertyCreator")
+  propertyFiles     PropertyFile[]
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @default(now()) @updatedAt @map("updated_at")
 
   @@map("users")
 }
@@ -255,12 +258,103 @@ model UserRole {
   @@map("user_roles")
 }
 
+enum PropertyType {
+  room_rental
+  apartment
+  house
+  villa
+  condo
+  mixed
+}
+
+enum PropertyStatus {
+  active
+  inactive
+  under_construction
+  maintenance
+}
+
+// How a utility rate is charged: by meter, by person living there, or per room.
+enum RateBasis {
+  metered
+  person
+  room
+}
+
+enum LateFeeType {
+  none
+  fixed
+  percentage
+}
+
+enum PropertyFileKind {
+  cover
+  gallery
+  floor_plan
+  legal
+  payment_qr
+}
+
 model Property {
-  id          String              @id @default(cuid())
-  ownerId     String              @map("owner_id")
-  owner       User                @relation(fields: [ownerId], references: [id])
+  id          String         @id @default(cuid())
+  ownerId     String         @map("owner_id")
+  owner       User           @relation(fields: [ownerId], references: [id])
   name        String
+  // Short unique code in capitals. The database picks the next PROP-000.
+  code        String         @unique @default(dbgenerated("next_property_code()"))
+  type        PropertyType   @default(room_rental)
+  status      PropertyStatus @default(active)
+  description String?
+  // House number and street. The rest of the address follows.
   address     String?
+  commune     String?
+  district    String?
+  province    String?
+  postalCode  String?        @map("postal_code")
+  country     String?
+  latitude    Decimal?       @db.Decimal(9, 6)
+  longitude   Decimal?       @db.Decimal(9, 6)
+  mapsUrl     String?        @map("maps_url")
+
+  ownerName        String? @map("owner_name")
+  ownerPhone       String? @map("owner_phone")
+  ownerEmail       String? @map("owner_email")
+  managerName      String? @map("manager_name")
+  managerPhone     String? @map("manager_phone")
+  emergencyContact String? @map("emergency_contact")
+
+  // Defaults for monthly invoices. Utility rates are in utility_rates, which
+  // keeps their history. A contract's own terms come first.
+  currency      Currency     @default(USD)
+  trashFee      Decimal      @default(0) @map("trash_fee") @db.Decimal(10, 2)
+  wifiFee       Decimal      @default(0) @map("wifi_fee") @db.Decimal(10, 2)
+  motorbikeFee  Decimal      @default(0) @map("motorbike_fee") @db.Decimal(10, 2)
+  carFee        Decimal      @default(0) @map("car_fee") @db.Decimal(10, 2)
+  commonFee     Decimal      @default(0) @map("common_fee") @db.Decimal(10, 2)
+  // 1 to 31. A shorter month uses its last day. Null follows the billing policy.
+  dueDay        Int?         @map("due_day") @db.SmallInt
+  graceDays     Int          @default(0) @map("grace_days") @db.SmallInt
+  // Null follows the rule in settings; none charges no late fee.
+  lateFeeType   LateFeeType? @map("late_fee_type")
+  lateFeeValue  Decimal?     @map("late_fee_value") @db.Decimal(10, 2)
+  depositMonths Decimal?     @map("deposit_months") @db.Decimal(4, 2)
+  bankName      String?      @map("bank_name")
+  accountName   String?      @map("account_name")
+  accountNumber String?      @map("account_number")
+  paymentNote   String?      @map("payment_note")
+
+  amenities      String[] @default([])
+  // HH:mm, or null for no curfew.
+  curfew         String?
+  petsAllowed    Boolean  @default(false) @map("pets_allowed")
+  smokingAllowed Boolean  @default(false) @map("smoking_allowed")
+  houseRules     String?  @map("house_rules")
+
+  createdById String?             @map("created_by")
+  createdBy   User?               @relation("PropertyCreator", fields: [createdById], references: [id])
+  files       PropertyFile[]
+  // Hidden from lists and room selection. Its records stay.
+  archivedAt  DateTime?           @map("archived_at")
   floors      Floor[]
   rates       UtilityRate[]
   expenses    Expense[]
@@ -271,7 +365,30 @@ model Property {
   updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at")
 
   @@index([ownerId])
+  @@index([createdById])
   @@map("properties")
+}
+
+// Photos and documents by random storage key. They are served after an access
+// check and have no public address.
+model PropertyFile {
+  id           String           @id @default(cuid())
+  propertyId   String           @map("property_id")
+  property     Property         @relation(fields: [propertyId], references: [id])
+  kind         PropertyFileKind
+  title        String?
+  expiresOn    DateTime?        @map("expires_on") @db.Date
+  storageKey   String           @unique @map("storage_key")
+  fileName     String           @map("file_name")
+  mimeType     String           @map("mime_type")
+  sizeBytes    Int              @map("size_bytes")
+  uploadedById String?          @map("uploaded_by")
+  uploadedBy   User?            @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  @@index([propertyId, kind])
+  @@index([uploadedById])
+  @@map("property_files")
 }
 
 // One property role per user and property. Platform roles stay in user_roles.
@@ -314,20 +431,42 @@ model RoomType {
 }
 
 model Room {
-  id         String               @id @default(cuid())
-  floorId    String               @map("floor_id")
-  floor      Floor                @relation(fields: [floorId], references: [id])
-  roomTypeId String?              @map("room_type_id")
-  roomType   RoomType?            @relation(fields: [roomTypeId], references: [id])
-  unit       String
-  rent       Int
+  id          String               @id @default(cuid())
+  floorId     String               @map("floor_id")
+  floor       Floor                @relation(fields: [floorId], references: [id])
+  roomTypeId  String?              @map("room_type_id")
+  roomType    RoomType?            @relation(fields: [roomTypeId], references: [id])
+  // Copied from the floor by a trigger, so a unique index can cover the
+  // property. Unit names are unique within it, ignoring case.
+  propertyId  String?              @map("property_id")
+  unit        String
+  rent        Decimal              @db.Decimal(18, 2)
+  currency    Currency             @default(USD)
+  // Set by hand while the room has no contract.
+  maintenance Boolean              @default(false)
+  notes       String?
+  archivedAt  DateTime?            @map("archived_at")
   // Most people allowed to live here. Unlimited while not set.
-  capacity   Int?
-  contracts  Contract[]
-  meters     Meter[]
-  requests   MaintenanceRequest[]
-  createdAt  DateTime             @default(now()) @map("created_at")
-  updatedAt  DateTime             @default(now()) @updatedAt @map("updated_at")
+  capacity    Int?
+defaultDeposit Decimal? @map("default_deposit") @db.Decimal(10,2)
+areaSqm Decimal? @map("area_sqm") @db.Decimal(6,2)
+bedCount Int @default(1) @map("bed_count") @db.SmallInt
+bathroomCount Int @default(1) @map("bathroom_count") @db.SmallInt
+hasBalcony Boolean @default(false) @map("has_balcony")
+hasKitchen Boolean @default(false) @map("has_kitchen")
+furnishingStatus String @default("UNFURNISHED") @map("furnishing_status")
+coverImageUrl String? @map("cover_image_url") @db.VarChar(500)
+galleryImages String[] @default([]) @map("gallery_images")
+createdBy String? @map("created_by")
+electricityRateOverride Decimal? @map("electricity_rate_override") @db.Decimal(10,4)
+waterRateOverride Decimal? @map("water_rate_override") @db.Decimal(10,4)
+trashFeeOverride Decimal? @map("trash_fee_override") @db.Decimal(10,2)
+wifiFeeOverride Decimal? @map("wifi_fee_override") @db.Decimal(10,2)
+  contracts   Contract[]
+  meters      Meter[]
+  requests    MaintenanceRequest[]
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @default(now()) @updatedAt @map("updated_at")
 
   @@unique([floorId, unit])
   @@index([roomTypeId])
@@ -397,6 +536,9 @@ model Contract {
   waterRate       Decimal?            @map("water_rate") @db.Decimal(18, 6)
   // Day of the month payment is due, 1 to 28.
   dueDay          Int?                @map("due_day")
+  // Vehicles charged at the property's parking fees.
+  motorbikes      Int                 @default(0)
+  cars            Int                 @default(0)
   movedOutOn      DateTime?           @map("moved_out_on") @db.Date
   // Request key of the checkout that ended the contract.
   checkoutKey     String?             @unique @map("checkout_key")
@@ -612,6 +754,8 @@ model UtilityRate {
   utility       UtilityKind
   unitPrice     Decimal     @map("unit_price") @db.Decimal(18, 6)
   currency      Currency    @default(USD)
+  // Only water can be charged by person or room.
+  basis         RateBasis   @default(metered)
   effectiveFrom DateTime    @map("effective_from") @db.Date
   createdAt     DateTime    @default(now()) @map("created_at")
 
@@ -623,7 +767,9 @@ model Meter {
   id          String         @id @default(cuid())
   roomId      String         @map("room_id")
   room        Room           @relation(fields: [roomId], references: [id])
-  serial      String         @unique
+  serial      String
+  propertyId String? @map("property_id")
+  @@unique([propertyId, serial])
   utility     UtilityKind
   // A replacement meter is a new row; the old one records its removal date.
   installedOn DateTime?      @map("installed_on") @db.Date

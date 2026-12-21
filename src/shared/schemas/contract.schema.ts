@@ -4,6 +4,7 @@ import { contractStates } from "../types/contract.types.ts";
 import { settlementModes } from "../utils/deposit-split.ts";
 import { fromKhmerNumber } from "../utils/khmer-number.ts";
 import { dateSchema, idSchema } from "../utils/validation.ts";
+import { vehicles } from "./tenant-registration.schema.ts";
 import { billingPeriodSchema } from "./billing.schema.ts";
 import {
   ledgerPageSizes,
@@ -58,14 +59,17 @@ export const contractQuerySchema = z.strictObject({
 });
 export type ContractQuery = z.infer<typeof contractQuerySchema>;
 
-// A fee of 0 is no fee. An empty rate uses the property's rate, and an empty
-// due day uses the billing policy.
+// An empty fee, rate or due day uses the property's. A fee of 0 is no fee. A
+// fixed water fee of 0 leaves water to the rate.
 const terms = {
   endDate: optional(dateSchema),
   rent: positive,
   waterFee: money,
-  internetFee: money,
-  maintenanceFee: money,
+  internetFee: optional(money),
+  maintenanceFee: optional(money),
+  trashFee: optional(money).default(""),
+  motorbikes: vehicles,
+  cars: vehicles,
   electricityRate: optional(rate),
   waterRate: optional(rate),
   dueDay: optional(digits.pipe(z.string().regex(/^([1-9]|1\d|2[0-8])$/))),

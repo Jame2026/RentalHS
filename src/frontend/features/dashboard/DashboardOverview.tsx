@@ -2,6 +2,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { Rental } from "@/shared/schemas/room.schema";
 import type { DashboardOverview as Overview } from "@/shared/types/dashboard.types";
+import { summarizeRooms } from "@/shared/utils/room";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { Badge } from "@/frontend/components/ui/Badge";
 import { formatMoney } from "@/frontend/utils/format-currency";
@@ -49,9 +50,8 @@ export function DashboardOverview({
   const rows = useTenants(initial);
   const { finance, capabilities } = overview;
   const { financial } = finance;
-  const occupied = rows.filter((row) => row.tenant).length;
-  const rooms =
-    rows.length + overview.reservedRooms + overview.maintenanceRooms;
+  const { occupied, available, maintenance, reserved } = summarizeRooms(rows);
+  const rooms = rows.length;
   const rate = rooms ? ((100 * occupied) / rooms).toFixed(1) : "0";
   const link = (path: string) => `/${locale}${path}`;
   const money = (amount: number) => formatMoney(amount, financial.currency);
@@ -120,8 +120,8 @@ export function DashboardOverview({
         <StatisticsCard
           icon={CheckCircleIcon}
           title={t("available")}
-          value={rows.length - occupied}
-          href={link("/rooms?status=vacant")}
+          value={available}
+          href={link("/rooms?status=available")}
         />
         <StatisticsCard
           icon={KeyIcon}
@@ -133,14 +133,14 @@ export function DashboardOverview({
         <StatisticsCard
           icon={CalendarDaysIcon}
           title={t("reserved")}
-          value={overview.reservedRooms}
+          value={reserved}
           href={link("/rooms")}
         />
         <StatisticsCard
           icon={WrenchScrewdriverIcon}
           title={t("maintenance")}
-          value={overview.maintenanceRooms}
-          href={link("/maintenance")}
+          value={maintenance}
+          href={link("/rooms?status=maintenance")}
         />
         <StatisticsCard
           icon={UsersIcon}
@@ -165,9 +165,9 @@ export function DashboardOverview({
           rate={rate}
           counts={{
             occupied,
-            available: rows.length - occupied,
-            reserved: overview.reservedRooms,
-            maintenance: overview.maintenanceRooms,
+            available,
+            reserved: reserved,
+            maintenance,
           }}
         />
         <OutstandingBalanceChart

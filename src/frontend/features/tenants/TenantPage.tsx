@@ -117,7 +117,7 @@ export function TenantPage({
   if (!row) notFound();
   if (mode === "edit")
     return (
-      <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
         <Link className="link justify-self-start text-sm" href={url(row.id)}>
           {t("details")}
         </Link>

@@ -69,7 +69,7 @@ async function finalReadings(
   input: CheckoutInput,
   issues: Set<CheckoutIssue>,
 ) {
-  const meters = await billedMeters(tx, contract.id);
+  const meters = await billedMeters(tx, contract.id, input.moveOutDate);
   const known = new Set(meters.map((meter) => meter.id));
   if (input.readings.some((row) => !known.has(row.meterId)))
     throw new AppError("INVALID_INPUT");
@@ -161,7 +161,8 @@ async function difference(
           current: last.value.toString(),
         });
     }
-    return { ...contract[utility], meters };
+    // A charge by person or room is already on the month's invoice.
+    return { ...contract[utility], flat: undefined, meters };
   };
   const extra: ContractInput = {
     ...contract,

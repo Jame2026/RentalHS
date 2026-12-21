@@ -2,6 +2,8 @@ import { getTranslations } from "next-intl/server";
 import { formatDayMonthYear } from "@/shared/utils/date";
 import { formatMoney } from "@/frontend/utils/format-currency";
 import type { Currency } from "@/shared/types/currency.types";
+import type { Property, PropertyFile } from "@prisma/client";
+import { readStoredFile } from "../../integrations/storage/private-files";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
@@ -23,6 +25,33 @@ const lineKeys: Record<string, string> = {
 const money = (minor: bigint, currency: Currency) =>
   formatMoney(Number(minor) / 10 ** minorDigits[currency], currency);
 
+// The property's payment details today, or null when it has none.
+async function paymentBlock(
+  property: Pick<
+    Property,
+    "bankName" | "accountName" | "accountNumber" | "paymentNote"
+  > & { files: PropertyFile[] },
+  t: (key: string) => string,
+) {
+  const [qr] = property.files;
+  const lines = [
+    [t("propBankName"), property.bankName],
+    [t("propAccountName"), property.accountName],
+    [t("propAccountNumber"), property.accountNumber],
+  ].flatMap(([label, value]) => (value ? [`${label} — ${value}`] : []));
+  if (property.paymentNote) lines.push(property.paymentNote);
+  if (!lines.length && !qr) return null;
+  // A missing file must not stop the invoice.
+  const bytes = qr && (await readStoredFile(qr.storageKey).catch(() => null));
+  return {
+    title: t("propPayment"),
+    lines,
+    image: bytes
+      ? `data:${qr.mimeType};base64,${bytes.toString("base64")}`
+      : null,
+  };
+}
+
 // A stored invoice as a PDF, from its issued snapshot lines. Invoices outside
 // the caller's properties are reported as absent.
 export function getInvoicePdf(id: string) {
@@ -34,7 +63,30 @@ export function getInvoicePdf(id: string) {
         id,
         contract: { room: { floor: { propertyId: { in: propertyIds } } } },
       },
-      include: { items: { orderBy: { createdAt: "asc" } } },
+      include: {
+        items: { orderBy: { createdAt: "asc" } },
+        contract: {
+          select: {
+            room: {
+              select: {
+                floor: {
+                  select: {
+                    property: {
+                      select: {
+                        bankName: true,
+                        accountName: true,
+                        accountNumber: true,
+                        paymentNote: true,
+                        files: { where: { kind: "payment_qr" }, take: 1 },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     });
     if (!invoice) throw new AppError("NOT_FOUND");
     const t = await getTranslations();
@@ -57,7 +109,8 @@ export function getInvoicePdf(id: string) {
     lines.push(
       `${t("billingLineTotal")} — ${money(invoice.totalMinor, invoice.currency)}`,
     );
-    const pdf = await renderLines(lines);
+    const { property } = invoice.contract.room.floor;
+    const pdf = await renderLines(lines, await paymentBlock(property, t));
     return new Response(pdf, {
       headers: {
         "Content-Type": "application/pdf",

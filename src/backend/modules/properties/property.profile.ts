@@ -1,0 +1,189 @@
+import { Prisma, type Property } from "@prisma/client";
+import type {
+  PropertyBilling,
+  PropertyInput,
+  PropertyUpdateInput,
+} from "../../../shared/schemas/property.schema.ts";
+import { amenities } from "../../../shared/schemas/property.schema.ts";
+import type { PropertyProfile } from "../../../shared/types/property.types.ts";
+import { asDate, loadRates, type Rate } from "../billing/billing.repository.ts";
+import type { Tx } from "../contracts/contract.common.ts";
+
+type Input = PropertyInput | PropertyUpdateInput;
+type Rates = Map<string, Rate>;
+
+// "2.50" -> "2.5", so a saved value and a typed one compare equal.
+const plain = (value: string) =>
+  /^-?\d+\.\d+$/.test(value) ? value.replace(/\.?0+$/, "") : value;
+const number = (value: Prisma.Decimal | null) =>
+  value ? plain(value.toString()) : "";
+
+// The columns of everything but the code, the floors and billing.
+export const profileColumns = (input: Input) => ({
+  name: input.name,
+  type: input.type,
+  status: input.status,
+  description: input.description || null,
+  address: input.address,
+  commune: input.commune || null,
+  district: input.district,
+  province: input.province,
+  postalCode: input.postalCode || null,
+  country: input.country,
+  latitude: input.latitude || null,
+  longitude: input.longitude || null,
+  mapsUrl: input.mapsUrl || null,
+  ownerName: input.ownerName,
+  ownerPhone: input.ownerPhone,
+  ownerEmail: input.ownerEmail || null,
+  managerName: input.managerName || null,
+  managerPhone: input.managerPhone || null,
+  emergencyContact: input.emergencyContact || null,
+  amenities: amenities.filter((key) => input.amenities.includes(key)),
+  curfew: input.curfew || null,
+  petsAllowed: input.petsAllowed,
+  smokingAllowed: input.smokingAllowed,
+  houseRules: input.houseRules || null,
+});
+
+export const billingColumns = (billing: PropertyBilling) => ({
+  currency: billing.currency,
+  trashFee: billing.trashFee || "0",
+  wifiFee: billing.wifiFee || "0",
+  motorbikeFee: billing.motorbikeFee || "0",
+  carFee: billing.carFee || "0",
+  commonFee: billing.commonFee || "0",
+  dueDay: Number(billing.dueDay),
+  graceDays: Number(billing.graceDays || 0),
+  lateFeeType: billing.lateFeeType === "default" ? null : billing.lateFeeType,
+  lateFeeValue:
+    billing.lateFeeType === "fixed" || billing.lateFeeType === "percentage"
+      ? billing.lateFeeValue
+      : null,
+  depositMonths: billing.depositMonths || null,
+  bankName: billing.bankName || null,
+  accountName: billing.accountName || null,
+  accountNumber: billing.accountNumber || null,
+  paymentNote: billing.paymentNote || null,
+});
+
+// The saved form. Without seesMoney the owner's contacts and billing are left
+// out.
+export function toProfile(
+  property: Property & { floors: { number: number }[] },
+  rates: Rates,
+  seesMoney: boolean,
+): PropertyProfile {
+  const electricity = rates.get(property.id + ":electricity");
+  const water = rates.get(property.id + ":water");
+  const owner = (value: string | null) => (seesMoney && value) || "";
+  // 0 is the column default, so it shows as an empty field.
+  const fee = (value: Prisma.Decimal) => (value.isZero() ? "" : number(value));
+  return {
+    name: property.name,
+    code: property.code,
+    type: property.type,
+    status: property.status,
+    floors: String(property.floors.at(-1)?.number ?? 1),
+    description: property.description ?? "",
+    address: property.address ?? "",
+    commune: property.commune ?? "",
+    district: property.district ?? "",
+    province: property.province ?? "",
+    postalCode: property.postalCode ?? "",
+    country: property.country ?? "",
+    latitude: number(property.latitude),
+    longitude: number(property.longitude),
+    mapsUrl: property.mapsUrl ?? "",
+    ownerName: owner(property.ownerName),
+    ownerPhone: owner(property.ownerPhone),
+    ownerEmail: owner(property.ownerEmail),
+    managerName: property.managerName ?? "",
+    managerPhone: property.managerPhone ?? "",
+    emergencyContact: property.emergencyContact ?? "",
+    amenities: amenities.filter((key) => property.amenities.includes(key)),
+    curfew: property.curfew ?? "",
+    petsAllowed: property.petsAllowed,
+    smokingAllowed: property.smokingAllowed,
+    houseRules: property.houseRules ?? "",
+    billing: seesMoney
+      ? {
+          currency: property.currency,
+          electricityRate: plain(electricity?.unitPrice ?? ""),
+          waterBasis: water?.basis ?? "metered",
+          waterRate: plain(water?.unitPrice ?? ""),
+          trashFee: fee(property.trashFee),
+          wifiFee: fee(property.wifiFee),
+          motorbikeFee: fee(property.motorbikeFee),
+          carFee: fee(property.carFee),
+          commonFee: fee(property.commonFee),
+          dueDay: property.dueDay ? String(property.dueDay) : "",
+          graceDays: String(property.graceDays),
+          lateFeeType: property.lateFeeType ?? "default",
+          lateFeeValue: number(property.lateFeeValue),
+          depositMonths: number(property.depositMonths),
+          bankName: property.bankName ?? "",
+          accountName: property.accountName ?? "",
+          accountNumber: property.accountNumber ?? "",
+          paymentNote: property.paymentNote ?? "",
+        }
+      : null,
+  };
+}
+
+// The names of the fields that differ, for the activity log. No values, since
+// they include contacts and bank details.
+export function changedFields(before: PropertyProfile, input: Input) {
+  const differs = (a: unknown, b: unknown) =>
+    JSON.stringify(typeof a === "string" ? plain(a) : a) !==
+    JSON.stringify(typeof b === "string" ? plain(b) : b);
+  const keys = <T extends object>(from: T, to: object) =>
+    (Object.keys(from) as (keyof T & string)[]).filter(
+      (key) => key !== "billing" && differs(from[key], to[key as never]),
+    );
+  return [
+    ...keys(before, input),
+    ...(before.billing && input.billing
+      ? keys(before.billing, input.billing)
+      : []),
+  ];
+}
+
+// A new price starts today and the old one stays for earlier months. The first
+// price also covers months from before it was entered.
+export async function saveRates(
+  tx: Tx,
+  propertyId: string,
+  billing: PropertyBilling,
+  today: string,
+) {
+  const current = await loadRates(tx, [propertyId], asDate(today));
+  for (const utility of ["electricity", "water"] as const) {
+    const saved = current.get(propertyId + ":" + utility);
+    const next = {
+      unitPrice:
+        utility === "water" ? billing.waterRate : billing.electricityRate,
+      currency: billing.currency,
+      basis: utility === "water" ? billing.waterBasis : ("metered" as const),
+    };
+    if (
+      saved &&
+      saved.currency === next.currency &&
+      saved.basis === next.basis &&
+      new Prisma.Decimal(saved.unitPrice).equals(next.unitPrice)
+    )
+      continue;
+    const effectiveFrom = asDate(saved ? today : "2000-01-01");
+    await tx.utilityRate.upsert({
+      where: {
+        propertyId_utility_effectiveFrom: {
+          propertyId,
+          utility,
+          effectiveFrom,
+        },
+      },
+      update: next,
+      create: { propertyId, utility, effectiveFrom, ...next },
+    });
+  }
+}

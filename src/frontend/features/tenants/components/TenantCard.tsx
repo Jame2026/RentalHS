@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { CurrencyDisplay } from "@/frontend/components/common/CurrencyDisplay";
+import { formatLedgerMoney } from "@/shared/utils/ledger-text";
 import type { TenantAssignment } from "../types/tenant.types";
 export function TenantCard({ row }: { row: TenantAssignment }) {
   const t = useTranslations();
@@ -10,9 +10,7 @@ export function TenantCard({ row }: { row: TenantAssignment }) {
       <dt>{t("tenant")}</dt>
       <dd>{row.tenant || t("vacant")}</dd>
       <dt>{t("income")}</dt>
-      <dd>
-        <CurrencyDisplay amount={row.rent} />
-      </dd>
+      <dd>{formatLedgerMoney(row.rentMinor, row.currency)}</dd>
     </dl>
   );
 }

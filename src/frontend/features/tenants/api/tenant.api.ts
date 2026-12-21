@@ -1,3 +1,4 @@
+import { withTenant } from "@/shared/utils/room";
 import { apiClient } from "@/frontend/lib/api-client";
 import type { TenantAssignment } from "../types/tenant.types";
 export async function changeTenant(
@@ -11,5 +12,6 @@ export async function changeTenant(
       { previous: row.tenant, tenant },
       "PATCH",
     );
-  return { ...row, tenant };
+  // Renaming a tenant keeps the day they move in.
+  return withTenant(row, tenant, row.movesIn ?? undefined);
 }

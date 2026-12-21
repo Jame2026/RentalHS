@@ -1,5 +1,8 @@
 import type { Currency } from "@/shared/types/currency.types";
-import type { MoneyByCurrency } from "@/shared/types/billing.types";
+import type {
+  MoneyByCurrency,
+  UtilityCharge,
+} from "@/shared/types/billing.types";
 import { formatMoney } from "@/frontend/utils/format-currency";
 
 const digits: Record<Currency, number> = { USD: 2, KHR: 0 };
@@ -41,7 +44,14 @@ export function toMoney(
   );
 }
 
-export function formatUsage(usage: string, unit: "kWh" | "m3") {
+// Flat water shows how many people or rooms are charged.
+export function formatUsage(
+  usage: string,
+  unit: UtilityCharge["unit"],
+  t: (key: string, values: { count: string }) => string,
+) {
+  if (unit === "person" || unit === "room")
+    return t("usage_" + unit, { count: usage });
   const [whole, fraction] = usage.split(".");
   const grouped = Number(whole).toLocaleString("en-US");
   return `${grouped}${fraction ? "." + fraction : ""} ${unit === "m3" ? "m³" : unit}`;

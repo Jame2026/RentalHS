@@ -30,6 +30,9 @@ type Form = {
   waterFee: string;
   internetFee: string;
   maintenanceFee: string;
+  trashFee: string;
+  motorbikes: string;
+  cars: string;
   electricityRate: string;
   waterRate: string;
   dueDay: string;
@@ -39,10 +42,15 @@ const fees = [
   ["waterFee", "conWaterFee"],
   ["internetFee", "conInternetFee"],
   ["maintenanceFee", "conMaintenanceFee"],
+  ["trashFee", "conTrashFee"],
 ] as const;
 const rates = [
   ["electricityRate", "conElectricityRate", "kWh"],
   ["waterRate", "conWaterRate", "m³"],
+] as const;
+const vehicles = [
+  ["motorbikes", "conMotorbikes"],
+  ["cars", "conCars"],
 ] as const;
 
 // Only the contract's own rate fills the field; the property's rate is a blank.
@@ -65,6 +73,9 @@ export function ContractTermsModal({
 }) {
   const t = useTranslations();
   const { currency } = contract;
+  // Empty when the property's fee applies.
+  const typedFee = (minor: string | null) =>
+    minor === null ? "" : toTyped(minor, currency);
   const [requestKey] = useState(() => crypto.randomUUID());
   // The first day a renewal can start on.
   const [earliest] = useState(() =>
@@ -80,8 +91,11 @@ export function ContractTermsModal({
       endDate: renew ? addDays(earliest, 364) : (contract.endDate ?? ""),
       rent: toTyped(contract.rentMinor, currency),
       waterFee: toTyped(contract.waterFeeMinor, currency),
-      internetFee: toTyped(contract.internetFeeMinor, currency),
-      maintenanceFee: toTyped(contract.maintenanceFeeMinor, currency),
+      internetFee: typedFee(contract.internetFeeMinor),
+      maintenanceFee: typedFee(contract.maintenanceFeeMinor),
+      trashFee: typedFee(contract.trashFeeMinor),
+      motorbikes: String(contract.motorbikes),
+      cars: String(contract.cars),
       electricityRate: ownRate(contract.electricityRate),
       waterRate: ownRate(contract.waterRate),
       dueDay: contract.dueDay ? String(contract.dueDay) : "",
@@ -92,8 +106,6 @@ export function ContractTermsModal({
       const terms = {
         ...form,
         waterFee: form.waterFee.trim() || "0",
-        internetFee: form.internetFee.trim() || "0",
-        maintenanceFee: form.maintenanceFee.trim() || "0",
       };
       return renew
         ? contractsApi.renew(contract.id, { ...terms, startDate, requestKey })
@@ -177,7 +189,7 @@ export function ContractTermsModal({
             <FormField
               key={name}
               label={`${t(label)} (${currency})`}
-              hint={name === "waterFee" ? t("conWaterHint") : undefined}
+              hint={t(name === "waterFee" ? "conWaterHint" : "conFeeHint")}
               error={errors[name] && t("conInvalidNumber")}
             >
               {(field) => (
@@ -187,7 +199,8 @@ export function ContractTermsModal({
                   className="tabular-nums"
                   {...field}
                   {...register(name, {
-                    validate: (value) => parseZero(value, currency) !== null,
+                    validate: (value) =>
+                      !value.trim() || parseZero(value, currency) !== null,
                   })}
                 />
               )}
@@ -213,11 +226,31 @@ export function ContractTermsModal({
               )}
             </FormField>
           ))}
+          {vehicles.map(([name, label]) => (
+            <FormField
+              key={name}
+              label={t(label)}
+              hint={t("conVehiclesHint")}
+              error={errors[name] && t("fieldVehicles")}
+            >
+              {(field) => (
+                <Input
+                  inputMode="numeric"
+                  autoComplete="off"
+                  className="tabular-nums"
+                  {...field}
+                  {...register(name, { validate: matches(/^(1?\d|20)?$/) })}
+                />
+              )}
+            </FormField>
+          ))}
           <FormField
             label={t("conDueDay")}
-            hint={t("conDueDayHint", {
-              days: String(contract.defaultDueDays),
-            })}
+            hint={
+              contract.defaultDueDay
+                ? t("conDueDayDefault", { day: String(contract.defaultDueDay) })
+                : t("conDueDayHint", { days: String(contract.defaultDueDays) })
+            }
             error={errors.dueDay && t("conInvalidNumber")}
           >
             {(field) => (

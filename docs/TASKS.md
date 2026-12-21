@@ -27,7 +27,9 @@ All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a tas
 ## 04 · Property inventory
 
 - [ ] **G07 · Properties** — Create buildings and floors, assign owners and support archiving.
-  - [ ] Run the G07 acceptance check and attach evidence.
+  - [x] G07 acceptance check — an archived property kept its contracts and refused new ones, also when both happened at once. See the [property](../tests/integration/database/properties.test.mjs) and [app](../tests/integration/database/properties-app.test.mjs) suites, run on a temporary PostgreSQL 19 server.
+  - [ ] Rerun the PostgreSQL suites in Docker.
+  - [ ] Assign other owners and staff to a property from the app.
 - [ ] **G08 · Rooms** — Add room types, rates, deposits, amenities, photos and availability filters.
   - [ ] Run the G08 acceptance check and attach evidence.
 

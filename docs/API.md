@@ -9,8 +9,12 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | POST | /auth/forgot-password | Accept email and return 202 regardless of account eligibility |
 | POST | /auth/reset-password | Consume token and set a 6–128 character password, revoking all sessions (204). Invalid or expired links return 400 |
 | POST | /users/{id}/disable | Super administrator disables another account, revoking sessions and reset links. Repeated requests return 204 |
-| GET, POST | /properties | List accessible properties or create one |
-| GET, POST | /rooms | Filter inventory or create a room |
+| GET, POST | /properties | List accessible properties with room counts (archived=1 for archived ones), or create one |
+| GET, PATCH | /properties/{id} | Property, totals by currency and a page of rooms (q, status, page), or edit it. A stale version, used code or removed floor with rooms returns 409 |
+| POST | /properties/{id}/archive, /properties/{id}/restore | Hide or show a property. An active or upcoming contract returns 409 |
+| GET, POST | /rooms | List rooms with their status, or add one to a property and floor. A used room or meter number returns 409 |
+| GET | /rooms/{id} | One room with its limit, meters, status and tenant |
+| PATCH | /rooms/{id}/maintenance | Start or end maintenance. A room with a contract returns 409 |
 | GET, POST | /tenants | Search scoped tenants or register one |
 | POST | /tenants/register | Save a person without a room, or a move-in at once: tenant, contract, opening readings, monthly charges, deposit and advance. Money or changed terms also need payments:record. Resending the same requestKey returns the first result |
 | GET | /tenants/photos/{tenantId} | Get a tenant photo. Needs tenants:read in their property |

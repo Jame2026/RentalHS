@@ -5,6 +5,7 @@ import type {
   ContractDetail,
   ContractLink,
   ContractRate,
+  MonthlyFee,
 } from "@/shared/types/contract.types";
 import {
   formatLedgerDate,
@@ -14,7 +15,7 @@ import { Button } from "@/frontend/components/ui/Button";
 import { PencilSquareIcon } from "@/frontend/lib/icons";
 import { ContractCard, Facts, type Fact } from "./ContractCard";
 import { ContractStateBadge } from "./ContractStateBadge";
-import { formatRate } from "@/shared/utils/contract-rate";
+import { formatRate, waterUnit } from "@/shared/utils/contract-rate";
 
 const link = "link link-primary text-primary-text no-underline hover:underline";
 
@@ -30,7 +31,7 @@ export function DetailsCard({
   const { currency, daysRemaining, state } = contract;
   const money = (minor: string) => formatLedgerMoney(minor, currency);
   const day = (value: string | null) => (value ? formatLedgerDate(value) : "—");
-  const rate = (value: ContractRate | null, unit: "kWh" | "m³") =>
+  const rate = (value: ContractRate | null, unit: string) =>
     value
       ? formatRate(value, unit) + (value.isDefault ? " " + t("conDefault") : "")
       : t("conNoRate");
@@ -48,6 +49,7 @@ export function DetailsCard({
         ? t("conExpiredAgo", { days: String(-daysRemaining) })
         : t("conDays", { days: String(daysRemaining) });
 
+  const dueDay = contract.dueDay ?? contract.defaultDueDay;
   const left: Fact[] = [
     [
       t("conTenant"),
@@ -79,21 +81,30 @@ export function DetailsCard({
     [t("conCycle"), t("conMonthly")],
     [
       t("conDue"),
-      contract.dueDay
-        ? t("conDueEvery", { day: String(contract.dueDay) })
+      dueDay
+        ? t("conDueEvery", { day: String(dueDay) }) +
+          (contract.dueDay ? "" : " " + t("conDefault"))
         : t("conDueAfter", { days: String(contract.defaultDueDays) }),
     ],
   ];
+  const feeText = (row: MonthlyFee) =>
+    formatLedgerMoney(row.amountMinor, row.currency) +
+    (row.isDefault ? " " + t("conDefault") : "");
+  // The contract's fee, else the property's, else 0.
+  const fee = (label: string, kind: MonthlyFee["kind"]): Fact => {
+    const row = contract.monthlyFees.find((item) => item.kind === kind);
+    return [t(label), row ? feeText(row) : money("0")];
+  };
   const fixedWater = contract.waterFeeMinor !== "0";
   const right: Fact[] = [
     [t("conRent"), money(contract.rentMinor)],
     [t("conWaterFee"), money(contract.waterFeeMinor)],
-    [t("conInternetFee"), money(contract.internetFeeMinor)],
-    [t("conMaintenanceFee"), money(contract.maintenanceFeeMinor)],
-    ...contract.otherFees.map((fee): Fact => [
-      fee.description,
-      formatLedgerMoney(fee.amountMinor, fee.currency),
-    ]),
+    fee("conInternetFee", "internet"),
+    fee("conMaintenanceFee", "maintenance"),
+    fee("conTrashFee", "trash"),
+    ...contract.monthlyFees
+      .filter(({ kind }) => kind === "other")
+      .map((row): Fact => [row.description, feeText(row)]),
     [
       t("conDeposit"),
       contract.deposit ? money(contract.deposit.amountMinor) : "—",
@@ -103,7 +114,9 @@ export function DetailsCard({
     // Water is a fixed fee or metered, never both.
     [
       t("conWaterRate"),
-      fixedWater ? t("conFixedWater") : rate(contract.waterRate, "m³"),
+      fixedWater
+        ? t("conFixedWater")
+        : rate(contract.waterRate, waterUnit(contract.waterRate, t)),
     ],
     [
       t("conCreatedBy"),

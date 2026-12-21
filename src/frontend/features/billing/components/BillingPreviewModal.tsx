@@ -37,7 +37,7 @@ export function BillingPreviewModal({
               lines.push([
                 t(key),
                 formatMinor(charge.amountMinor, row.currency),
-                `${formatUsage(charge.usage, charge.unit)} · ${formatMinor(charge.sourceMinor, charge.sourceCurrency)}`,
+                `${formatUsage(charge.usage, charge.unit, t)} · ${formatMinor(charge.sourceMinor, charge.sourceCurrency)}`,
               ]);
           if (row.chargesMinor !== "0")
             lines.push([

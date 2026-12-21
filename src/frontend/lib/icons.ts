@@ -29,6 +29,7 @@ export {
   CalendarDaysIcon,
   ChartBarIcon,
   CheckCircleIcon,
+  CheckIcon,
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon,
   ChevronDownIcon,

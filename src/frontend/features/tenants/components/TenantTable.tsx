@@ -1,9 +1,8 @@
-import { roomStatus } from "@/shared/constants/statuses";
 import { useTranslations } from "next-intl";
 import { DataTable } from "@/frontend/components/ui/DataTable";
 import { Button } from "@/frontend/components/ui/Button";
-import { Badge } from "@/frontend/components/ui/Badge";
-import { CurrencyDisplay } from "@/frontend/components/common/CurrencyDisplay";
+import { RoomStatusBadge } from "@/frontend/features/rooms/RoomStatusBadge";
+import { formatLedgerMoney } from "@/shared/utils/ledger-text";
 import { ArrowDownTrayIcon } from "@/frontend/lib/icons";
 import type { TenantAssignment, TenantActions } from "../types/tenant.types";
 export function TenantTable({
@@ -31,19 +30,9 @@ export function TenantTable({
           </td>
           <td className="break-all">{row.tenant || "—"}</td>
           <td>
-            <Badge
-              className={
-                row.tenant
-                  ? "badge-success badge-soft"
-                  : "badge-warning badge-soft"
-              }
-            >
-              {t(roomStatus(row.tenant))}
-            </Badge>
+            <RoomStatusBadge status={row.status} movesIn={row.movesIn} />
           </td>
-          <td>
-            <CurrencyDisplay amount={row.rent} />
-          </td>
+          <td>{formatLedgerMoney(row.rentMinor, row.currency)}</td>
           <td>
             {row.tenant && (
               <Button

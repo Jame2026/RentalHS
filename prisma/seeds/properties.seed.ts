@@ -30,9 +30,12 @@ export async function seedProperties(
   });
   if (floor.propertyId !== property.id)
     throw new Error("Default floor belongs to another property");
-  await db.roomType.upsert({
-    where: { name: "Standard" },
-    update: {},
-    create: { name: "Standard" },
-  });
+  for (const name of [
+    "Standard",
+    "Single Room",
+    "Studio",
+    "1 Bedroom Unit",
+    "2 Bedroom Unit",
+  ])
+    await db.roomType.upsert({ where: { name }, update: {}, create: { name } });
 }

@@ -83,5 +83,6 @@
   "regBack": "Back to edit",
   "regAssignTitle": "Assign a room",
   "regAssignSubtitle": "Update the details, or choose a room to start the contract.",
-  "tenNoRoom": "Tenants without a room"
+  "tenNoRoom": "Tenants without a room",
+  "regDepositStandard": "Standard: {months} × rent = {amount}. Enter only what you received."
 }

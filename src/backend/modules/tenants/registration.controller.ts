@@ -57,11 +57,13 @@ export function postRegistration(request: Request) {
 // Vacant rooms the signed-in user may fill, with their meters.
 export async function getRegistrationRooms(): Promise<RegistrationRoom[]> {
   if (application.demo)
-    return sample.map(({ id, unit, rent }) => ({
+    return sample.map(({ id, unit, rentMinor, currency }) => ({
       id,
       unit,
-      rent,
+      rent: String(BigInt(rentMinor) / 100n),
+      currency,
       property: "ផ្ទះជួល A",
+      depositMonths: "1",
       electricity: { serial: unit + "-E", value: "1200", date: "2026-11-30" },
       water: null,
       canRecordMoney: true,
@@ -88,7 +90,7 @@ export async function getRegistrationProperties() {
     "tenants:update",
   );
   return prisma.property.findMany({
-    where: { id: { in: propertyIds } },
+    where: { id: { in: propertyIds }, archivedAt: null },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     select: { id: true, name: true },
   });

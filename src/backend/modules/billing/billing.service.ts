@@ -25,9 +25,11 @@ import { auditActions } from "./billing.constants";
 import {
   applyPenalty,
   generateInvoices,
+  oncePenaltyKey,
   penaltyAmount,
   penaltyKey,
 } from "./billing.generator";
+import { propertyPenalty } from "./billing.fees";
 import {
   CurrencyTotals,
   previewTotals,
@@ -312,20 +314,22 @@ const daysBetween = (from: Date, today: string) =>
 
 async function overdueRows(actor: BillingActor) {
   const today = localDate();
-  const key = penaltyKey(today);
-  const [rule, invoices, rate] = await Promise.all([
+  const [general, invoices, rate] = await Promise.all([
     loadPenaltyRule(prisma),
     loadOverdueInvoices(prisma, actor.propertyIds, today),
     loadExchangeRate(prisma, billingMonth(new Date())),
   ]);
-  const rows: OverdueRow[] = [];
-  for (const invoice of invoices) {
+  const rows = invoices.flatMap((invoice) => {
     const paid = invoice.allocations.reduce(
       (sum, a) => sum + toMinor(a.amount.toString(), invoice.currency),
       0n,
     );
     const balanceMinor = invoice.totalMinor - paid;
-    if (balanceMinor <= 0n) continue;
+    if (balanceMinor <= 0n) return [];
+    const { property } = invoice.contract.room.floor;
+    const own = propertyPenalty(property);
+    const rule = own === undefined ? general : own;
+    const key = own ? oncePenaltyKey : penaltyKey(today);
     const daysLate = daysBetween(invoice.dueDate, today);
     const penalty = rule
       ? penaltyAmount(
@@ -338,8 +342,8 @@ async function overdueRows(actor: BillingActor) {
           },
           rate?.rate ?? null,
         )
-      : 0n;
-    rows.push({
+      : null;
+    const view: OverdueRow = {
       invoiceId: invoice.id,
       number: invoice.number,
       tenant: invoice.contract.tenants[0]?.tenant.name ?? "",
@@ -348,11 +352,14 @@ async function overdueRows(actor: BillingActor) {
       dueDate: invoice.dueDate.toISOString().slice(0, 10),
       daysLate,
       balanceMinor: balanceMinor.toString(),
-      penaltyMinor: (penalty ?? 0n).toString(),
-      alreadyApplied: invoice.items.some((item) => item.sourceKey === key),
-    });
-  }
-  return { rule, rows, key };
+      penaltyMinor: rule ? (penalty ?? 0n).toString() : null,
+      alreadyApplied: own
+        ? invoice.items.length > 0
+        : invoice.items.some((item) => item.sourceKey === key),
+    };
+    return [{ view, rule, key, property: own ? property : null }];
+  });
+  return rows;
 }
 
 export async function previewOverdue(body: {
@@ -360,17 +367,28 @@ export async function previewOverdue(body: {
 }): Promise<OverduePreview> {
   const actor = await scopeFor("penalties:apply", body.propertyId);
   if (!actor)
-    return { rule: samplePenaltyRule, rows: sampleOverdue(), sample: true };
-  const { rule, rows } = await overdueRows(actor);
+    return {
+      rules: [{ property: null, rule: samplePenaltyRule }],
+      rows: sampleOverdue(),
+      sample: true,
+    };
+  const rows = await overdueRows(actor);
+  const rules = new Map<string, OverduePreview["rules"][number]>();
+  for (const { rule, property } of rows)
+    if (rule)
+      rules.set(property?.id ?? "", {
+        property: property?.name ?? null,
+        rule: {
+          method: rule.method,
+          amount: rule.amount,
+          currency: rule.currency,
+          graceDays: rule.graceDays,
+          maxMinor: rule.maxMinor,
+        },
+      });
   return {
-    rule: rule && {
-      method: rule.method,
-      amount: rule.amount,
-      currency: rule.currency,
-      graceDays: rule.graceDays,
-      maxMinor: rule.maxMinor,
-    },
-    rows,
+    rules: [...rules.values()],
+    rows: rows.map(({ view }) => view),
     sample: false,
   };
 }
@@ -390,23 +408,23 @@ export async function applyOverdue(body: {
       sample: true,
     };
   }
-  const { rule, rows, key } = await overdueRows(actor);
-  // Never charge without an approved rule.
-  if (!rule) throw new AppError("CONFLICT");
+  const rows = await overdueRows(actor);
+  // Never charge without a rule.
+  if (!rows.some(({ rule }) => rule)) throw new AppError("CONFLICT");
   let applied = 0;
   for (const id of body.invoiceIds) {
-    const row = rows.find((item) => item.invoiceId === id);
-    const amount = BigInt(row?.penaltyMinor ?? "0");
-    if (!row || row.alreadyApplied || amount <= 0n) continue;
+    const row = rows.find(({ view }) => view.invoiceId === id);
+    const amount = BigInt(row?.view.penaltyMinor ?? "0");
+    if (!row?.rule || row.view.alreadyApplied || amount <= 0n) continue;
     if (
       await applyPenalty(
         prisma,
         actor.userId,
         id,
         amount,
-        key,
-        rule,
-        row.currency,
+        row.key,
+        row.rule,
+        row.view.currency,
       )
     )
       applied += 1;

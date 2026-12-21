@@ -17,11 +17,12 @@ import { BillingStatusBadge } from "./BillingStatusBadge";
 export const isEligible = (row: BillableContract) => row.status === "unbilled";
 
 function Utility({ charge }: { charge: UtilityCharge | null }) {
+  const t = useTranslations();
   if (!charge) return <span className="text-muted">—</span>;
   return (
     <>
       <span className="block whitespace-nowrap">
-        {formatUsage(charge.usage, charge.unit)}
+        {formatUsage(charge.usage, charge.unit, t)}
       </span>
       <span className="block whitespace-nowrap text-xs text-secondary-text">
         {formatMinor(charge.sourceMinor, charge.sourceCurrency)}

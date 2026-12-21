@@ -5,33 +5,35 @@ test("add a room, assign, edit and vacate it from the rooms page", async ({
   // The rooms page hosts unit management; "/" now opens the Khmer overview.
   await page.goto("/en/rooms");
   await page.getByText(/Demo ·/).waitFor();
-  await page.getByRole("button", { name: "Add unit" }).click();
-  await page.locator('[name="unit"]').fill("C-301");
+  await page.getByRole("button", { name: "Add room" }).click();
+  await page.locator('[name="unit"]').fill("D-401");
   await page.locator('[name="rent"]').fill("280");
+  await page.getByLabel("Type").selectOption({ label: "Studio" });
+  await page.getByLabel("Most people allowed").fill("2");
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByText("C-301").waitFor();
+  await page.getByText("D-401").waitFor();
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
-  await click("Details C-301");
+  await click("Details D-401");
   await click("Add tenant");
   await page.locator('[name="tenant"]').fill("Demo tenant");
   await click("Save");
   await page.getByText("Demo tenant").waitFor();
-  await click("Details C-301");
+  await click("Details D-401");
   await click("Edit tenant");
   await page.locator('[name="tenant"]').fill("Updated tenant");
   await click("Save");
   await page.getByText("Updated tenant").waitFor();
-  await click("Details C-301");
+  await click("Details D-401");
   await click("Remove tenant");
   await click("Remove tenant");
   await page
     .getByRole("row")
-    .filter({ hasText: "C-301" })
-    .getByText("Vacant")
+    .filter({ hasText: "D-401" })
+    .getByText("Available")
     .waitFor();
   await page.getByRole("combobox").selectOption("occupied");
-  await expect(page.getByText("C-301")).toHaveCount(0);
+  await expect(page.getByText("D-401")).toHaveCount(0);
 });
 test("tenant pages support assignment, editing, removal and locale changes", async ({
   page,

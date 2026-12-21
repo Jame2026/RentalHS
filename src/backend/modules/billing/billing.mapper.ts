@@ -4,18 +4,17 @@ import type {
   BillingTotals,
   MoneyByCurrency,
 } from "@/shared/types/billing.types";
-import { utilityUnits } from "./billing.constants";
 import type {
   Calculation,
   ContractInput,
   UtilityResult,
 } from "./billing.types";
 
-function utility(result: UtilityResult | null, kind: "electricity" | "water") {
+function utility(result: UtilityResult | null) {
   return result
     ? {
         usage: result.usage,
-        unit: utilityUnits[kind],
+        unit: result.unit,
         sourceMinor: result.sourceMinor.toString(),
         sourceCurrency: result.sourceCurrency,
         amountMinor: result.amountMinor.toString(),
@@ -42,8 +41,8 @@ export function toBillableContract(
     issues: calc.issues,
     rentMinor: calc.rentMinor.toString(),
     feesMinor: calc.feesMinor.toString(),
-    electricity: utility(calc.electricity, "electricity"),
-    water: utility(calc.water, "water"),
+    electricity: utility(calc.electricity),
+    water: utility(calc.water),
     chargesMinor: calc.chargesMinor.toString(),
     discountsMinor: calc.discountsMinor.toString(),
     totalMinor: calc.totalMinor.toString(),

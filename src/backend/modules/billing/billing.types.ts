@@ -15,6 +15,8 @@ export type MeterInput = {
 export type UtilityInput = {
   meters: MeterInput[];
   rate: { unitPrice: string; currency: Currency } | null;
+  // Charged by this quantity instead of by meter.
+  flat?: { unit: "person" | "room"; quantity: number };
 };
 
 export type FeeInput = {
@@ -79,8 +81,11 @@ export type Line = {
   snapshot: Record<string, string | number | null>;
 };
 
+export type UsageUnit = "kWh" | "m3" | "person" | "room";
+
 export type UtilityResult = {
   usage: string;
+  unit: UsageUnit;
   sourceMinor: bigint;
   sourceCurrency: Currency;
   amountMinor: bigint;

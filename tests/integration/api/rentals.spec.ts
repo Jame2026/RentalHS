@@ -3,13 +3,13 @@ import { test, expect } from "playwright/test";
 test("demo lists rooms and occupied units separately", async ({ request }) => {
   const tenants = await request.get("/api/v1/tenants");
   expect(tenants.status()).toBe(200);
-  expect(await tenants.json()).toHaveLength(5);
+  expect(await tenants.json()).toHaveLength(6);
   const room = await request.get("/api/v1/tenants/1");
   expect(await room.json()).toMatchObject({ tenant: "Sok Dara" });
   expect((await request.get("/api/v1/tenants/3")).status()).toBe(404);
   const rooms = await request.get("/api/v1/rooms");
   expect(rooms.status()).toBe(200);
-  expect(await rooms.json()).toHaveLength(6);
+  expect(await rooms.json()).toHaveLength(9);
 });
 test("demo blocks writes on current and legacy URLs", async ({ request }) => {
   for (const [method, path] of [
@@ -48,6 +48,8 @@ test("Khmer pages resolve and the tenant portal excludes owner data", async ({
     "portal/payments",
     "portal/contracts",
     "properties",
+    "properties/demo",
+    "rooms/1",
     "settings",
   ]) {
     const response = await request.get("/km/" + path);

@@ -1,3 +1,5 @@
+import type { Currency } from "./currency.types.ts";
+
 // The meter in service and its latest reading, when the room has one.
 export type OpenMeter = {
   serial: string;
@@ -8,7 +10,12 @@ export type RegistrationRoom = {
   id: string;
   unit: string;
   property: string;
-  rent: number; // whole USD
+  // The listed rate as a decimal string.
+  rent: string;
+  currency: Currency;
+  // The property's standard deposit in months of rent, such as "1.5".
+  defaultDeposit?: string | null;
+  depositMonths: string | null;
   electricity: OpenMeter | null;
   water: OpenMeter | null;
   // Whether the user may set terms and record money for this property.

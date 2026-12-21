@@ -83,7 +83,6 @@ export type DashboardOverview = {
   propertyCount: number;
   newTenants: number;
   reservedRooms: number;
-  maintenanceRooms: number;
   finance: FinanceOverview;
   sample: boolean;
   capabilities: { canAssign: boolean; canBill: boolean };

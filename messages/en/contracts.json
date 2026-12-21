@@ -144,7 +144,7 @@
   "conDueDay": "Payment due day",
   "conDueDayHint": "1 to 28. Leave empty for {days} days after each invoice.",
   "conRateHint": "Leave empty to use the property's rate.",
-  "conWaterHint": "Above 0, the metered water charge is skipped.",
+  "conWaterHint": "Above 0, water is not charged by rate.",
   "conInvalidNumber": "Enter a valid number.",
   "conCreateRenewal": "Create renewal",
   "conInvoiceMonth": "Month",
@@ -229,5 +229,12 @@
   "conFeeTwice": "This type is already listed.",
   "conRequired": "Fill in this field.",
   "conEmailInvalid": "Enter a valid email address.",
-  "conMore": "More"
+  "conMore": "More",
+  "conTrashFee": "Trash fee",
+  "conFeeKind_trash": "Trash",
+  "conMotorbikes": "Motorbikes parked",
+  "conCars": "Cars parked",
+  "conVehiclesHint": "Charged at the property's parking fee.",
+  "conFeeHint": "Leave empty to use the property's fee. 0 is no fee.",
+  "conDueDayDefault": "1 to 28. Leave empty for day {day}, the property's due day."
 }

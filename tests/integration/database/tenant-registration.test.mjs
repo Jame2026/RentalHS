@@ -111,7 +111,7 @@ async function followsTheLedgerFlow(db) {
     ["E-1", "1350"],
     ["W-1", "112"],
   ]) {
-    const meter = await db.meter.findUniqueOrThrow({ where: { serial } });
+    const meter = await db.meter.findFirstOrThrow({ where: { serial } });
     await db.meterReading.create({
       data: { meterId: meter.id, readingDate: day("2026-11-30"), value },
     });

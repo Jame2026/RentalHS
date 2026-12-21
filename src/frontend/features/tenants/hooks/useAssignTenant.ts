@@ -1,5 +1,6 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { canAssign } from "@/shared/utils/room";
 import { useAuth } from "@/frontend/hooks/useAuth";
 import { changeTenant } from "../api/tenant.api";
 import type { TenantAssignment } from "../types/tenant.types";
@@ -11,7 +12,7 @@ export function useAssignTenant() {
   const { demo } = useAuth();
   return useMutation({
     mutationFn: ({ row, name }: { row: TenantAssignment; name: string }) => {
-      if (row.tenant) throw new Error("Room is no longer vacant");
+      if (!canAssign(row)) throw new Error("Room is no longer vacant");
       return changeTenant(row, name, demo);
     },
     onSuccess: (updated) => {

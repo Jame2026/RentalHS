@@ -18,7 +18,7 @@ export type BillingIssue =
 
 export type UtilityCharge = {
   usage: string;
-  unit: "kWh" | "m3";
+  unit: "kWh" | "m3" | "person" | "room";
   // Amount at the rate currency, as shown to the tenant.
   sourceMinor: MinorAmount;
   sourceCurrency: Currency;
@@ -139,18 +139,22 @@ export type OverdueRow = {
   dueDate: string;
   daysLate: number;
   balanceMinor: MinorAmount;
-  penaltyMinor: MinorAmount;
+  // Null when no rule covers the invoice.
+  penaltyMinor: MinorAmount | null;
   alreadyApplied: boolean;
 };
 
+export type PenaltyRuleView = {
+  method: "fixed" | "percent" | "daily";
+  amount: number;
+  currency: Currency;
+  graceDays: number;
+  maxMinor?: number;
+};
+
 export type OverduePreview = {
-  rule: {
-    method: "fixed" | "percent" | "daily";
-    amount: number;
-    currency: Currency;
-    graceDays: number;
-    maxMinor?: number;
-  } | null;
+  // Null property: the rule in settings, for properties without their own.
+  rules: { property: string | null; rule: PenaltyRuleView }[];
   rows: OverdueRow[];
   sample: boolean;
 };

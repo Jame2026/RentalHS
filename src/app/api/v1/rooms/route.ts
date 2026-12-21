@@ -1,4 +1,4 @@
-export { createRoom as POST } from "@/backend/modules/rooms";
+export { postRoom as POST } from "@/backend/modules/rooms";
 import { loadRentals } from "@/backend/modules/dashboard";
 import { handleRequest } from "@/backend/errors/error-handler";
 export function GET() {

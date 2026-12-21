@@ -1,4 +1,7 @@
 export const permissionCodes = [
+  "properties:read",
+  "properties:update",
+  "properties:manage",
   "rooms:read",
   "rooms:create",
   "tenants:read",
@@ -19,10 +22,13 @@ export type PropertyRole = (typeof propertyRoles)[number];
 
 // Proposed access matrix from docs/SECURITY.md. Each role applies only within the
 // properties where the user holds a membership. Only owners change billing
-// automation and see full ID numbers; staff see no financial figures.
+// automation, see full ID numbers, and create or archive properties; staff see
+// no financial figures beyond a room's listed price.
 export const rolePermissions: Record<PropertyRole, readonly Permission[]> = {
   owner: permissionCodes,
   manager: [
+    "properties:read",
+    "properties:update",
     "rooms:read",
     "rooms:create",
     "tenants:read",
@@ -34,7 +40,7 @@ export const rolePermissions: Record<PropertyRole, readonly Permission[]> = {
     "contracts:read",
     "contracts:manage",
   ],
-  staff: ["rooms:read", "tenants:read", "tenants:update"],
+  staff: ["properties:read", "rooms:read", "tenants:read", "tenants:update"],
 };
 
 export function isPropertyRole(code: string): code is PropertyRole {

@@ -85,7 +85,7 @@ export async function allocateAdvance(
   return applied;
 }
 
-// The contract's due day on or after the issue date, or the policy's days.
+// The contract's or property's due day on or after the issue date, or the policy's days.
 export function dueDate(
   today: string,
   dueDay: number | null | undefined,
@@ -93,7 +93,13 @@ export function dueDate(
 ) {
   if (!dueDay) return addDays(today, dueDays);
   const [year, month, day] = today.split("-").map(Number);
-  return new Date(Date.UTC(year, month - (dueDay >= day ? 1 : 0), dueDay));
+  // A shorter month uses its last day, so day 31 never spills into the next.
+  const inMonth = (index: number) => {
+    const last = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, index, Math.min(dueDay, last)));
+  };
+  const due = inMonth(month - 1);
+  return due.getUTCDate() >= day ? due : inMonth(month);
 }
 
 // Stores one issued invoice with its lines, links the charges it bills and
@@ -277,10 +283,15 @@ export type PenaltyCandidate = {
   daysLate: number;
 };
 
+// The rule in settings charges at most once a month, a property's own late fee
+// once for each invoice.
 export const penaltyKey = (today: string) => "penalty:" + today.slice(0, 7);
+export const oncePenaltyKey = "penalty:once";
+
+type Rule = Omit<PenaltyRule, "approvedAt">;
 
 export function penaltyAmount(
-  rule: PenaltyRule,
+  rule: Rule,
   candidate: PenaltyCandidate,
   exchangeRate: string | null,
 ) {
@@ -324,7 +335,7 @@ export async function applyPenalty(
   invoiceId: string,
   amountMinor: bigint,
   key: string,
-  rule: PenaltyRule,
+  rule: Rule,
   currency: Currency,
 ) {
   try {

@@ -18,7 +18,7 @@ const amount = digits.pipe(
 const optional = <T extends z.ZodType<string, string>>(schema: T) =>
   z.union([z.literal(""), schema]);
 // Kept as text so the leading zero survives.
-const phone = digits.pipe(z.string().regex(/^\+?\d[\d -]{6,18}\d$/));
+export const phone = digits.pipe(z.string().regex(/^\+?\d[\d -]{6,18}\d$/));
 
 export const genders = ["male", "female", "other"] as const;
 export const maxPhotoBytes = 2 * 1024 * 1024;
@@ -58,10 +58,14 @@ const reading = z.strictObject({
 export const contractFeeKinds = [
   "other",
   "water",
+  "trash",
   "internet",
   "maintenance",
 ] as const;
 export const maxFees = 10;
+export const vehicles = digits
+  .pipe(z.string().regex(/^(1?\d|20)?$/))
+  .default("");
 
 // The person and, when a room is chosen, everything recorded at move-in: the
 // contract, the opening meter readings, the recurring fees and money received.
@@ -92,6 +96,9 @@ export const tenantRegistrationSchema = z
         }),
       )
       .max(maxFees),
+    // Parked vehicles, charged at the property's parking fees.
+    motorbikes: vehicles,
+    cars: vehicles,
     deposit: optional(amount),
     advance: optional(amount),
     method: z.enum(ledgerPaymentMethods),
@@ -105,6 +112,7 @@ export const tenantRegistrationSchema = z
         value.fees.length ||
         value.deposit ||
         value.advance ||
+        /[1-9]/.test(value.motorbikes + value.cars) ||
         value.electricity.value ||
         value.water.value;
       if (extra) reject(["roomId"], "Choose a room for these details");

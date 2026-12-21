@@ -20,7 +20,6 @@ export async function getDashboardData(
   const base = {
     today: now.toISOString(),
     reservedRooms: 0,
-    maintenanceRooms: 0,
     finance: sampleFinance(now),
     sample: true,
   };
@@ -37,15 +36,18 @@ export async function getDashboardData(
   const actor = await requireAuth();
   const roomScope = permittedProperties(actor, "rooms:read");
   await startDueRenewals(prisma);
-  const [rows, newTenants] = await Promise.all([
+  const [rows, newTenants, propertyCount] = await Promise.all([
     rentals.list(roomScope),
     rentals.countNewContracts(roomScope, monthStart(now)),
+    prisma.property.count({
+      where: { id: { in: roomScope }, archivedAt: null },
+    }),
   ]);
   return {
     rentals: rows,
     overview: {
       ...base,
-      propertyCount: roomScope.length,
+      propertyCount,
       newTenants,
       capabilities: {
         canAssign: permittedProperties(actor, "tenants:update").length > 0,

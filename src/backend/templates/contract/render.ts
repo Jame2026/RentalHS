@@ -6,7 +6,7 @@ import type {
   ContractDetail,
   ContractRate,
 } from "@/shared/types/contract.types";
-import { formatRate } from "@/shared/utils/contract-rate";
+import { formatRate, waterUnit } from "@/shared/utils/contract-rate";
 import {
   formatLedgerDate,
   formatLedgerMoney,
@@ -30,17 +30,24 @@ export type Agreement = {
     | "currency"
     | "rentMinor"
     | "waterFeeMinor"
-    | "internetFeeMinor"
-    | "maintenanceFeeMinor"
-    | "otherFees"
+    | "monthlyFees"
     | "electricityRate"
     | "waterRate"
     | "dueDay"
+    | "defaultDueDay"
     | "defaultDueDays"
     | "deposit"
   >;
   landlord: string;
+  landlordPhone: string | null;
   address: string | null;
+  // The property's rules, printed after the terms.
+  house: {
+    rules: string;
+    curfew: string | null;
+    petsAllowed: boolean;
+    smokingAllowed: boolean;
+  } | null;
   tenantPhone: string | null;
   terms: AgreementTerms;
 };
@@ -48,7 +55,15 @@ export type Agreement = {
 // A4 agreement: parties, room, period, money, terms and signature lines.
 // Everything typed by a person is escaped.
 export async function agreementHtml(
-  { contract, landlord, address, tenantPhone, terms }: Agreement,
+  {
+    contract,
+    landlord,
+    landlordPhone,
+    address,
+    house,
+    tenantPhone,
+    terms,
+  }: Agreement,
   locale: Locale,
   { autoPrint = false }: { autoPrint?: boolean } = {},
 ) {
@@ -56,10 +71,11 @@ export async function agreementHtml(
   const e = escapeHtml;
   const { currency } = contract;
   const money = (minor: string) => formatLedgerMoney(minor, currency);
-  const rate = (value: ContractRate | null, unit: "kWh" | "m³") =>
+  const rate = (value: ContractRate | null, unit: string) =>
     value ? formatRate(value, unit) : "—";
-  const due = contract.dueDay
-    ? t("conDueEvery", { day: String(contract.dueDay) })
+  const dueDay = contract.dueDay ?? contract.defaultDueDay;
+  const due = dueDay
+    ? t("conDueEvery", { day: String(dueDay) })
     : t("conDueAfter", { days: String(contract.defaultDueDays) });
   const end = contract.endDate
     ? formatLedgerDate(contract.endDate)
@@ -90,27 +106,21 @@ export async function agreementHtml(
     [t("conRent"), money(contract.rentMinor)],
     [t("conDue"), due],
     [t("conDeposit"), deposit],
-    ...(
-      [
-        ["conWaterFee", contract.waterFeeMinor],
-        ["conInternetFee", contract.internetFeeMinor],
-        ["conMaintenanceFee", contract.maintenanceFeeMinor],
-      ] as const
-    )
-      .filter(([, minor]) => minor !== "0")
-      .map(([key, minor]): [string, string] => [t(key), money(minor)]),
-    ...contract.otherFees.map((fee): [string, string] => [
-      fee.description,
+    ...(fixedWater
+      ? [[t("conWaterFee"), money(contract.waterFeeMinor)] as [string, string]]
+      : []),
+    ...contract.monthlyFees.map((fee): [string, string] => [
+      fee.kind === "other" ? fee.description : t("conFeeKind_" + fee.kind),
       formatLedgerMoney(fee.amountMinor, fee.currency),
     ]),
     [t("conElectricityRate"), rate(contract.electricityRate, "kWh")],
     ...(fixedWater
       ? []
       : [
-          [t("conWaterRate"), rate(contract.waterRate, "m³")] as [
-            string,
-            string,
-          ],
+          [
+            t("conWaterRate"),
+            rate(contract.waterRate, waterUnit(contract.waterRate, t)),
+          ] as [string, string],
         ]),
   ];
   const { faces, family } = await fontCss(locale);
@@ -127,6 +137,7 @@ h2{font-size:13px;margin:18px 0 6px;border-bottom:1px solid #94a3b8;padding-bott
 dl{margin:0}dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #e2e8f0;padding:3px 0;break-inside:avoid}
 dt{color:#475569}dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}
 ol{margin:0;padding-left:22px}li{margin:0 0 6px;white-space:pre-line;break-inside:avoid;overflow-wrap:anywhere}
+.rules{margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 .sign{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:28px;break-inside:avoid}
 .line{border-bottom:1px solid #000;height:64px;margin-bottom:4px}
 @media screen{body{max-width:210mm;margin:0 auto;padding:18mm 16mm}}
@@ -136,6 +147,9 @@ ol{margin:0;padding-left:22px}li{margin:0 0 6px;white-space:pre-line;break-insid
     [t("conName"), landlord],
     [t("conProperty"), contract.property],
     ...(address ? [[t("conAddress"), address] as [string, string]] : []),
+    ...(landlordPhone
+      ? [[t("conContact"), landlordPhone] as [string, string]]
+      : []),
   ])}</section><section><h2>${e(t("conTenant"))}</h2>${list([
     [t("conName"), contract.tenant],
     [t("conContact"), tenantPhone ?? "—"],
@@ -148,6 +162,21 @@ ol{margin:0;padding-left:22px}li{margin:0 0 6px;white-space:pre-line;break-insid
   ])}${list([[t("conPeriod"), `${values.start} – ${end}`]])}</div>
 <h2>${e(t("conCharges"))}</h2><div class="two">${list(fees.slice(0, Math.ceil(fees.length / 2)))}${list(fees.slice(Math.ceil(fees.length / 2)))}</div>
 <h2>${e(t("conTerms"))}</h2><ol>${clauses.map((clause) => `<li>${e(clause)}</li>`).join("")}</ol>
+${
+  house
+    ? `<h2>${e(t("propHouseRules"))}</h2>${list([
+        [t("propCurfew"), house.curfew ?? t("propNoCurfew")],
+        [
+          t("propPets"),
+          t(house.petsAllowed ? "propAllowed" : "propNotAllowed"),
+        ],
+        [
+          t("propSmoking"),
+          t(house.smokingAllowed ? "propAllowed" : "propNotAllowed"),
+        ],
+      ])}${house.rules ? `<p class="rules">${e(house.rules)}</p>` : ""}`
+    : ""
+}
 <section class="sign">${[
     [t("conLandlord"), landlord],
     [t("conTenant"), contract.tenant],

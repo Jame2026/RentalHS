@@ -21,6 +21,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "db:sample": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prisma/sample.ts",
     "owner:setup": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prisma/owner-setup.ts",
     "test:db": "node --test --test-concurrency=1 \"tests/integration/database/*.test.mjs\"",
     "db:push": "prisma db push",

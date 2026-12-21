@@ -1,4 +1,5 @@
 import type { BillableContract } from "./billing.types.ts";
+import type { RateBasis } from "../schemas/property.schema.ts";
 import type { Currency } from "./currency.types.ts";
 import type { DepositStatus } from "./deposit.types.ts";
 import type {
@@ -47,6 +48,17 @@ export type ContractList = {
 // A unit price per kWh or m³. isDefault: from the property, not the contract.
 export type ContractRate = {
   unitPrice: string;
+  currency: Currency;
+  isDefault: boolean;
+  // By meter, person living there, or room. Electricity is always metered.
+  basis: RateBasis;
+};
+
+// A fee on each monthly invoice. isDefault: from the property.
+export type MonthlyFee = {
+  kind: "water" | "trash" | "internet" | "maintenance" | "other";
+  description: string;
+  amountMinor: Minor;
   currency: Currency;
   isDefault: boolean;
 };
@@ -106,12 +118,19 @@ export type ContractDetail = ContractRow & {
   capacity: number | null;
   daysRemaining: number | null;
   dueDay: number | null;
-  // Days after issue when no due day is set.
+  // The property's due day, when the contract has none.
+  defaultDueDay: number | null;
+  // Days after issue when neither has a due day.
   defaultDueDays: number;
   waterFeeMinor: Minor;
-  internetFeeMinor: Minor;
-  maintenanceFeeMinor: Minor;
-  otherFees: { description: string; amountMinor: Minor; currency: Currency }[];
+  // The contract's own fees. Null uses the property's; "0" is no fee.
+  internetFeeMinor: Minor | null;
+  maintenanceFeeMinor: Minor | null;
+  trashFeeMinor: Minor | null;
+  motorbikes: number;
+  cars: number;
+  // Everything charged each month beside rent, usage and fixed water.
+  monthlyFees: MonthlyFee[];
   // Payments the tenant made that no invoice has used yet.
   advanceMinor: Minor;
   electricityRate: ContractRate | null;

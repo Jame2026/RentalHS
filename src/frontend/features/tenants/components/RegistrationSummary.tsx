@@ -48,7 +48,7 @@ export function RegistrationSummary({
       aria-label={t("regSummary")}
       className="grid gap-6 rounded-xl border border-base-300 bg-base-200/50 p-4 text-sm sm:grid-cols-2 sm:p-6"
     >
-      <div className="grid gap-2">
+      <div className="grid content-start gap-2">
         <h2 className="text-base khmer-safe">{t("regMonthly")}</h2>
         <dl className="grid gap-2">
           {row(t("regRent"), minor(rent))}
@@ -57,7 +57,7 @@ export function RegistrationSummary({
         </dl>
         <p className="text-secondary-text khmer-safe">{t("regMonthlyNote")}</p>
       </div>
-      <div className="grid gap-2">
+      <div className="grid content-start gap-2">
         <h2 className="text-base khmer-safe">{t("regToday")}</h2>
         <dl className="grid gap-2">
           {row(t("regDeposit"), minor(deposit))}

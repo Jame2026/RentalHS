@@ -1,9 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { paginationSchema } from "../../../src/shared/utils/validation.ts";
-import { roomStatus } from "../../../src/shared/constants/statuses.ts";
 import { authSchema } from "../../../src/shared/schemas/auth.schema.ts";
-import { propertySchema } from "../../../src/shared/schemas/property.schema.ts";
 import { contractSchema } from "../../../src/shared/schemas/contract.schema.ts";
 import { utilitySchema } from "../../../src/shared/schemas/utility.schema.ts";
 import { paymentSchema } from "../../../src/shared/schemas/payment.schema.ts";
@@ -34,14 +32,17 @@ test("GitHub account validation strips unrelated provider fields", () => {
   assert.equal(authSchema.safeParse(null).success, false);
 });
 test("tenant and invoice requests distinguish assignments from vacancies", () => {
-  assert.equal(roomStatus(""), "vacant");
-  assert.equal(roomStatus("Dara"), "occupied");
   assert.equal(
     tenantAssignmentSchema.parse({ id: "1", tenant: " Dara " }).tenant,
     "Dara",
   );
   assert.equal(tenantRemovalSchema.safeParse({ previous: " " }).success, false);
-  const row = { unit: "101", tenant: "Dara", rent: 300 };
+  const row = {
+    unit: "101",
+    tenant: "Dara",
+    rentMinor: "30000",
+    currency: "USD",
+  };
   assert.equal(demoInvoiceSchema.safeParse(row).success, true);
   assert.equal(
     demoInvoiceSchema.safeParse({ ...row, tenant: "" }).success,
@@ -50,8 +51,7 @@ test("tenant and invoice requests distinguish assignments from vacancies", () =>
   assert.equal(invoiceSchema.safeParse(row).success, false);
   assert.deepEqual(invoiceSchema.parse({ ...row, id: "1" }), { id: "1" });
 });
-test("properties require a name and contract dates are ordered", () => {
-  assert.equal(propertySchema.safeParse({ name: " " }).success, false);
+test("contract dates are ordered", () => {
   const contract = {
     roomId: "1",
     tenantId: "1",

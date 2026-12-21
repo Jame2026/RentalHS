@@ -1,0 +1,62 @@
+import type {
+  PropertyBilling,
+  PropertyInput,
+} from "../../src/shared/schemas/property.schema.ts";
+
+export const propertyBilling = (
+  extra: Partial<PropertyBilling> = {},
+): PropertyBilling => ({
+  currency: "USD",
+  electricityRate: "0.25",
+  waterBasis: "metered",
+  waterRate: "0.5",
+  trashFee: "",
+  wifiFee: "",
+  motorbikeFee: "",
+  carFee: "",
+  commonFee: "",
+  dueDay: "5",
+  graceDays: "",
+  lateFeeType: "none",
+  lateFeeValue: "",
+  depositMonths: "1",
+  bankName: "",
+  accountName: "",
+  accountNumber: "",
+  paymentNote: "",
+  ...extra,
+});
+
+// A complete, valid property form.
+export const propertyInput = (
+  extra: Partial<PropertyInput> = {},
+): PropertyInput => ({
+  name: "Block",
+  code: "",
+  type: "apartment",
+  status: "active",
+  floors: "3",
+  description: "",
+  address: "12, St. 271",
+  commune: "",
+  district: "Khan Chamkarmon",
+  province: "Phnom Penh",
+  postalCode: "",
+  country: "Cambodia",
+  latitude: "",
+  longitude: "",
+  mapsUrl: "",
+  ownerName: "Sok Sophal",
+  ownerPhone: "012 345 678",
+  ownerEmail: "",
+  managerName: "",
+  managerPhone: "",
+  emergencyContact: "",
+  amenities: [],
+  curfew: "",
+  petsAllowed: false,
+  smokingAllowed: false,
+  houseRules: "",
+  billing: propertyBilling(),
+  ...extra,
+});

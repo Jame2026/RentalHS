@@ -5,7 +5,3 @@ import { ContractStatus } from "../enums/contract-status.ts";
 export const roomStatuses = Object.values(RoomStatus);
 export const paymentStatuses = Object.values(PaymentStatus);
 export const contractStatuses = Object.values(ContractStatus);
-
-export function roomStatus(tenant: string): RoomStatus {
-  return tenant.trim() ? RoomStatus.OCCUPIED : RoomStatus.VACANT;
-}

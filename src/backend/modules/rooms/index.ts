@@ -1,26 +1,103 @@
-import { Prisma } from "@prisma/client";
-import { roomSchema } from "@/shared/schemas/room.schema";
-import { requirePermission } from "../../guards/require-permission";
-import { handleRequest } from "../../errors/error-handler";
-import { AppError } from "../../errors/app-error";
-import { readJson } from "../../lib/response";
+import {
+  roomMaintenanceSchema,
+  roomSchema,
+} from "@/shared/schemas/room.schema";
+import type {
+  PropertyActionResult,
+  RoomDetail,
+  RoomFormOptions,
+} from "@/shared/types/property.types";
+import { permittedProperties } from "../../auth/authorize";
 import { application } from "../../config/application";
+import { prisma } from "../../database/prisma";
+import { AppError } from "../../errors/app-error";
+import { handleRequest } from "../../errors/error-handler";
+import { requireAuth } from "../../guards/require-auth";
+import { readJson } from "../../lib/response";
+import { startDueRenewals } from "../contracts/contract.rollover";
+import {
+  sampleRoomDetail,
+  sampleRoomOptions,
+} from "../properties/property.sample";
+import { createRoom, setMaintenance } from "./room.actions";
+import { roomDetail, roomFormOptions } from "./room.queries";
 import { rentals } from "./room.repository";
-export function createRoom(request: Request) {
+
+type Context = { params: Promise<{ id: string }> };
+const headers = { "Cache-Control": "private, no-store" };
+
+async function roomManager() {
+  const { userId, memberships } = await requireAuth();
+  const propertyIds = permittedProperties(
+    { userId, memberships },
+    "rooms:create",
+  );
+  if (!propertyIds.length) throw new AppError("FORBIDDEN");
+  return { userId, propertyIds };
+}
+
+export function postRoom(request: Request) {
   return handleRequest(async () => {
-    await requirePermission("rooms:create", application.propertyId);
+    const actor = await roomManager();
     const result = roomSchema.safeParse(await readJson(request));
     if (!result.success) throw new AppError("INVALID_INPUT");
-    try {
-      const room = await rentals.create(result.data);
-      return Response.json(room, { status: 201 });
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
-      )
-        throw new AppError("CONFLICT");
-      throw error;
-    }
+    const id = await createRoom(prisma, actor, result.data);
+    const room = await rentals.find(id, actor.propertyIds);
+    return Response.json(room, { status: 201, headers });
   });
+}
+
+export function patchMaintenance(request: Request, { params }: Context) {
+  return handleRequest(async () => {
+    const { id } = await params;
+    if (application.demo)
+      return Response.json(
+        { id, sample: true } satisfies PropertyActionResult,
+        { headers },
+      );
+    const actor = await roomManager();
+    const result = roomMaintenanceSchema.safeParse(await readJson(request));
+    if (!result.success) throw new AppError("INVALID_INPUT");
+    await setMaintenance(prisma, actor, id, result.data.maintenance);
+    return Response.json({ id, sample: false } satisfies PropertyActionResult, {
+      headers,
+    });
+  });
+}
+
+export async function getRoom(id: string): Promise<RoomDetail> {
+  const room = application.demo ? sampleRoomDetail(id) : await loadRoom(id);
+  if (!room) throw new AppError("NOT_FOUND");
+  return room;
+}
+
+async function loadRoom(id: string): Promise<RoomDetail | null> {
+  const actor = await requireAuth();
+  const readable = permittedProperties(actor, "rooms:read");
+  if (!readable.length) throw new AppError("FORBIDDEN");
+  await startDueRenewals(prisma);
+  const room = await roomDetail(
+    prisma,
+    {
+      readable,
+      managed: permittedProperties(actor, "rooms:create"),
+      contracts: permittedProperties(actor, "contracts:read"),
+    },
+    id,
+  );
+  return room && { ...room, sample: false };
+}
+
+export function readRoom(_request: Request, { params }: Context) {
+  return handleRequest(async () =>
+    Response.json(await getRoom((await params).id), { headers }),
+  );
+}
+
+// Empty for users who may not add rooms.
+export async function getRoomFormOptions(): Promise<RoomFormOptions> {
+  if (application.demo) return sampleRoomOptions();
+  const propertyIds = permittedProperties(await requireAuth(), "rooms:create");
+  if (!propertyIds.length) return { properties: [], types: [] };
+  return roomFormOptions(prisma, propertyIds);
 }

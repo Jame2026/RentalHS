@@ -1,15 +1,22 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Currency, Prisma, PrismaClient } from "@prisma/client";
 import type { Rental } from "../../shared/schemas/room.schema.ts";
 import type { TenantUpdate } from "../modules/tenants/tenant.types.ts";
-import { timeZone } from "../../shared/utils/date.ts";
+import { localDate } from "../../shared/utils/date.ts";
+import { movesInOn, roomStatus } from "../../shared/utils/room.ts";
+import { minorOf } from "../modules/tenant-ledger/tenant-ledger.repository.ts";
 
-// New rooms go on the default floor. Every other call names the properties the
-// caller may touch, and rooms outside them are treated as absent.
-type Scope = { propertyId: string; floorId: string };
+// Every call names the properties the caller may touch, and rooms outside them
+// are treated as absent.
 const select = {
   id: true,
   unit: true,
   rent: true,
+  currency: true,
+  maintenance: true,
+  capacity: true,
+  coverImageUrl: true,
+  roomType: { select: { name: true } },
+  floor: { select: { number: true, property: { select: { name: true } } } },
   contracts: {
     where: { status: "active" },
     select: {
@@ -25,31 +32,40 @@ const select = {
 type Unit = Prisma.RoomGetPayload<{ select: typeof select }>;
 
 function asRental(room: Unit): Rental {
-  const { id, unit, rent } = room;
+  const { id, unit, rent, currency, maintenance } = room;
+  const [contract] = room.contracts;
+  const contractStart = contract?.startDate.toISOString().slice(0, 10) ?? null;
   return {
     id,
     unit,
-    rent,
-    tenant: room.contracts[0]?.tenants[0]?.tenant.name ?? "",
+    property: room.floor.property.name,
+    floor: room.floor.number,
+    type: room.roomType?.name ?? null,
+    coverImageUrl: room.coverImageUrl,
+    capacity: room.capacity,
+    tenant: contract?.tenants[0]?.tenant.name ?? "",
+    rentMinor: minorOf(rent, currency).toString(),
+    currency,
+    status: roomStatus({ contractStart, maintenance }),
+    movesIn: movesInOn(contractStart),
   };
 }
 
 function today() {
   // Prisma represents PostgreSQL DATE as midnight UTC.
-  const date = new Intl.DateTimeFormat("sv-SE", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-  return new Date(date + "T00:00:00Z");
+  return new Date(localDate() + "T00:00:00Z");
 }
 
-function newContract(name: string, rent: number) {
+// A contract from today at the room's listed rate.
+export function newContract(
+  name: string,
+  { rent, currency }: { rent: Prisma.Decimal | string; currency: Currency },
+) {
   return {
     status: "active" as const,
     startDate: today(),
     rent,
+    currency,
     tenants: { create: { isPrimary: true, tenant: { create: { name } } } },
   };
 }
@@ -58,14 +74,32 @@ const inProperties = (propertyIds: readonly string[]) => ({
   propertyId: { in: [...propertyIds] },
 });
 
-export function createRentalStore(
-  db: PrismaClient,
-  { propertyId, floorId }: Scope,
-) {
+// Rooms that can be shown in lists and chosen: not archived, nor in an archived
+// property.
+export const listedRooms = (propertyIds: readonly string[]) =>
+  ({
+    archivedAt: null,
+    floor: { ...inProperties(propertyIds), property: { archivedAt: null } },
+  }) satisfies Prisma.RoomWhereInput;
+
+// Whether the room may take a new contract. The caller holds the room lock.
+export async function rentable(tx: Prisma.TransactionClient, roomId: string) {
+  const count = await tx.room.count({
+    where: {
+      id: roomId,
+      maintenance: false,
+      archivedAt: null,
+      floor: { property: { archivedAt: null } },
+    },
+  });
+  return count > 0;
+}
+
+export function createRentalStore(db: PrismaClient) {
   return {
     async list(propertyIds: readonly string[]) {
       const rooms = await db.room.findMany({
-        where: { floor: inProperties(propertyIds) },
+        where: listedRooms(propertyIds),
         select,
         orderBy: [{ unit: "asc" }, { id: "asc" }],
       });
@@ -88,18 +122,6 @@ export function createRentalStore(
       });
       return room ? asRental(room) : null;
     },
-    async create({ unit, rent, tenant }: Omit<Rental, "id">) {
-      const room = await db.room.create({
-        data: {
-          unit,
-          rent,
-          floor: { connect: { id: floorId, propertyId } },
-          contracts: tenant ? { create: newContract(tenant, rent) } : undefined,
-        },
-        select,
-      });
-      return asRental(room);
-    },
     async changeTenant(
       { where, data }: TenantUpdate,
       propertyIds: readonly string[],
@@ -119,8 +141,10 @@ export function createRentalStore(
         if (asRental(room).tenant !== where.tenant) return 0;
         if (!active) {
           if (!data.tenant) return 1;
+          // Read after the lock, so an archive that just finished is seen.
+          if (!(await rentable(tx, room.id))) return 0;
           await tx.contract.create({
-            data: { roomId: room.id, ...newContract(data.tenant, room.rent) },
+            data: { roomId: room.id, ...newContract(data.tenant, room) },
           });
           return 1;
         }

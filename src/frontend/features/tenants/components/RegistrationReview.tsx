@@ -52,6 +52,16 @@ export function RegistrationReview({
       [t("regRent"), `${input.rent} ${input.currency}`],
       reading("electricity"),
       reading("water"),
+      ...(["motorbikes", "cars"] as const).flatMap((name) =>
+        /[1-9]/.test(input[name])
+          ? [
+              [
+                t(name === "motorbikes" ? "conMotorbikes" : "conCars"),
+                input[name],
+              ] as const,
+            ]
+          : [],
+      ),
     );
   return (
     <div className="grid gap-6 p-4 sm:p-8">

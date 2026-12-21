@@ -136,9 +136,10 @@ function utilityCharge(
   rate: string | null,
   issues: Set<BillingIssue>,
 ): { result: UtilityResult | null; line: Line | null } {
-  if (!input.meters.length) return { result: null, line: null };
+  const { flat } = input;
+  if (!flat && !input.meters.length) return { result: null, line: null };
   let usage: Decimal = { units: 0n, scale: 0 };
-  for (const meter of input.meters) {
+  for (const meter of flat ? [] : input.meters) {
     if (meter.previous === null || meter.current === null) {
       issues.add("missingReading");
       continue;
@@ -152,7 +153,8 @@ function utilityCharge(
     issues.add("missingRate");
     return { result: null, line: null };
   }
-  const quantity = formatDecimal(usage);
+  const quantity = flat ? String(flat.quantity) : formatDecimal(usage);
+  const unit = flat?.unit ?? utilityUnits[utility];
   const sourceCurrency = input.rate.currency;
   const sourceMinor = multiplyToMinor(
     quantity,
@@ -164,7 +166,13 @@ function utilityCharge(
     issues.add("missingExchangeRate");
     return { result: null, line: null };
   }
-  const result = { usage: quantity, sourceMinor, sourceCurrency, amountMinor };
+  const result = {
+    usage: quantity,
+    unit,
+    sourceMinor,
+    sourceCurrency,
+    amountMinor,
+  };
   return {
     result,
     line: {
@@ -176,8 +184,8 @@ function utilityCharge(
       sourceCurrency,
       amountMinor,
       snapshot: {
-        unit: utilityUnits[utility],
-        meters: input.meters
+        unit,
+        meters: (flat ? [] : input.meters)
           .map((m) => `${m.serial}:${m.previous ?? "?"}-${m.current ?? "?"}`)
           .join(", "),
         exchangeRate: sourceCurrency === currency ? null : rate,

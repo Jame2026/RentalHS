@@ -7,6 +7,7 @@ import type {
   ContractDetail,
 } from "@/shared/types/contract.types";
 import { localDate } from "@/shared/utils/date";
+import { formatUsage } from "@/frontend/features/billing/utils/billing-format";
 import { formatLedgerMoney } from "@/shared/utils/ledger-text";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
@@ -67,7 +68,7 @@ export function NewInvoiceModal({
         add(
           "ledgerType_" + name,
           charge.amountMinor,
-          ` (${charge.usage} ${charge.unit === "m3" ? "m³" : charge.unit})`,
+          ` (${formatUsage(charge.usage, charge.unit, t)})`,
         );
     }
     add("conOtherCharges", bill.chargesMinor);

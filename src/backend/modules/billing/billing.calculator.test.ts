@@ -67,12 +67,14 @@ describe("billing calculator", () => {
     expect(result.feesMinor).toBe(500n);
     expect(result.electricity).toEqual({
       usage: "150",
+      unit: "kWh",
       sourceMinor: 150000n,
       sourceCurrency: "KHR",
       amountMinor: 3750n,
     });
     expect(result.water).toEqual({
       usage: "12",
+      unit: "m3",
       sourceMinor: 24000n,
       sourceCurrency: "KHR",
       amountMinor: 600n,

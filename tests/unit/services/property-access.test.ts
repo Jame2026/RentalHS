@@ -29,6 +29,14 @@ describe("property authorization", () => {
     expect(authorize(staff, "invoices:generate", "property-a")).toBe(false);
   });
 
+  test("managers edit properties, but only owners create or archive them", () => {
+    expect(authorize(managerA, "properties:update", "property-a")).toBe(true);
+    expect(authorize(managerA, "properties:manage", "property-a")).toBe(false);
+    const staff = actor([["property-a", "staff"]]);
+    expect(authorize(staff, "properties:read", "property-a")).toBe(true);
+    expect(authorize(staff, "properties:update", "property-a")).toBe(false);
+  });
+
   test("an owner holds every permission, but only in owned properties", () => {
     const owner = actor([["property-a", "owner"]]);
     for (const permission of permissionCodes) {

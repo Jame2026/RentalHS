@@ -53,7 +53,7 @@ export function PersonFields<T extends PersonForm, Output>({
   const expanded = open || !!emergencyErrors;
   return (
     <>
-      <div className={`${pair} p-4 sm:px-8 sm:py-6`}>
+      <div className={`${pair} xl:grid-cols-3 p-4 sm:px-8 sm:py-6`}>
         <FormField
           label={<span className={required}>{t("regName")}</span>}
           error={!!errors.name && t("fieldTenant")}
@@ -155,7 +155,7 @@ export function PersonFields<T extends PersonForm, Output>({
           )}
         </button>
         {expanded && (
-          <div className={`${pair} px-4 pb-6 sm:px-8`}>
+          <div className={`${pair} xl:grid-cols-3 px-4 pb-6 sm:px-8`}>
             <FormField
               label={t("regEmergencyName")}
               error={!!emergencyErrors?.name && t("fieldEmergencyName")}

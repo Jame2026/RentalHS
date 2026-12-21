@@ -4,7 +4,15 @@ test("signed-out owner routes redirect to the localized login", async ({
   request,
 }) => {
   for (const locale of ["en", "km"]) {
-    for (const path of ["dashboard", "rooms", "tenants/1", "invoices"]) {
+    for (const path of [
+      "dashboard",
+      "rooms",
+      "rooms/1",
+      "properties",
+      "properties/1",
+      "tenants/1",
+      "invoices",
+    ]) {
       const response = await request.get(`/${locale}/${path}`, {
         maxRedirects: 0,
       });
@@ -22,6 +30,14 @@ test("signed-out API callers cannot read or change owner data", async ({
   expect(await session.json()).toBeNull();
   for (const [method, path] of [
     ["GET", "rooms"],
+    ["GET", "rooms/1"],
+    ["PATCH", "rooms/1/maintenance"],
+    ["GET", "properties"],
+    ["POST", "properties"],
+    ["GET", "properties/1"],
+    ["PATCH", "properties/1"],
+    ["POST", "properties/1/archive"],
+    ["POST", "properties/1/restore"],
     ["GET", "tenants"],
     ["GET", "tenants/1"],
     ["POST", "rooms"],

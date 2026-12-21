@@ -21,6 +21,7 @@ import type {
   ContractInvoicePreview,
   ContractList,
 } from "@/shared/types/contract.types";
+import { fullAddress } from "@/shared/utils/address";
 import { localDate } from "@/shared/utils/date";
 import { authorize, permittedProperties } from "../../auth/authorize";
 import { application } from "../../config/application";
@@ -332,6 +333,8 @@ async function loadAgreement(id: string): Promise<Agreement> {
     return {
       contract,
       landlord: "ម្ចាស់ផ្ទះជួល",
+      landlordPhone: null,
+      house: null,
       address: "ភ្នំពេញ",
       tenantPhone: contract.occupants[0].contact,
       terms: defaultTerms,
@@ -343,7 +346,7 @@ async function loadAgreement(id: string): Promise<Agreement> {
   const [property, terms] = await Promise.all([
     prisma.property.findUniqueOrThrow({
       where: { id: contract.propertyId },
-      select: { name: true, address: true, owner: { select: { name: true } } },
+      include: { owner: { select: { name: true } } },
     }),
     savedTerms(),
   ]);
@@ -352,8 +355,19 @@ async function loadAgreement(id: string): Promise<Agreement> {
   );
   return {
     contract,
-    landlord: property.owner.name ?? property.name,
-    address: property.address,
+    landlord: property.ownerName ?? property.owner.name ?? property.name,
+    landlordPhone: property.ownerPhone,
+    address: fullAddress(property) || null,
+    // Only once someone has filled in the property's rules.
+    house:
+      property.houseRules || property.curfew || property.ownerName
+        ? {
+            rules: property.houseRules ?? "",
+            curfew: property.curfew,
+            petsAllowed: property.petsAllowed,
+            smokingAllowed: property.smokingAllowed,
+          }
+        : null,
     tenantPhone: signer?.contact ?? null,
     terms,
   };

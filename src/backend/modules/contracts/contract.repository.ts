@@ -1,3 +1,5 @@
+import { billingDefaults, monthlyFees } from "../billing/billing.fees.ts";
+import { roomTerms, roomRate } from "../billing/billing.fees.ts";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { ContractQuery } from "../../../shared/schemas/contract.schema.ts";
 import type {
@@ -53,6 +55,7 @@ const rowSelect = {
       id: true,
       unit: true,
       capacity: true,
+      ...roomTerms,
       roomType: { select: { name: true } },
       floor: { select: { property: { select: { id: true, name: true } } } },
     },
@@ -182,17 +185,20 @@ export async function unusedAdvance(
 }
 
 // Meters in service whose usage this contract pays for. Water with a fixed
-// fee is not metered.
+// fee, or charged by person or room, is not metered.
 export async function billedMeters(
   db: Db,
   contractId: string,
+  on = localDate(),
 ): Promise<ContractMeter[]> {
   const contract = await db.contract.findUniqueOrThrow({
     where: { id: contractId },
     select: {
+      waterRate: true,
       fees: { where: { kind: "water", amountMinor: { gt: 0 } } },
       room: {
         select: {
+          floor: { select: { propertyId: true } },
           meters: {
             where: { removedOn: null },
             orderBy: [{ utility: "desc" }, { serial: "asc" }],
@@ -207,8 +213,15 @@ export async function billedMeters(
       },
     },
   });
+  const { propertyId } = contract.room.floor;
+  const shared = (await loadRates(db, [propertyId], asDate(on))).get(
+    propertyId + ":water",
+  );
+  const metered =
+    !contract.fees.length &&
+    (!!contract.waterRate || !shared || shared.basis === "metered");
   return contract.room.meters
-    .filter((meter) => meter.utility !== "water" || !contract.fees.length)
+    .filter((meter) => meter.utility !== "water" || metered)
     .map(({ readings: [last], ...meter }) => ({
       ...meter,
       value: last?.value.toString() ?? null,
@@ -273,6 +286,8 @@ export async function contractDetail(
       electricityRate: true,
       waterRate: true,
       dueDay: true,
+      motorbikes: true,
+      cars: true,
       movedOutOn: true,
       createdAt: true,
       updatedAt: true,
@@ -294,39 +309,63 @@ export async function contractDetail(
     found.status === "scheduled" && found.renewedFrom
       ? found.renewedFrom.id
       : id;
-  const [occupants, rates, policy, deposit, invoices, advance, meters] =
-    await Promise.all([
-      db.contractOccupant.findMany({
-        where: { contractId: livesOn },
-        orderBy: [
-          { movedOutOn: { sort: "asc", nulls: "first" } },
-          { createdAt: "asc" },
-          { id: "asc" },
-        ],
-        include: {
-          tenant: {
-            select: { name: true, phone: true, email: true, birthDate: true },
-          },
+  const [
+    defaults,
+    occupants,
+    rates,
+    policy,
+    deposit,
+    invoices,
+    advance,
+    meters,
+  ] = await Promise.all([
+    db.property.findUniqueOrThrow({
+      where: { id: property.id },
+      select: billingDefaults,
+    }),
+    db.contractOccupant.findMany({
+      where: { contractId: livesOn },
+      orderBy: [
+        { movedOutOn: { sort: "asc", nulls: "first" } },
+        { createdAt: "asc" },
+        { id: "asc" },
+      ],
+      include: {
+        tenant: {
+          select: { name: true, phone: true, email: true, birthDate: true },
         },
-      }),
-      loadRates(db, [property.id], asDate(today)),
-      loadPolicy(db),
-      depositView(db, id, currency),
-      unpaidInvoices(db, id, currency),
-      unusedAdvance(db, id, currency),
-      billedMeters(db, id),
-    ]);
+      },
+    }),
+    loadRates(db, [property.id], asDate(today)),
+    loadPolicy(db),
+    depositView(db, id, currency),
+    unpaidInvoices(db, id, currency),
+    unusedAdvance(db, id, currency),
+    billedMeters(db, id, today),
+  ]);
   const row = toRow(found, today);
   const fee = (kind: string) =>
-    (
-      found.fees.find((item) => item.kind === kind)?.amountMinor ?? 0n
-    ).toString();
+    found.fees.find((item) => item.kind === kind)?.amountMinor.toString() ??
+    null;
   const rate = (
     kind: "electricity" | "water",
     own: Prisma.Decimal | null,
   ): ContractRate | null => {
-    if (own) return { unitPrice: own.toString(), currency, isDefault: false };
+    if (own)
+      return {
+        unitPrice: own.toString(),
+        currency,
+        isDefault: false,
+        basis: "metered",
+      };
     const shared = rates.get(property.id + ":" + kind);
+    const override = roomRate(found.room, kind);
+    if (override)
+      return {
+        ...override,
+        basis: shared?.basis ?? "metered",
+        isDefault: true,
+      };
     return shared ? { ...shared, isDefault: true } : null;
   };
   const link = (contract: { id: string; startDate: Date } | null) =>
@@ -347,16 +386,22 @@ export async function contractDetail(
     capacity: found.room.capacity,
     daysRemaining: daysRemaining(row.endDate, today),
     dueDay: found.dueDay,
+    defaultDueDay: defaults.dueDay,
     defaultDueDays: policy.dueDays,
-    waterFeeMinor: fee("water"),
+    waterFeeMinor: fee("water") ?? "0",
+    trashFeeMinor: fee("trash"),
     internetFeeMinor: fee("internet"),
     maintenanceFeeMinor: fee("maintenance"),
-    otherFees: found.fees
-      .filter((item) => item.kind === "other")
-      .map((item) => ({
-        description: item.description,
-        amountMinor: item.amountMinor.toString(),
-        currency: item.currency,
+    motorbikes: found.motorbikes,
+    cars: found.cars,
+    monthlyFees: monthlyFees(found, defaults, found.room)
+      .filter((item) => item.kind !== "water")
+      .map(({ kind, description, amountMinor, currency, isDefault }) => ({
+        kind,
+        description,
+        amountMinor: amountMinor.toString(),
+        currency,
+        isDefault,
       })),
     advanceMinor: advance.toString(),
     electricityRate: rate("electricity", found.electricityRate),

@@ -2,12 +2,23 @@ import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Rental } from "@/shared/schemas/room.schema";
+import { formatLedgerMoney } from "@/shared/utils/ledger-text";
 import { application } from "../../config/application";
 import { aptosStyles } from "@/frontend/fonts/aptos";
 
+// How to pay, printed under the total. The image is a data address.
+export type PaymentBlock = {
+  title: string;
+  lines: string[];
+  image: string | null;
+};
+
 // Renders text lines as an A4 PDF. The first line is the heading and the last
 // is highlighted. Lines are inserted as text, never as HTML.
-export async function renderLines(lines: string[]) {
+export async function renderLines(
+  lines: string[],
+  payment: PaymentBlock | null = null,
+) {
   const locale = await getLocale();
   const khmer = await readFile(
     "src/frontend/fonts/kantumruy-pro/KantumruyPro-Regular.woff2",
@@ -23,16 +34,40 @@ export async function renderLines(lines: string[]) {
       ${await aptosStyles(true)}
       body{font:400 18px ${fonts}, sans-serif;color:#173c42;padding:48px;overflow-wrap:anywhere}
       p:first-child{font-size:32px;color:#08776c;border-bottom:2px solid;padding-bottom:24px}
-      p:last-child{padding:18px;background:#effaf8}
+      p.total{padding:18px;background:#effaf8}
+      section{margin-top:28px;border:1px solid #b9d5d1;border-radius:8px;padding:8px 18px 18px;break-inside:avoid;font-size:15px}
+      section p{font-size:15px;margin:8px 0;white-space:pre-line;color:#173c42;border:0;padding:0}
+      section p:first-child{font-size:17px;font-weight:600}
+      img{display:block;max-width:180px;max-height:220px;margin-top:12px}
     </style><body></body>`);
-    await page.evaluate(async (items) => {
-      for (const line of items) {
-        const p = document.createElement("p");
-        p.textContent = line;
-        document.body.append(p);
-      }
-      await document.fonts.ready;
-    }, lines);
+    await page.evaluate(
+      async ([items, payment]) => {
+        const add = (parent: HTMLElement, line: string) => {
+          const p = document.createElement("p");
+          p.textContent = line;
+          parent.append(p);
+          return p;
+        };
+        items.forEach((line, index) => {
+          const p = add(document.body, line);
+          if (index === items.length - 1) p.className = "total";
+        });
+        if (payment) {
+          const section = document.createElement("section");
+          document.body.append(section);
+          for (const line of [payment.title, ...payment.lines])
+            add(section, line);
+          if (payment.image) {
+            const image = new Image();
+            image.src = payment.image;
+            section.append(image);
+            await image.decode().catch(() => image.remove());
+          }
+        }
+        await document.fonts.ready;
+      },
+      [lines, payment] as const,
+    );
     const pdf = await page.pdf({ format: "A4", printBackground: true });
     return new Uint8Array(pdf);
   } finally {
@@ -40,7 +75,9 @@ export async function renderLines(lines: string[]) {
   }
 }
 
-export async function renderInvoice(row: Omit<Rental, "id">) {
+export async function renderInvoice(
+  row: Pick<Rental, "unit" | "tenant" | "rentMinor" | "currency">,
+) {
   const t = await getTranslations();
   const locale = await getLocale();
   const month = new Intl.DateTimeFormat(locale, {
@@ -52,6 +89,6 @@ export async function renderInvoice(row: Omit<Rental, "id">) {
     t("invoice") + " · " + month,
     t("unit") + " — " + row.unit,
     t("tenant") + " — " + row.tenant,
-    t("income") + " — $" + row.rent,
+    t("income") + " — " + formatLedgerMoney(row.rentMinor, row.currency),
   ]);
 }

@@ -13,6 +13,13 @@ import {
   defaultAutomation,
   settingKeys,
 } from "./billing.constants.ts";
+import type { RateBasis } from "../../../shared/schemas/property.schema.ts";
+import {
+  roomTerms,
+  roomRate,
+  billingDefaults,
+  monthlyFees,
+} from "./billing.fees.ts";
 import { periodBounds } from "./billing.calculator.ts";
 import type {
   ContractInput,
@@ -46,6 +53,9 @@ function contractSelect(start: Date, end: Date) {
     electricityRate: true,
     waterRate: true,
     dueDay: true,
+    motorbikes: true,
+    cars: true,
+    occupants: { select: { stayFrom: true, movedOutOn: true } },
     renewedBy: { select: { startDate: true, status: true } },
     renewedFrom: {
       select: {
@@ -70,11 +80,12 @@ function contractSelect(start: Date, end: Date) {
       select: {
         id: true,
         unit: true,
+        ...roomTerms,
         floor: {
           select: {
             number: true,
             name: true,
-            property: { select: { id: true, name: true } },
+            property: { select: { id: true, name: true, ...billingDefaults } },
           },
         },
         meters: {
@@ -135,7 +146,28 @@ function contractSelect(start: Date, end: Date) {
   } satisfies Prisma.ContractSelect;
 }
 
-type Rate = { unitPrice: string; currency: Currency };
+export type Rate = {
+  unitPrice: string;
+  currency: Currency;
+  basis: RateBasis;
+};
+
+// People living in the room at the end of the month, or on the contract's last
+// day when it ends sooner.
+function residents(
+  row: {
+    endDate: Date | null;
+    occupants: { stayFrom: Date; movedOutOn: Date | null }[];
+  },
+  end: Date,
+) {
+  const day = row.endDate && row.endDate < end ? row.endDate : end;
+  const living = row.occupants.filter(
+    ({ stayFrom, movedOutOn }) =>
+      stayFrom <= day && (!movedOutOn || movedOutOn >= day),
+  );
+  return Math.max(1, living.length);
+}
 
 export function contractReference(id: string, startDate: Date) {
   return `RC-${startDate.getUTCFullYear()}-${id.slice(-4).toUpperCase()}`;
@@ -197,10 +229,21 @@ export async function loadContracts(
     const fixedWater = row.fees.some(
       (fee) => fee.kind === "water" && fee.amountMinor > 0n,
     );
+    const waterRate = rates.get(property.id + ":water");
+    // The contract's own water rate is always by meter.
+    const flat =
+      !leaves && !fixedWater && !custom.water && waterRate
+        ? waterRate.basis
+        : "metered";
     const utility = (kind: Utility) => ({
-      // Water is charged by a fixed fee or by meter, never both.
+      // Water is charged one way only: a fixed fee, by person or room, or by
+      // meter.
+      flat:
+        kind === "water" && flat !== "metered"
+          ? { unit: flat, quantity: flat === "room" ? 1 : residents(row, end) }
+          : undefined,
       meters:
-        leaves || (kind === "water" && fixedWater)
+        leaves || (kind === "water" && (fixedWater || flat !== "metered"))
           ? []
           : room.meters
               .filter((meter) => meter.utility === kind)
@@ -209,7 +252,11 @@ export async function loadContracts(
               ),
       rate: custom[kind]
         ? { unitPrice: custom[kind].toString(), currency: row.currency }
-        : (rates.get(property.id + ":" + kind) ?? null),
+        : (roomRate(room, kind) ??
+          rates.get(property.id + ":" + kind) ?? {
+            unitPrice: "0",
+            currency: room.currency,
+          }),
     });
     const tenant = row.tenants[0]?.tenant;
     return {
@@ -228,16 +275,18 @@ export async function loadContracts(
       endDate: row.endDate ? dayOf(row.endDate) : null,
       fees: leaves
         ? []
-        : row.fees.map(({ description, amountMinor, currency }) => ({
-            description,
-            amountMinor,
-            currency,
-          })),
+        : monthlyFees(row, property, room).map(
+            ({ description, amountMinor, currency }) => ({
+              description,
+              amountMinor,
+              currency,
+            }),
+          ),
       charges: row.charges,
       electricity: utility("electricity"),
       water: utility("water"),
       invoice,
-      dueDay: row.dueDay,
+      dueDay: row.dueDay ?? property.dueDay,
       changeover: leaves || enters,
     };
   });
@@ -284,6 +333,7 @@ export async function loadRates(db: Db, propertyIds: string[], end: Date) {
       utility: true,
       unitPrice: true,
       currency: true,
+      basis: true,
     },
   });
   for (const row of rows) {
@@ -292,6 +342,7 @@ export async function loadRates(db: Db, propertyIds: string[], end: Date) {
       rates.set(key, {
         unitPrice: row.unitPrice.toString(),
         currency: row.currency,
+        basis: row.basis,
       });
   }
   return rates;
@@ -405,7 +456,18 @@ export async function loadOverdueInvoices(
       },
       contract: {
         select: {
-          room: { select: { unit: true } },
+          room: {
+            select: {
+              unit: true,
+              floor: {
+                select: {
+                  property: {
+                    select: { id: true, name: true, ...billingDefaults },
+                  },
+                },
+              },
+            },
+          },
           tenants: {
             orderBy: [{ isPrimary: "desc" }, { tenantId: "asc" }],
             take: 1,

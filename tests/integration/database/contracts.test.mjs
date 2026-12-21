@@ -251,6 +251,7 @@ async function editing(db) {
     unitPrice: "0.5",
     currency: "USD",
     isDefault: true,
+    basis: "metered",
   });
   const november = await bill(db, c, "2026-11");
   assert.equal(november.totalMinor, 31000n + 500n + 500n);

@@ -63,7 +63,7 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-The migrations create a default owner, property and floor. The repeatable seed adds the owner role, four permissions, a standard room type and initial settings. It creates no login credentials or sample tenants. GitHub sign-in still checks OWNER_GITHUB_ID.
+The migrations create a default owner, property and floor. The repeatable seed adds the owner role, four permissions, a standard room type and initial settings. It creates no login credentials or sample tenants. To try the pages, `pnpm db:sample` adds an example property with 3 floors and 9 rooms to the database in .env. GitHub sign-in still checks OWNER_GITHUB_ID.
 
 ## Upgrade from the original Rental table
 

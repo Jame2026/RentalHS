@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { tenantAssignmentSchema } from "@/shared/schemas/tenant.schema";
+import { canAssign } from "@/shared/utils/room";
 import { Modal } from "@/frontend/components/ui/Modal";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Button } from "@/frontend/components/ui/Button";
@@ -29,7 +30,7 @@ export function AssignTenantModal({
   const router = useRouter();
   const { demo } = useAuth();
   const assign = useAssignTenant();
-  const vacant = rows.filter((row) => !row.tenant);
+  const vacant = rows.filter(canAssign);
   const {
     register,
     handleSubmit,

@@ -60,17 +60,39 @@ function build(index: number, today: string): ContractDetail | null {
     ),
     daysRemaining: daysRemaining(endDate, today),
     dueDay: index % 2 ? null : 16,
+    defaultDueDay: null,
     defaultDueDays: 7,
     waterFeeMinor: "0",
     internetFeeMinor: usd ? "500" : "20000",
-    maintenanceFeeMinor: "0",
-    otherFees: [],
+    maintenanceFeeMinor: null,
+    trashFeeMinor: null,
+    motorbikes: 1,
+    cars: 0,
+    monthlyFees: [
+      {
+        kind: "internet",
+        description: "Internet",
+        amountMinor: usd ? "500" : "20000",
+        currency,
+        isDefault: false,
+      },
+    ],
     advanceMinor: index === 0 ? "12000" : "0",
-    electricityRate: { unitPrice: "1000", currency: "KHR", isDefault: true },
+    electricityRate: {
+      unitPrice: "1000",
+      currency: "KHR",
+      isDefault: true,
+      basis: "metered",
+    },
     waterRate:
       index === 0
-        ? { unitPrice: "0.5", currency, isDefault: false }
-        : { unitPrice: "2000", currency: "KHR", isDefault: true },
+        ? { unitPrice: "0.5", currency, isDefault: false, basis: "metered" }
+        : {
+            unitPrice: "2000",
+            currency: "KHR",
+            isDefault: true,
+            basis: "metered",
+          },
     movedOutOn: settled ? "2026-12-15" : null,
     createdBy: recordedBy,
     createdOn: startDate,
@@ -218,7 +240,7 @@ function billing(
     fees: [
       {
         description: "Internet",
-        amountMinor: BigInt(contract.internetFeeMinor),
+        amountMinor: BigInt(contract.internetFeeMinor ?? "0"),
         currency,
       },
     ],

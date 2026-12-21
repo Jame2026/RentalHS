@@ -5,6 +5,8 @@ import type {
   RegistrationResult,
 } from "../../../shared/types/tenant-registration.types.ts";
 import { localDate } from "../../../shared/utils/date.ts";
+import type { Currency } from "../../../shared/types/currency.types.ts";
+import { listedRooms, rentable } from "../../database/rentals.ts";
 import { AppError } from "../../errors/app-error.ts";
 import {
   asDate,
@@ -23,7 +25,10 @@ import {
   storePhoto,
 } from "./person.repository.ts";
 import { postDeposit } from "../tenant-ledger/tenant-ledger.posting.ts";
-import { recordPaymentIn } from "../tenant-ledger/tenant-ledger.repository.ts";
+import {
+  minorOf,
+  recordPaymentIn,
+} from "../tenant-ledger/tenant-ledger.repository.ts";
 
 type Tx = Prisma.TransactionClient;
 type Utility = "electricity" | "water";
@@ -56,7 +61,8 @@ export async function vacantRooms(
 ) {
   const rooms = await db.room.findMany({
     where: {
-      floor: { propertyId: { in: [...propertyIds] } },
+      ...listedRooms(propertyIds),
+      maintenance: false,
       contracts: { none: { status: { in: ["active", "scheduled"] } } },
     },
     orderBy: [{ unit: "asc" }, { id: "asc" }],
@@ -64,32 +70,46 @@ export async function vacantRooms(
       id: true,
       unit: true,
       rent: true,
-      floor: { select: { property: { select: { id: true, name: true } } } },
+      defaultDeposit: true,
+      currency: true,
+      floor: {
+        select: {
+          property: { select: { id: true, name: true, depositMonths: true } },
+        },
+      },
       meters: openMeters,
     },
   });
-  return rooms.map(({ id, unit, rent, floor, meters }) => {
-    const meter = (utility: Utility): OpenMeter | null => {
-      const found = meters.find((row) => row.utility === utility);
-      const last = found?.readings[0];
-      return found
-        ? {
-            serial: found.serial,
-            value: last?.value.toString() ?? null,
-            date: last ? dayOf(last.readingDate) : null,
-          }
-        : null;
-    };
-    return {
-      id,
-      unit,
-      rent,
-      propertyId: floor.property.id,
-      property: floor.property.name,
-      electricity: meter("electricity"),
-      water: meter("water"),
-    };
-  });
+  return rooms.map(
+    ({ id, unit, rent, currency, floor, meters, defaultDeposit }) => {
+      const meter = (utility: Utility): OpenMeter | null => {
+        const found = meters.find((row) => row.utility === utility);
+        const last = found?.readings[0];
+        return found
+          ? {
+              serial: found.serial,
+              value: last?.value.toString() ?? null,
+              date: last ? dayOf(last.readingDate) : null,
+            }
+          : null;
+      };
+      return {
+        id,
+        unit,
+        rent: decimalString(minorOf(rent, currency), currency).replace(
+          /\.00$/,
+          "",
+        ),
+        currency,
+        propertyId: floor.property.id,
+        property: floor.property.name,
+        defaultDeposit: defaultDeposit?.toString() ?? null,
+        depositMonths: floor.property.depositMonths?.toString() ?? null,
+        electricity: meter("electricity"),
+        water: meter("water"),
+      };
+    },
+  );
 }
 
 // Records the reading a new tenant starts from. Uses the meter in service or
@@ -227,6 +247,14 @@ async function registerWithoutRoom(
     else throw new AppError("INVALID_INPUT");
   }
   if (!actor.propertyIds.includes(propertyId)) throw new AppError("NOT_FOUND");
+  // Nobody new joins an archived property.
+  if (
+    !input.tenantId &&
+    (await tx.property.count({
+      where: { id: propertyId, archivedAt: { not: null } },
+    }))
+  )
+    throw new AppError("CONFLICT");
   const { id } = await savePerson(
     tx,
     actor,
@@ -284,20 +312,29 @@ export async function registerTenant(
         }
         // Serialize registrations so two sessions cannot claim one vacancy.
         const [room] = await tx.$queryRaw<
-          { id: string; rent: number; propertyId: string }[]
+          {
+            id: string;
+            rent: Prisma.Decimal;
+            currency: Currency;
+            propertyId: string;
+          }[]
         >`
- SELECT r.id, r.rent, f.property_id AS "propertyId" FROM rooms r JOIN floors f ON f.id=r.floor_id
+ SELECT r.id, r.rent, r.currency, f.property_id AS "propertyId" FROM rooms r JOIN floors f ON f.id=r.floor_id
  WHERE r.id=${input.roomId} AND f.property_id = ANY(${[...actor.propertyIds]}::text[])
  FOR UPDATE OF r`;
         if (!room) throw new AppError("NOT_FOUND");
         const usesMoney =
-          currency !== "USD" ||
-          parseAmount(input.rent, currency) !== BigInt(room.rent) * 100n ||
+          currency !== room.currency ||
+          parseAmount(input.rent, currency) !== minorOf(room.rent, currency) ||
           input.fees.length > 0 ||
+          /[1-9]/.test(input.motorbikes + input.cars) ||
           !!input.deposit ||
           !!input.advance;
         if (usesMoney && !actor.moneyPropertyIds.includes(room.propertyId))
           throw new AppError("FORBIDDEN");
+        // Read after the lock: the room may be under maintenance, or its
+        // property just archived.
+        if (!(await rentable(tx, room.id))) throw new AppError("CONFLICT");
         const startDate = asDate(input.startDate);
         // Adjacent stays may share a boundary day; overlapping ones may not.
         const taken = await tx.contract.count({
@@ -324,6 +361,8 @@ export async function registerTenant(
             endDate: input.endDate ? asDate(input.endDate) : null,
             rent: decimal(input.rent),
             currency,
+            motorbikes: Number(input.motorbikes || 0),
+            cars: Number(input.cars || 0),
             createdById: actor.userId,
             tenants: {
               create: {

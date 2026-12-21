@@ -1,52 +1,54 @@
 "use client";
-import { roomStatuses, roomStatus } from "@/shared/constants/statuses";
 import { SearchBar } from "../../components/common/SearchBar";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { PieChart, Pie } from "recharts";
-import { summarize, type Rental } from "@/shared/schemas/room.schema";
+import { useQueryClient } from "@tanstack/react-query";
+import type { Rental } from "@/shared/schemas/room.schema";
+import type { RoomFormOptions } from "@/shared/types/property.types";
 import { PlusIcon } from "../../lib/icons";
 import { useAuth } from "../../hooks/useAuth";
-import { usePermissions } from "../../hooks/usePermissions";
 import { usePagination } from "../../hooks/usePagination";
 import { Button } from "../../components/ui/Button";
 import { Alert } from "../../components/ui/Alert";
 import { Pagination } from "../../components/ui/Pagination";
-import { CurrencyDisplay } from "../../components/common/CurrencyDisplay";
 import { EmptyState } from "../../components/common/EmptyState";
 import {
   TenantDetails,
   TenantFilters,
   TenantTable,
+  rentalsKey,
   useTenants,
 } from "../tenants";
-import { UnitForm } from "../rooms/UnitForm";
+import { RoomList } from "../rooms/RoomList";
+import { RoomForm } from "../rooms/RoomForm";
 import { downloadInvoice } from "../invoices/downloadInvoice";
 
 export default function Dashboard({
   initial,
   view,
   initialStatus = "all",
+  roomOptions,
 }: {
   initial: Rental[];
-  view: "dashboard" | "rooms" | "invoices";
+  view: "rooms" | "invoices";
   initialStatus?: string;
+  // Where the user may add rooms. Nowhere hides the button.
+  roomOptions?: RoomFormOptions;
 }) {
   const t = useTranslations();
   const { demo } = useAuth();
-  const { canManage } = usePermissions();
+  const client = useQueryClient();
   const rows = useTenants(initial);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(initialStatus);
   const [selected, setSelected] = useState("");
   const [adding, setAdding] = useState(false);
   const [pdfError, setPdfError] = useState(false);
-  const { occupied, vacant, income } = summarize(rows);
   const listed = view === "invoices" ? rows.filter((r) => r.tenant) : rows;
   const matches = listed.filter(
     (row) =>
-      (status === "all" || status === roomStatus(row.tenant)) &&
-      [row.unit, row.tenant].some((s) =>
+      (status === "all" || status === row.status) &&
+      [row.unit, row.tenant, row.property ?? "", row.type ?? ""].some((s) =>
         s.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   );
@@ -57,56 +59,16 @@ export default function Dashboard({
     <>
       <div className="flex items-center justify-between flex-wrap gap-4 mb-7">
         <div>
-          <h1 className="text-3xl">
-            {t(view === "dashboard" ? "title" : view)}
-          </h1>
+          <h1 className="text-3xl">{t(view)}</h1>
           {demo && <p className="text-sm opacity-75 mt-2">{t("demo")}</p>}
         </div>
-        {canManage && view !== "invoices" && (
+        {!!roomOptions?.properties.length && (
           <Button className="btn-primary" onClick={() => setAdding(true)}>
             <PlusIcon className="size-5" />
             {t("add")}
           </Button>
         )}
       </div>
-      {view === "dashboard" && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-7">
-          <div className="rounded-2xl bg-teal-900 p-6 text-white">
-            <p>{t("income")}</p>
-            <p className="mt-2 text-3xl font-semibold">
-              <CurrencyDisplay amount={income} />
-            </p>
-          </div>
-          {roomStatuses.map((key) => (
-            <div key={key} className="panel p-6">
-              <p className="opacity-75">{t(key)}</p>
-              <p className="mt-2 text-3xl font-semibold">
-                {key === "occupied" ? occupied : vacant}
-              </p>
-            </div>
-          ))}
-          <div className="panel p-5 flex items-center justify-between">
-            <div>
-              <p>{t("occupancy")}</p>
-              <p className="mt-2 text-3xl font-semibold">
-                {Math.round((100 * occupied) / (rows.length || 1))}%
-              </p>
-            </div>
-            <PieChart width={76} height={76}>
-              <Pie
-                data={[
-                  { value: occupied, fill: "#0d9488" },
-                  { value: vacant || (!occupied ? 1 : 0), fill: "#e2e8f0" },
-                ]}
-                dataKey="value"
-                innerRadius={25}
-                outerRadius={36}
-                isAnimationActive={false}
-              />
-            </PieChart>
-          </div>
-        </div>
-      )}
 
       <section className="panel">
         <div className="p-5 flex items-center justify-between gap-3 flex-wrap">
@@ -137,22 +99,30 @@ export default function Dashboard({
           )}
         </div>
         {pdfError && <Alert>{t("pdf")}</Alert>}
-        <TenantTable
-          rows={items}
-          onDetails={(row) => setSelected(row.id)}
-          onDownload={(row) => {
-            setPdfError(false);
-            downloadInvoice(row, demo).catch(() => setPdfError(true));
-          }}
-        />
+        {view === "rooms" ? (
+          <RoomList rows={items} onDetails={setSelected} />
+        ) : (
+          <TenantTable
+            rows={items}
+            onDetails={(row) => setSelected(row.id)}
+            onDownload={(row) => {
+              setPdfError(false);
+              downloadInvoice(row, demo).catch(() => setPdfError(true));
+            }}
+          />
+        )}
         {!items.length && <EmptyState>{t("empty")}</EmptyState>}
         <Pagination {...pagination} />
       </section>
-      {adding && (
-        <UnitForm
-          rows={rows}
+      {adding && roomOptions && (
+        <RoomForm
+          options={roomOptions}
           onClose={() => setAdding(false)}
-          onSaved={() => {
+          onSaved={(room) => {
+            client.setQueryData<Rental[]>(
+              rentalsKey,
+              (previous) => previous && [room, ...previous],
+            );
             setStatus("all");
             setQuery("");
             setPage(1);

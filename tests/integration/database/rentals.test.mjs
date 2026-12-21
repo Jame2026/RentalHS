@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { withTestDatabase } from "../../setup/database.mjs";
+import { createRoom } from "../../../src/backend/modules/rooms/room.actions.ts";
 import { createRentalStore } from "../../../src/backend/database/rentals.ts";
 
 import { verifyAuthentication } from "../../setup/authentication.mjs";
 import { verifyAuthorization } from "../../setup/authorization.mjs";
 
+const rental = (id, unit, tenant, rentMinor) => ({
+  id,
+  unit,
+  tenant,
+  rentMinor,
+  currency: "USD",
+  status: tenant ? "occupied" : "available",
+  movesIn: null,
+});
 async function ownerMembership(db) {
   const rows = await db.membership.findMany({
     select: {
@@ -21,7 +31,7 @@ async function ownerMembership(db) {
 async function verifyFresh(db, url) {
   const tables =
     await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-  assert.equal(tables.length, 43);
+  assert.equal(tables.length, 44);
   assert.equal(await db.authThrottle.count(), 0);
   const owner = await db.user.findUniqueOrThrow({
     where: { id: "default-owner" },
@@ -31,7 +41,7 @@ async function verifyFresh(db, url) {
   assert.equal(await db.property.count(), 1);
   assert.equal(await db.room.count(), 0);
   assert.equal(await db.tenant.count(), 0);
-  assert.equal(await db.rolePermission.count(), 25);
+  assert.equal(await db.rolePermission.count(), 31);
   await ownerMembership(db);
   await verifyAuthentication(db, url);
   await verifyAuthorization(db, url);
@@ -41,19 +51,18 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
   await withTestDatabase(verifyFresh, async (db) => {
     const tables =
       await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-    assert.equal(tables.length, 43);
+    assert.equal(tables.length, 44);
     assert.equal(await db.userRole.count(), 0);
     await ownerMembership(db);
-    assert.equal(await db.rolePermission.count(), 25);
+    assert.equal(await db.rolePermission.count(), 31);
     assert.equal(await db.setting.count(), 3);
     assert.equal(await db.tenant.count(), 2);
-    const scope = { propertyId: "default", floorId: "default-floor" };
-    const store = createRentalStore(db, scope);
+    const store = createRentalStore(db);
     const own = ["default"];
     assert.deepEqual(await store.list(own), [
-      { id: "old1", unit: "A", tenant: "Dara", rent: 250 },
-      { id: "old2", unit: "B", tenant: "", rent: 180 },
-      { id: "old3", unit: "C", tenant: "Dara", rent: 280 },
+      rental("old1", "A", "Dara", "25000"),
+      rental("old2", "B", "", "18000"),
+      rental("old3", "C", "Dara", "28000"),
     ]);
     const original = await db.contract.findFirstOrThrow({
       where: { roomId: "old1" },
@@ -61,7 +70,29 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
     assert.equal(original.startDate.toISOString().slice(0, 10), "2026-02-01");
     assert.deepEqual(await store.list(["other"]), []);
     assert.equal(await store.find("old1", ["other"]), null);
-    const room = await store.create({ unit: "D", tenant: "Lin", rent: 350 });
+    // The property migration numbered the old property and placed its rooms.
+    const property = await db.property.findUniqueOrThrow({
+      where: { id: "default" },
+    });
+    assert.equal(property.code, "PROP-001");
+    assert.equal(await db.room.count({ where: { propertyId: "default" } }), 3);
+    const actor = { userId: "default-owner", propertyIds: own };
+    const type = await db.roomType.findFirstOrThrow();
+    const room = {
+      id: await createRoom(db, actor, {
+        propertyId: "default",
+        unit: "D",
+        floor: "1",
+        roomTypeId: type.id,
+        capacity: "2",
+        rent: "350",
+        currency: "USD",
+        electricityMeter: "",
+        waterMeter: "",
+        notes: "",
+        tenant: "Lin",
+      }),
+    };
     assert.equal((await store.find(room.id, own)).tenant, "Lin");
     const update = (id, previous, tenant, propertyIds = own) =>
       store.changeTenant(

@@ -4,7 +4,7 @@
 
 ## Move-in
 
-1. Confirm property access, room availability and dates. Register every occupant and identify the primary contact.
+1. Confirm property access, room availability and dates. A room under maintenance, or in an archived property, cannot be rented. Register every occupant and identify the primary contact.
 2. Agree on rent, currency, due date, deposit and tariff. Record initial readings and generate the agreement for review.
 3. Commit the signed contract after rechecking availability. Record any deposit separately and complete check-in.
 

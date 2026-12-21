@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { Currency } from "../../../shared/types/currency.types.ts";
 import { AppError } from "../../errors/app-error.ts";
+import { feeNames } from "../billing/billing.fees.ts";
 import { asDate } from "../billing/billing.repository.ts";
 import {
   decimalString,
@@ -106,12 +107,17 @@ export const audit = (
   });
 
 // Fixed monthly fees and the name each carries on invoices.
+// Water has no property default to cancel, so its 0 is not stored.
+export const keepsFee = (kind: string, value: string) =>
+  kind === "water" ? /[1-9]/.test(value) : value !== "";
+
 export const fixedFees = [
-  { kind: "water", field: "waterFee", description: "ទឹក · Water (fixed)" },
-  { kind: "internet", field: "internetFee", description: "Internet" },
+  { kind: "water", field: "waterFee", description: feeNames.water },
+  { kind: "trash", field: "trashFee", description: feeNames.trash },
+  { kind: "internet", field: "internetFee", description: feeNames.internet },
   {
     kind: "maintenance",
     field: "maintenanceFee",
-    description: "ថែទាំ · Maintenance",
+    description: feeNames.maintenance,
   },
 ] as const;

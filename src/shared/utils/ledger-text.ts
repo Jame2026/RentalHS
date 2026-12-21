@@ -13,6 +13,12 @@ const formatReading = (value: string) =>
     ? Number(value).toLocaleString("en-US", { maximumFractionDigits: 3 })
     : value;
 
+// Water can also be charged by person or room.
+const formatQuantity = (quantity: string, unit: string, t: Translate) =>
+  unit === "person" || unit === "room"
+    ? t("usage_" + unit, { count: formatReading(quantity) })
+    : `${formatReading(quantity)} ${unit}`.trim();
+
 // Builds the row description from its type and stored facts, so it reads
 // naturally in Khmer and English. Unknown shapes fall back to stored text.
 export function describeEntry(
@@ -54,7 +60,7 @@ export function describeEntry(
     case "water": {
       const name = t("ledgerType_" + row.type);
       const quantity = details.quantity
-        ? `${formatReading(details.quantity)} ${details.unit ?? ""}`.trim()
+        ? formatQuantity(details.quantity, details.unit ?? "", t)
         : "";
       if (details.previous && details.current)
         return t("ledgerDescMeter", {

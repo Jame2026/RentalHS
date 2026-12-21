@@ -13,7 +13,7 @@ import {
   toMoney,
 } from "../utils/billing-format";
 
-function RuleText({ rule }: { rule: NonNullable<OverduePreview["rule"]> }) {
+function RuleText({ rule, property }: OverduePreview["rules"][number]) {
   const t = useTranslations();
   const amount = formatMinor(String(rule.amount), rule.currency);
   const text =
@@ -32,7 +32,13 @@ function RuleText({ rule }: { rule: NonNullable<OverduePreview["rule"]> }) {
         amount: formatMinor(String(rule.maxMinor), rule.currency),
       })
     : "";
-  return <>{t("billingOverdueRule", { rule: text + cap })}</>;
+  return (
+    <>
+      {property
+        ? `${property}: ${text}`
+        : t("billingOverdueRule", { rule: text + cap })}
+    </>
+  );
 }
 
 export function OverduePenaltyModal({
@@ -48,11 +54,11 @@ export function OverduePenaltyModal({
   const [confirming, setConfirming] = useState(false);
   const data = preview.data;
   const chargeable = (data?.rows ?? []).filter(
-    (row) => data?.rule && !row.alreadyApplied && row.penaltyMinor !== "0",
+    (row) => !row.alreadyApplied && !!Number(row.penaltyMinor),
   );
   const chosen = chargeable.filter((row) => selected.has(row.invoiceId));
   const total = chosen.reduce(
-    (sum, row) => addMoney(sum, row.currency, row.penaltyMinor),
+    (sum, row) => addMoney(sum, row.currency, row.penaltyMinor ?? "0"),
     {},
   );
   function toggle(id: string) {
@@ -89,10 +95,14 @@ export function OverduePenaltyModal({
               {t("billingSampleNote")}
             </p>
           )}
-          {data.rule ? (
-            <p className="text-sm khmer-safe">
-              <RuleText rule={data.rule} />
-            </p>
+          {data.rules.length ? (
+            <ul className="grid gap-1 text-sm khmer-safe">
+              {data.rules.map((row) => (
+                <li key={row.property ?? ""}>
+                  <RuleText {...row} />
+                </li>
+              ))}
+            </ul>
           ) : (
             <Alert tone="info">{t("billingOverdueNoRule")}</Alert>
           )}
@@ -149,7 +159,7 @@ export function OverduePenaltyModal({
                         <td className="text-right tabular-nums">
                           {row.alreadyApplied
                             ? t("billingOverdueApplied")
-                            : data.rule
+                            : row.penaltyMinor !== null
                               ? formatMinor(row.penaltyMinor, row.currency)
                               : "—"}
                         </td>
@@ -187,7 +197,7 @@ export function OverduePenaltyModal({
         <button type="button" className="btn" onClick={onClose}>
           {t("billingClose")}
         </button>
-        {data?.rule &&
+        {!!data?.rules.length &&
           !done &&
           (confirming ? (
             <button
