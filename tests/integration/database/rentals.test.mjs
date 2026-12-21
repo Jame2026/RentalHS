@@ -21,7 +21,7 @@ async function ownerMembership(db) {
 async function verifyFresh(db, url) {
   const tables =
     await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-  assert.equal(tables.length, 39);
+  assert.equal(tables.length, 43);
   assert.equal(await db.authThrottle.count(), 0);
   const owner = await db.user.findUniqueOrThrow({
     where: { id: "default-owner" },
@@ -31,7 +31,7 @@ async function verifyFresh(db, url) {
   assert.equal(await db.property.count(), 1);
   assert.equal(await db.room.count(), 0);
   assert.equal(await db.tenant.count(), 0);
-  assert.equal(await db.rolePermission.count(), 20);
+  assert.equal(await db.rolePermission.count(), 25);
   await ownerMembership(db);
   await verifyAuthentication(db, url);
   await verifyAuthorization(db, url);
@@ -41,10 +41,10 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
   await withTestDatabase(verifyFresh, async (db) => {
     const tables =
       await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-    assert.equal(tables.length, 39);
+    assert.equal(tables.length, 43);
     assert.equal(await db.userRole.count(), 0);
     await ownerMembership(db);
-    assert.equal(await db.rolePermission.count(), 20);
+    assert.equal(await db.rolePermission.count(), 25);
     assert.equal(await db.setting.count(), 3);
     assert.equal(await db.tenant.count(), 2);
     const scope = { propertyId: "default", floorId: "default-floor" };

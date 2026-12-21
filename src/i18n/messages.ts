@@ -13,6 +13,7 @@ export const sections = [
   "contracts",
   "invoices",
   "payments",
+  "deposits",
   "validation",
 ] as const;
 

@@ -43,6 +43,24 @@ function contractSelect(start: Date, end: Date) {
     currency: true,
     startDate: true,
     endDate: true,
+    electricityRate: true,
+    waterRate: true,
+    dueDay: true,
+    renewedBy: { select: { startDate: true, status: true } },
+    renewedFrom: {
+      select: {
+        endDate: true,
+        invoices: {
+          where: { period: start },
+          orderBy: { kind: "asc" },
+          select: {
+            id: true,
+            number: true,
+            items: { where: { kind: "rent" }, select: { snapshot: true } },
+          },
+        },
+      },
+    },
     tenants: {
       orderBy: [{ isPrimary: "desc" }, { tenantId: "asc" }],
       take: 1,
@@ -91,7 +109,12 @@ function contractSelect(start: Date, end: Date) {
         ],
       },
       orderBy: { createdAt: "asc" },
-      select: { description: true, amountMinor: true, currency: true },
+      select: {
+        kind: true,
+        description: true,
+        amountMinor: true,
+        currency: true,
+      },
     },
     charges: {
       where: { period: start, approvedAt: { not: null } },
@@ -106,6 +129,7 @@ function contractSelect(start: Date, end: Date) {
     },
     invoices: {
       where: { period: start },
+      orderBy: { kind: "asc" },
       select: { id: true, number: true },
     },
   } satisfies Prisma.ContractSelect;
@@ -124,12 +148,13 @@ function meterInput(
     readings: { readingDate: Date; value: Prisma.Decimal }[];
   },
   start: Date,
-  leaseStart: Date,
+  leaseStart: Date | null,
 ): MeterInput {
   const [latest, before] = meter.readings;
   // The reading taken on the move-in day opens the lease. Alone it shows no
   // usage by this tenant, so the period still needs a later reading.
-  const opening = latest?.readingDate.getTime() === leaseStart.getTime();
+  const opening =
+    !!leaseStart && latest?.readingDate.getTime() === leaseStart.getTime();
   const current =
     latest && latest.readingDate >= start && !opening ? latest : null;
   const previous = current ? before : latest;
@@ -167,11 +192,24 @@ export async function loadContracts(
   return rows.map((row) => {
     const { room } = row;
     const property = room.floor.property;
+    const { leaves, enters, invoice } = renewalMonth(row, start, end);
+    const custom = { electricity: row.electricityRate, water: row.waterRate };
+    const fixedWater = row.fees.some(
+      (fee) => fee.kind === "water" && fee.amountMinor > 0n,
+    );
     const utility = (kind: Utility) => ({
-      meters: room.meters
-        .filter((meter) => meter.utility === kind)
-        .map((meter) => meterInput(meter, start, row.startDate)),
-      rate: rates.get(property.id + ":" + kind) ?? null,
+      // Water is charged by a fixed fee or by meter, never both.
+      meters:
+        leaves || (kind === "water" && fixedWater)
+          ? []
+          : room.meters
+              .filter((meter) => meter.utility === kind)
+              .map((meter) =>
+                meterInput(meter, start, enters ? null : row.startDate),
+              ),
+      rate: custom[kind]
+        ? { unitPrice: custom[kind].toString(), currency: row.currency }
+        : (rates.get(property.id + ":" + kind) ?? null),
     });
     const tenant = row.tenants[0]?.tenant;
     return {
@@ -188,17 +226,54 @@ export async function loadContracts(
       rent: row.rent.toString(),
       startDate: dayOf(row.startDate),
       endDate: row.endDate ? dayOf(row.endDate) : null,
-      fees: row.fees,
+      fees: leaves
+        ? []
+        : row.fees.map(({ description, amountMinor, currency }) => ({
+            description,
+            amountMinor,
+            currency,
+          })),
       charges: row.charges,
       electricity: utility("electricity"),
       water: utility("water"),
-      invoice: row.invoices[0] ?? null,
+      invoice,
+      dueDay: row.dueDay,
+      changeover: leaves || enters,
     };
   });
 }
 
+type RenewalRow = Prisma.ContractGetPayload<{
+  select: ReturnType<typeof contractSelect>;
+}>;
+
+// A renewal can start inside a month. Then the old contract (leaves) bills its
+// days of rent, and the new one (enters) bills the rest with the month's fees
+// and usage. A month the old contract billed in full is not billed again.
+function renewalMonth(row: RenewalRow, start: Date, end: Date) {
+  const next = row.renewedBy;
+  const leaves =
+    !!next &&
+    next.status !== "draft" &&
+    next.startDate >= start &&
+    next.startDate <= end;
+  const before = row.renewedFrom;
+  const enters =
+    !!before?.endDate && before.endDate >= start && row.startDate >= start;
+  let invoice = row.invoices[0] ?? null;
+  const earlier = enters ? before.invoices[0] : undefined;
+  if (!invoice && earlier) {
+    const shared = earlier.items.some(
+      ({ snapshot }) =>
+        !!(snapshot as Record<string, unknown> | null)?.changeover,
+    );
+    if (!shared) invoice = { id: earlier.id, number: earlier.number };
+  }
+  return { leaves, enters, invoice };
+}
+
 // The tariff in force on the last day of the period, per property and utility.
-async function loadRates(db: Db, propertyIds: string[], end: Date) {
+export async function loadRates(db: Db, propertyIds: string[], end: Date) {
   const rates = new Map<string, Rate>();
   if (!propertyIds.length) return rates;
   const rows = await db.utilityRate.findMany({
@@ -299,7 +374,7 @@ export async function loadPeriodInvoices(
       totalMinor: true,
       allocations: {
         where: { payment: { status: "paid" } },
-        select: { amount: true },
+        select: { amount: true, payment: { select: { method: true } } },
       },
     },
   });

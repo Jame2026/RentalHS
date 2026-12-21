@@ -22,10 +22,20 @@ export const ledgerEntryTypes = [
   "credit_adjustment",
   "payment_reversal",
   "invoice_reversal",
+  "deposit_forfeit",
+  "deposit_reversal",
 ] as const;
 export type LedgerEntryType = (typeof ledgerEntryTypes)[number];
 export type LedgerPaymentMethod =
-  "cash" | "aba" | "acleda" | "wing" | "khqr" | "bank" | "other";
+  | "cash"
+  | "aba"
+  | "acleda"
+  | "wing"
+  | "khqr"
+  | "bank"
+  | "other"
+  // Never chosen by a person: a held deposit paid the invoice.
+  | "security_deposit";
 
 // outstanding: the tenant owes; credit: the tenant has paid ahead.
 export type BalanceStatus = "outstanding" | "settled" | "credit";

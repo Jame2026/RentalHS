@@ -19,6 +19,7 @@ import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { logger } from "../../lib/logger";
+import { startDueRenewals } from "../contracts/contract.rollover";
 import { calculateContract, toMinor } from "./billing.calculator";
 import { auditActions } from "./billing.constants";
 import {
@@ -84,6 +85,7 @@ async function contractsFor(
     const rows = sampleContracts();
     return ids ? rows.filter((row) => ids.includes(row.id)) : rows;
   }
+  await startDueRenewals(prisma);
   return loadContracts(prisma, actor.propertyIds, period, ids);
 }
 
@@ -124,12 +126,16 @@ export async function getBillingSummary(
     ? await loadPeriodInvoices(prisma, actor.propertyIds, query.period)
     : [];
   for (const invoice of invoices) {
-    const paid = invoice.allocations.reduce(
-      (sum, a) => sum + toMinor(a.amount.toString(), invoice.currency),
-      0n,
-    );
+    // A deposit applied to a bill settles it but was not received as income.
+    let paid = 0n;
+    let cash = 0n;
+    for (const { amount, payment } of invoice.allocations) {
+      const minor = toMinor(amount.toString(), invoice.currency);
+      paid += minor;
+      if (payment.method !== "security_deposit") cash += minor;
+    }
     billed.add(invoice.currency, invoice.totalMinor);
-    collected.add(invoice.currency, paid);
+    collected.add(invoice.currency, cash);
     outstanding.add(invoice.currency, invoice.totalMinor - paid);
   }
   return {

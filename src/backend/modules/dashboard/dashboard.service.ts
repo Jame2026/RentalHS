@@ -3,7 +3,9 @@ import type { DashboardOverview } from "@/shared/types/dashboard.types";
 import { monthStart } from "@/shared/utils/date";
 import { permittedProperties } from "../../auth/authorize";
 import { application } from "../../config/application";
+import { prisma } from "../../database/prisma";
 import { requireAuth } from "../../guards/require-auth";
+import { startDueRenewals } from "../contracts/contract.rollover";
 import { rentals } from "../rooms/room.repository";
 import { sample } from "./sample";
 import { sampleFinance } from "./dashboard.sample";
@@ -34,6 +36,7 @@ export async function getDashboardData(
     };
   const actor = await requireAuth();
   const roomScope = permittedProperties(actor, "rooms:read");
+  await startDueRenewals(prisma);
   const [rows, newTenants] = await Promise.all([
     rentals.list(roomScope),
     rentals.countNewContracts(roomScope, monthStart(now)),

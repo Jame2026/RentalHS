@@ -12,9 +12,24 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | GET, POST | /properties | List accessible properties or create one |
 | GET, POST | /rooms | Filter inventory or create a room |
 | GET, POST | /tenants | Search scoped tenants or register one |
+| POST | /tenants/register | Save a person without a room, or a move-in at once: tenant, contract, opening readings, monthly charges, deposit and advance. Money or changed terms also need payments:record. Resending the same requestKey returns the first result |
+| GET | /tenants/photos/{tenantId} | Get a tenant photo. Needs tenants:read in their property |
+| PATCH | /tenants/{id}/profile | Edit name, phone, email, birth date and ID number. Identity also needs contracts:manage. A stale version returns 409 |
 | GET, PATCH, DELETE | /tenants/{id} | View, edit or archive |
-| POST | /contracts | Validate occupancy and create a contract |
-| POST | /contracts/{id}/deposits | Post a deposit entry |
+| GET | /contracts, /contracts/{id} | List contracts (q, state, page, limit), or one with occupants, files, deposit and unpaid invoices. ID numbers are masked |
+| PATCH | /contracts/{id}, /contracts/{id}/capacity | Change terms for months not billed yet, or the room limit. A stale version returns 409 |
+| POST | /contracts/{id}/renew | Create the contract that follows. Overlapping dates return 409 |
+| POST, PATCH | /contracts/{id}/occupants, /{occupantId}, /{occupantId}/move-out, /{occupantId}/reveal-id | Add, edit or close a stay, or show one full ID number. A full room returns 409 |
+| GET, POST | /contracts/{id}/invoices | Preview or create one month's invoice. A billed month returns 409 |
+| POST | /contracts/{id}/deposit | Settle the whole held deposit: apply, refund, forfeit or split |
+| POST | /contracts/{id}/checkout/preview, /contracts/{id}/checkout | Work out a move-out without saving, then confirm the same totals |
+| POST, GET | /contracts/{id}/documents, /{documentId} | Upload a signed copy (multipart: file, requestKey), or stream one after an access check |
+| GET, POST | /contracts/{id}/agreement, /contracts/{id}/email | Agreement PDF, or email it to the tenant's saved address |
+| GET, PATCH | /contracts/terms | Agreement terms in Khmer and English |
+| GET, POST | /deposits | List deposits with totals (q, status, page, limit), or record one for an active contract |
+| GET | /deposits/contracts, /deposits/{id} | Contracts to choose from, or one deposit with its history and payable invoices |
+| POST | /deposits/{id}/apply, /refund, /forfeit, /void | Settle part of a deposit, or cancel one recorded by mistake. Over the remaining or invoice balance returns 409. An invoice of another contract returns 404 |
+| POST | /deposits/{id}/transactions/{transactionId}/reverse | Undo one settlement in full with a reason |
 | POST | /meters/{id}/readings | Record date, reading and evidence |
 | GET | /billing/summary, /billing/contracts | Period totals and billable contracts with calculated charges. Query: period=YYYY-MM, optional propertyId |
 | POST | /billing/preview | Calculate statements for chosen contracts without saving |

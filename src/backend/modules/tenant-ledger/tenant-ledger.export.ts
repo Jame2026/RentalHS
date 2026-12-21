@@ -70,7 +70,7 @@ export async function ledgerCsv(statement: LedgerStatement, locale: Locale) {
   );
 }
 
-const escapeHtml = (value: string) =>
+export const escapeHtml = (value: string) =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -78,7 +78,7 @@ const escapeHtml = (value: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 
-async function fontCss(locale: Locale) {
+export async function fontCss(locale: Locale) {
   const khmer = await readFile(
     "src/frontend/fonts/kantumruy-pro/KantumruyPro-Regular.woff2",
     "base64",

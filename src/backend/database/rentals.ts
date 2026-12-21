@@ -133,6 +133,11 @@ export function createRentalStore(
             where: { id: active.id },
             data: { status: "terminated", endDate },
           });
+          // Nobody is left to start a renewal that was waiting.
+          await tx.contract.updateMany({
+            where: { renewedFromId: active.id, status: "scheduled" },
+            data: { status: "draft" },
+          });
           return 1;
         }
         const result = await tx.tenant.updateMany({

@@ -16,7 +16,8 @@ export type RegistrationRoom = {
 };
 export type RegistrationResult = {
   tenantId: string;
-  contractId: string;
-  reference: string;
+  // Null when no room was chosen.
+  contractId: string | null;
+  reference: string | null;
   receipt: string | null;
 };

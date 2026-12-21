@@ -1,6 +1,9 @@
 import { errorStatus, type ErrorCode } from "../../errors/error-codes";
 import { billingPaths } from "./openapi.billing";
+import { contractPaths } from "./openapi.contracts";
+import { depositPaths } from "./openapi.deposits";
 import { ledgerPaths } from "./openapi.ledger";
+import { tenantPaths } from "./openapi.tenants";
 
 // OpenAPI 3.1 contract for the G02 authentication and G13 billing endpoints. Keep it in step
 // with auth.controller.ts and docs/API.md when those change.
@@ -23,7 +26,7 @@ const originNote =
 export const openApiDocument = {
   openapi: "3.1.0",
   info: {
-    title: "RHMS API · authentication, billing and tenant ledger",
+    title: "RHMS API · authentication, tenants, billing and tenant ledger",
     version: "0.1.0",
     description:
       "Password recovery, reset, session and account disabling. Use Swagger UI from the same origin as AUTH_URL so the Origin check passes and Auth.js cookies are sent. To call the disable endpoint, first get a CSRF token, then sign in through the credentials callback.",
@@ -36,6 +39,18 @@ export const openApiDocument = {
     {
       name: "Billing",
       description: "Monthly invoice generation and penalties",
+    },
+    {
+      name: "Tenants",
+      description: "Move-in registration",
+    },
+    {
+      name: "Contracts",
+      description: "Terms, occupants, agreements, renewal and checkout",
+    },
+    {
+      name: "Security deposits",
+      description: "Money held for tenants and how it was settled",
     },
     {
       name: "Tenant ledger",
@@ -246,6 +261,9 @@ export const openApiDocument = {
       },
     },
     ...billingPaths(error),
+    ...tenantPaths(error),
+    ...contractPaths(error),
+    ...depositPaths(error),
     ...ledgerPaths(error),
   },
   components: {

@@ -238,12 +238,20 @@ async function latestContract(db: Db, tenantId: string) {
 export type DepositEvent =
   | { kind: "required"; date: string }
   | { kind: "received"; date: string }
-  | { kind: "release"; date: string; amountMinor: bigint; key: string }
-  | { kind: "refund"; date: string; amountMinor: bigint; key: string };
+  | {
+      kind: "release" | "refund" | "forfeit";
+      date: string;
+      amountMinor: bigint;
+      key: string;
+      // The invoice a release pays, or why the deposit was forfeited.
+      invoice?: { id: string; number: string };
+      reason?: string;
+    };
 
 // Deposits stay outside the rent balance: "required" and "received" net to
 // zero, and the held amount is reported separately. A release moves held
-// money onto the tenant account (credit); a refund pays it back (debit).
+// money onto the tenant account (credit). A refund pays it back and a
+// forfeit keeps it (both debits), so either leaves the rent balance as it was.
 export async function postDeposit(
   db: Db,
   depositId: string,
@@ -263,16 +271,23 @@ export async function postDeposit(
   const amount = "amountMinor" in event ? event.amountMinor : full;
   const suffix = "key" in event ? `:${event.key}` : "";
   const type: LedgerEntryType = `deposit_${event.kind}`;
-  const debit = event.kind === "required" || event.kind === "refund";
+  const debit = event.kind !== "received" && event.kind !== "release";
+  const invoice = "invoice" in event ? event.invoice : undefined;
+  const reason = "reason" in event ? event.reason : undefined;
   return insert(db, [
     {
       propertyId: await contractProperty(db, deposit.contractId),
       tenantId,
       contractId: deposit.contractId,
       depositId,
+      invoiceId: invoice?.id,
       type,
       transactionDate: event.date,
       description: type,
+      details: {
+        ...(invoice ? { label: invoice.number } : {}),
+        ...(reason ? { reason } : {}),
+      },
       reference: `DEP-${depositId.slice(-6).toUpperCase()}`,
       currency,
       debitMinor: debit ? amount : 0n,

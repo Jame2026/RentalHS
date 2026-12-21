@@ -11,10 +11,12 @@ Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each p
 | users, accounts, sessions, verification_tokens | Auth.js identities, session expiry and disabled_at |
 | roles, permissions, role_permissions, memberships | One role per (user_id, property_id). Platform roles such as super_admin stay in user_roles |
 | properties, floors, room_types, rooms | Floor belongs to property. Room code unique within property |
-| tenants, tenant_documents | Full name, phone text, optional portal user, private object key |
+| tenants, tenant_documents | Full name, phone text, email, gender, birth date, emergency contact, private photo key, optional portal user. property_id places a tenant who has no contract yet |
 | contracts, contract_tenants | Room, start, exclusive end, monthly rent, currency, due day, status and occupants |
+| contract_occupants | Everyone living under a contract, with stay dates. A trigger adds a row for each contract_tenants insert. Rows are closed, not deleted |
+| contract_documents, email_logs | Signed copies by random storage key, with replaced versions kept, and every agreement email with its result |
 | contract_fees, tenant_charges | Recurring monthly fees per contract, and one-off charges or discounts per period. Only approved charges bill; a billed charge links to its invoice |
-| deposit_entries | Contract, collection or deduction or refund, amount, reason and actor |
+| deposits, deposit_transactions | Money received per contract, and append-only rows that apply, refund, forfeit or void it in minor units. An applied row links its invoice and security_deposit payment. A correction links through reversal_of_id |
 | meters, meter_readings, utility_rates | Room, utility, installed_on and removed_on, nonnegative decimal readings and effective tariff. A replacement meter is a new row |
 | invoices, invoice_items | Contract, period (first of month, null for adjustments), number from invoice_number_seq, issue and due dates, total_minor, applied exchange rate and date, snapshot. Items carry kind, amount_minor in the invoice currency and a source_key unique per invoice |
 | payments, payment_allocations, receipts | Payment reference, invoice, applied amount and unique receipt per payment |
@@ -33,4 +35,4 @@ Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each p
 
 ## Balances
 
-Invoice due equals issued charges plus signed adjustments minus applied payments plus reversed allocations. Deposit held equals collections minus deductions and refunds. Reconcile currencies separately. Preserve the original exchange rate, source and timestamp on converted lines.
+Invoice due equals issued charges plus signed adjustments minus applied payments plus reversed allocations. Deposit held equals the amount received minus applied, refunded, forfeited and voided transactions, net of reversals. Its status is derived, never stored. A security_deposit payment settles an invoice but is not cash collected. Reconcile currencies separately. Preserve the original exchange rate, source and timestamp on converted lines.

@@ -41,6 +41,12 @@ To set the owner's sign-in details locally without mail delivery, stop `pnpm dev
 
 Set AUTH_URL to the exact application origin. Configure RECOVERY_DELIVERY_URL with a trusted HTTPS mail service and RECOVERY_DELIVERY_SECRET with its bearer secret. The service receives a JSON POST containing `email`, `token` and `expires`. Send a link to `/en/reset-password#token=<token>` or `/km/reset-password#token=<token>` on the application origin. Keep the token out of logs. Links expire after 15 minutes. Without delivery configuration the request still returns 202 and sends nothing.
 
+## Files and email
+
+Signed agreements are saved in STORAGE_DIR, by default `storage/`, which Git ignores. Back it up together with the database: neither is complete alone. Use a persistent folder on a deployed host.
+
+To email agreements set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM in .env, then restart. Connections other than localhost must use TLS. Until then the Email button is disabled.
+
 ## API docs
 
 Outside production, open [Swagger UI](http://localhost:5173/api/v1/docs) for the G02 authentication endpoints. The raw OpenAPI 3.1 document is at `/api/v1/docs/openapi.json`. Production returns 404 for these routes unless `API_DOCS=true`. Set `API_DOCS=false` to turn them off everywhere.

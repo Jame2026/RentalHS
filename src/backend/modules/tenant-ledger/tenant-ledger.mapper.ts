@@ -18,12 +18,12 @@ export function toRow(record: EntryRecord, balance: bigint): LedgerRow {
     description: record.description,
     details: (record.details ?? {}) as LedgerDetails,
     reference: record.reference,
-    referenceKind: record.paymentId
-      ? "payment"
-      : record.invoiceId
-        ? "invoice"
-        : record.depositId
-          ? "deposit"
+    referenceKind: record.depositId
+      ? "deposit"
+      : record.paymentId
+        ? "payment"
+        : record.invoiceId
+          ? "invoice"
           : record.reversalOfId
             ? "adjustment"
             : null,

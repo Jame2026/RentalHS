@@ -30,6 +30,8 @@ export const itemTypes: Record<string, LedgerEntryType> = {
 export const reversalType = (type: LedgerEntryType): LedgerEntryType =>
   type === "payment" || type === "advance_payment"
     ? "payment_reversal"
-    : "invoice_reversal";
+    : type.startsWith("deposit_")
+      ? "deposit_reversal"
+      : "invoice_reversal";
 
 export const minorDigits = { USD: 2, KHR: 0 } as const;

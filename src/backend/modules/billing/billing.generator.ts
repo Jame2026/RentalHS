@@ -16,7 +16,11 @@ import {
   periodDates,
   type Db,
 } from "./billing.repository.ts";
-import type { CalculationContext } from "./billing.types.ts";
+import type {
+  CalculationContext,
+  ContractInput,
+  Line,
+} from "./billing.types.ts";
 import { postInvoice } from "../tenant-ledger/tenant-ledger.posting.ts";
 
 export type GenerateRequest = {
@@ -44,7 +48,7 @@ function isUniqueViolation(error: unknown) {
 
 // Applies unallocated confirmed payments from the contract's tenants, oldest
 // first, in the invoice currency. Payment rows are locked to avoid double use.
-async function allocateAdvance(
+export async function allocateAdvance(
   tx: Db,
   invoiceId: string,
   contractId: string,
@@ -69,17 +73,105 @@ async function allocateAdvance(
       toMinor(payment.amount, currency) - toMinor(payment.used, currency);
     if (free <= 0n) continue;
     const amount = free < remaining ? free : remaining;
-    await tx.paymentAllocation.create({
-      data: {
-        paymentId: payment.id,
-        invoiceId,
-        amount: fromMinor(amount, currency),
-      },
+    const part = fromMinor(amount, currency);
+    await tx.paymentAllocation.upsert({
+      where: { paymentId_invoiceId: { paymentId: payment.id, invoiceId } },
+      update: { amount: { increment: part } },
+      create: { paymentId: payment.id, invoiceId, amount: part },
     });
     remaining -= amount;
     applied += amount;
   }
   return applied;
+}
+
+// The contract's due day on or after the issue date, or the policy's days.
+export function dueDate(
+  today: string,
+  dueDay: number | null | undefined,
+  dueDays: number,
+) {
+  if (!dueDay) return addDays(today, dueDays);
+  const [year, month, day] = today.split("-").map(Number);
+  return new Date(Date.UTC(year, month - (dueDay >= day ? 1 : 0), dueDay));
+}
+
+// Stores one issued invoice with its lines, links the charges it bills and
+// posts the ledger debits in the caller's transaction.
+export async function createInvoice(
+  tx: Db,
+  { actorId, today, context }: Omit<GenerateRequest, "propertyIds">,
+  contract: ContractInput,
+  {
+    lines,
+    totalMinor,
+    kind,
+    number,
+  }: {
+    lines: Line[];
+    totalMinor: bigint;
+    kind: "monthly" | "final";
+    number: string;
+  },
+) {
+  const converted = lines.some(
+    (line) => line.sourceCurrency !== contract.currency,
+  );
+  const invoice = await tx.invoice.create({
+    data: {
+      contractId: contract.id,
+      number,
+      kind,
+      period: periodDates(context.period).start,
+      issueDate: asDate(today),
+      dueDate: dueDate(today, contract.dueDay, context.policy.dueDays),
+      currency: contract.currency,
+      totalMinor,
+      status: "issued",
+      exchangeRate: converted ? context.exchangeRate?.rate : null,
+      exchangeRateDate:
+        converted && context.exchangeRate
+          ? asDate(context.exchangeRate.date)
+          : null,
+      snapshot: {
+        tenant: contract.tenant,
+        room: contract.room,
+        property: contract.property,
+        reference: contract.reference,
+        policy: context.policy,
+      },
+      items: {
+        create: lines.map((line) => ({
+          kind: line.kind,
+          description: line.description,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          amountMinor: line.amountMinor,
+          snapshot: {
+            ...line.snapshot,
+            sourceCurrency: line.sourceCurrency,
+            sourceMinor: line.sourceMinor.toString(),
+          },
+        })),
+      },
+    },
+    select: { id: true },
+  });
+  const chargeIds = contract.charges.map((charge) => charge.id);
+  if (chargeIds.length)
+    await tx.tenantCharge.updateMany({
+      where: { id: { in: chargeIds }, invoiceId: null },
+      data: { invoiceId: invoice.id },
+    });
+  // Ledger debits commit with the invoice, one entry per item.
+  await postInvoice(tx, invoice.id, actorId);
+  return invoice;
+}
+
+export async function nextInvoiceNumber(tx: Db, period: string) {
+  const [{ value }] = await tx.$queryRaw<{ value: bigint }[]>`
+ SELECT nextval('invoice_number_seq') AS value`;
+  return `INV-${period.replace("-", "")}-${String(value).padStart(5, "0")}`;
 }
 
 async function generateInTransaction(
@@ -107,59 +199,18 @@ async function generateInTransaction(
   if (result.totalMinor !== expectedTotalMinor)
     return { contractId, outcome: "changed" };
 
-  const [{ value }] = await tx.$queryRaw<{ value: bigint }[]>`
- SELECT nextval('invoice_number_seq') AS value`;
-  const number = `INV-${context.period.replace("-", "")}-${String(value).padStart(5, "0")}`;
-  const converted = result.lines.some(
-    (line) => line.sourceCurrency !== contract.currency,
-  );
-  const invoice = await tx.invoice.create({
-    data: {
-      contractId,
-      number,
-      period: periodDates(context.period).start,
-      issueDate: asDate(today),
-      dueDate: addDays(today, context.policy.dueDays),
-      currency: contract.currency,
+  const number = await nextInvoiceNumber(tx, context.period);
+  const invoice = await createInvoice(
+    tx,
+    { actorId, today, context },
+    contract,
+    {
+      lines: result.lines,
       totalMinor: result.totalMinor,
-      status: "issued",
-      exchangeRate: converted ? context.exchangeRate?.rate : null,
-      exchangeRateDate:
-        converted && context.exchangeRate
-          ? asDate(context.exchangeRate.date)
-          : null,
-      snapshot: {
-        tenant: contract.tenant,
-        room: contract.room,
-        property: contract.property,
-        reference: contract.reference,
-        policy: context.policy,
-      },
-      items: {
-        create: result.lines.map((line) => ({
-          kind: line.kind,
-          description: line.description,
-          quantity: line.quantity,
-          unitPrice: line.unitPrice,
-          amountMinor: line.amountMinor,
-          snapshot: {
-            ...line.snapshot,
-            sourceCurrency: line.sourceCurrency,
-            sourceMinor: line.sourceMinor.toString(),
-          },
-        })),
-      },
+      kind: "monthly",
+      number,
     },
-    select: { id: true },
-  });
-  const chargeIds = contract.charges.map((charge) => charge.id);
-  if (chargeIds.length)
-    await tx.tenantCharge.updateMany({
-      where: { id: { in: chargeIds }, invoiceId: null },
-      data: { invoiceId: invoice.id },
-    });
-  // Ledger debits commit with the invoice, one entry per item.
-  await postInvoice(tx, invoice.id, actorId);
+  );
   const advance = context.policy.applyAdvance
     ? await allocateAdvance(
         tx,

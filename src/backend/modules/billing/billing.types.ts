@@ -49,6 +49,11 @@ export type ContractInput = {
   electricity: UtilityInput;
   water: UtilityInput;
   invoice: { id: string; number: string } | null;
+  // Day of the month payment is due; the policy decides when empty.
+  dueDay?: number | null;
+  // The contract was renewed during this month, so it is billed by the day.
+  // The new contract carries the month's fees and utilities.
+  changeover?: boolean;
 };
 
 export type ExchangeRateInput = { rate: string; date: string } | null;

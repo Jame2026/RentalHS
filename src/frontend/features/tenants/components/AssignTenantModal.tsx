@@ -16,14 +16,12 @@ import type { TenantAssignment } from "../types/tenant.types";
 
 type Values = { id: string; tenant: string };
 
-// "tenant" starts from the person, "room" from the vacancy. Both create the
-// same assignment through the scoped tenants API.
+// Quick assignment at the room's price, without other terms. The registration
+// page records the full contract.
 export function AssignTenantModal({
-  mode,
   rows,
   onClose,
 }: {
-  mode: "tenant" | "room";
   rows: TenantAssignment[];
   onClose: () => void;
 }) {
@@ -42,7 +40,7 @@ export function AssignTenantModal({
     resolver: zodResolver(tenantAssignmentSchema),
   });
   const room = (
-    <FormField key="room" label={t("unit")} error={errors.id && t("fieldRoom")}>
+    <FormField label={t("unit")} error={errors.id && t("fieldRoom")}>
       {(control) => (
         <Select className="w-full" {...control} {...register("id")}>
           {vacant.map((row) => (
@@ -55,11 +53,7 @@ export function AssignTenantModal({
     </FormField>
   );
   const tenant = (
-    <FormField
-      key="tenant"
-      label={t("tenant")}
-      error={errors.tenant && t("fieldTenant")}
-    >
+    <FormField label={t("tenant")} error={errors.tenant && t("fieldTenant")}>
       {(control) => (
         <Input
           required
@@ -72,10 +66,7 @@ export function AssignTenantModal({
     </FormField>
   );
   return (
-    <Modal
-      title={t(mode === "tenant" ? "addTenantAction" : "assignRoom")}
-      onClose={onClose}
-    >
+    <Modal title={t("assignRoom")} onClose={onClose}>
       {vacant.length ? (
         <form
           className="grid gap-4"
@@ -92,7 +83,8 @@ export function AssignTenantModal({
             }
           })}
         >
-          {mode === "tenant" ? [tenant, room] : [room, tenant]}
+          {room}
+          {tenant}
           {errors.root && <Alert>{t("failed")}</Alert>}
           <div className="flex justify-end gap-2">
             <Button onClick={onClose}>{t("cancel")}</Button>

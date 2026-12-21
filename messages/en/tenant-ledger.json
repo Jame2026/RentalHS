@@ -157,5 +157,10 @@
   "ledgerPayDemo": "Demo mode: the payment was checked but not saved.",
   "ledgerPayRequired": "Required",
   "ledgerInvalidDate": "Enter dates as DD/MM/YYYY.",
-  "ledgerPagination": "Ledger pages"
+  "ledgerPagination": "Ledger pages",
+  "ledgerType_deposit_forfeit": "Deposit forfeited",
+  "ledgerType_deposit_reversal": "Deposit reversal",
+  "ledgerMethod_security_deposit": "security deposit",
+  "ledgerDescDepositApplied": "Security deposit applied to {invoice}",
+  "ledgerDescDepositForfeit": "Security deposit forfeited"
 }

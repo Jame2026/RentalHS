@@ -1,15 +1,21 @@
 import { TenantPage } from "@/frontend/features/tenants/TenantPage";
 import { getOwnerRentals } from "@/backend/modules/dashboard";
+import { getTenantProfile } from "@/backend/modules/tenants";
+
 export default async function Page({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
+  // First, because it sends signed-out users to the login page.
+  const initial = await getOwnerRentals();
   return (
     <TenantPage
-      initial={await getOwnerRentals()}
+      initial={initial}
       mode="details"
-      id={(await params).id}
+      id={id}
+      profile={await getTenantProfile(id)}
     />
   );
 }

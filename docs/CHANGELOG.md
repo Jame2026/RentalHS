@@ -4,6 +4,52 @@
 
 ## Unreleased
 
+### Tenant profile form
+
+2026-12-21
+
+- The [Add tenant form](../src/frontend/features/tenants/components/TenantRegistrationForm.tsx) has a new layout with photo, gender, date of birth and emergency contact, and a review step before saving. Choosing a room opens the contract, meter and money parts. Phone is now required.
+- A tenant can be saved without a room. They are listed on the Tenants page, where a room can be assigned later.
+- Edit tenant uses the same card. The date of birth moved from the contract occupant to the tenant.
+- [One migration](../prisma/migrations/20261221000500_tenant_profiles/migration.sql) adds the columns, and copies existing birth dates and properties. Photos are kept in STORAGE_DIR.
+
+### Tenant editing
+
+2026-12-21
+
+- [Edit tenant](../src/frontend/features/tenants/components/TenantEditForm.tsx) now covers name, phone, email, birth date and ID number, laid out like the create form. Staff can edit the first three. The details page shows phone and email.
+- Edits are logged without the personal values, and an edit based on old data is refused. No migration.
+
+### G10 · Contract details
+
+2026-12-21
+
+- Added the [contracts list](../src/frontend/features/contracts/ContractsPage.tsx) and the [Contract Details page](../src/frontend/features/contracts/ContractPage.tsx): terms, occupants, signed copies, deposit settlement, print, email, new invoice, renewal and a six-step [checkout](../src/frontend/features/contracts/CheckoutPage.tsx), in Khmer and English.
+- Added the [contracts module](../src/backend/modules/contracts) and its `/api/v1/contracts` operations, documented in Swagger. A checkout bills, settles, closes stays and frees the room in one transaction. It saves only the amounts that were confirmed.
+- New permissions: contracts:read and contracts:manage for owners and managers, identity:read for owners. Staff cannot open contracts.
+- Billing now uses a contract's own electricity and water rates, a fixed water fee instead of the meter, and a payment due day. A month shared by a contract and its renewal is charged by the day on both.
+- Two migrations. [One](../prisma/migrations/20261221000300_contract_scheduled/migration.sql) adds an enum value. [The other](../prisma/migrations/20261221000400_contract_details/migration.sql) adds the contract columns and the contract_occupants, contract_documents and email_logs tables, and lists each current tenant as an occupant. PostgreSQL cannot remove enum values, so roll back by restoring the previous build and leaving the new columns in place.
+- Added nodemailer for the agreement email. It stays off until SMTP_HOST and SMTP_FROM are set. Signed copies are kept in STORAGE_DIR.
+
+### G11 · Security deposits
+
+2026-12-21
+
+- Added the [Security Deposits page](../src/frontend/features/deposits/DepositsPage.tsx) with totals, URL filters, a paged table, and forms to record, apply, refund, forfeit, void and reverse, in Khmer and English.
+- Added the [deposits module](../src/backend/modules/deposits) and nine `/api/v1/deposits` operations, documented in Swagger. Each settlement locks the deposit and invoice, and commits with its ledger entries and audit event. Owners and managers can use it. Staff cannot.
+- Two migrations. [One](../prisma/migrations/20261221000100_deposit_types/migration.sql) adds enum values. [The other](../prisma/migrations/20261221000200_security_deposits/migration.sql) adds deposit details and the append-only deposit_transactions table, and turns deposits marked returned into full refunds. PostgreSQL cannot remove enum values, so roll back by restoring the previous build and leaving the new columns in place.
+- A deposit applied to a bill pays the invoice but is left out of Collected on the billing page.
+- Fixed: cancelled payments no longer count toward an invoice in the ledger. Deposit reversals have their own ledger label. The tenant form now saves how a deposit was paid and who recorded it.
+
+### Tenant registration
+
+2026-12-21
+
+- The [Add tenant page](../src/frontend/features/tenants/components/TenantRegistrationForm.tsx) now records the tenant, contract, opening meter readings, monthly charges, security deposit and advance payment, in Khmer and English. A summary shows the monthly total, the money received and the opening ledger balance. The dashboard's Add Tenant button opens it.
+- Added [POST /tenants/register](../src/backend/modules/tenants/registration.repository.ts). Everything saves in one transaction or not at all, and a retry returns the first result. Staff without payments:record can register at the room price only.
+- A reading dated on the lease start day is now the opening value for billing, not usage.
+- No migration. Verified by the [database test](../tests/integration/database/tenant-registration.test.mjs), which follows a move-in to its first invoice and ledger balance, and by the [browser test](../tests/e2e/tenant-registration.spec.ts). The database suites ran on a temporary PostgreSQL 19 server because Docker was not running.
+
 ### G04 · Interface
 
 2026-12-21

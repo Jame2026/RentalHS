@@ -39,9 +39,12 @@ All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a tas
 ## 06 · Leases and deposits
 
 - [ ] **G10 · Contracts** — Implement signing, check-in, renewal, termination and printable agreements.
-  - [ ] Run the G10 acceptance check and attach evidence.
+  - [x] G10 acceptance check — two renewals raced for one room and one committed; a renewal over another booking was refused. See the [contract](../tests/integration/database/contracts.test.mjs) and [app](../tests/integration/database/contracts-app.test.mjs) suites, run on a temporary PostgreSQL 19 server.
+  - [ ] Rerun the PostgreSQL suites in Docker.
+  - [ ] Have the default agreement terms checked against local law.
 - [ ] **G11 · Deposits** — Record collections, authorized deductions and refunds in a separate ledger.
-  - [ ] Run the G11 acceptance check and attach evidence.
+  - [x] [G11 acceptance check](../tests/integration/database/deposits.test.mjs) — Collected 100 USD, forfeited 15 and refunded 85. Balance is zero and rent is unchanged. Run on a temporary PostgreSQL 19 server.
+  - [ ] Rerun the PostgreSQL suite in Docker.
 
 ## 07 · Meter readings
 

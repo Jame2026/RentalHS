@@ -8,6 +8,9 @@ export const permissionCodes = [
   "penalties:apply",
   "billing:configure",
   "payments:record",
+  "contracts:read",
+  "contracts:manage",
+  "identity:read",
 ] as const;
 export type Permission = (typeof permissionCodes)[number];
 
@@ -16,7 +19,7 @@ export type PropertyRole = (typeof propertyRoles)[number];
 
 // Proposed access matrix from docs/SECURITY.md. Each role applies only within the
 // properties where the user holds a membership. Only owners change billing
-// automation; staff see no financial figures.
+// automation and see full ID numbers; staff see no financial figures.
 export const rolePermissions: Record<PropertyRole, readonly Permission[]> = {
   owner: permissionCodes,
   manager: [
@@ -28,6 +31,8 @@ export const rolePermissions: Record<PropertyRole, readonly Permission[]> = {
     "invoices:generate",
     "penalties:apply",
     "payments:record",
+    "contracts:read",
+    "contracts:manage",
   ],
   staff: ["rooms:read", "tenants:read", "tenants:update"],
 };

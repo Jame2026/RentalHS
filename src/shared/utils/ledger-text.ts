@@ -31,7 +31,13 @@ export function describeEntry(
     case "deposit_received":
       return t("ledgerDescDepositReceived");
     case "deposit_release":
-      return t("ledgerDescDepositRelease");
+      return label
+        ? t("ledgerDescDepositApplied", { invoice: label })
+        : t("ledgerDescDepositRelease");
+    case "deposit_forfeit":
+      return details.reason
+        ? `${t("ledgerDescDepositForfeit")} — ${details.reason}`
+        : t("ledgerDescDepositForfeit");
     case "deposit_refund":
       return t("ledgerDescDepositRefund");
     case "advance_payment":
@@ -72,6 +78,7 @@ export function describeEntry(
         : t("ledgerType_discount");
     case "payment_reversal":
     case "invoice_reversal":
+    case "deposit_reversal":
     case "debit_adjustment":
     case "credit_adjustment":
     case "refund":

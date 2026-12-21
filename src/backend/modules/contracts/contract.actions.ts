@@ -1,0 +1,393 @@
+import { Prisma, type PrismaClient } from "@prisma/client";
+import type {
+  ContractTermsInput,
+  OccupantInput,
+  RenewContractInput,
+} from "../../../shared/schemas/contract.schema.ts";
+import type { ContractActionResult } from "../../../shared/types/contract.types.ts";
+import type { Currency } from "../../../shared/types/currency.types.ts";
+import { addDays } from "../../../shared/utils/contract.ts";
+import { localDate } from "../../../shared/utils/date.ts";
+import { AppError } from "../../errors/app-error.ts";
+import { asDate, dayOf } from "../billing/billing.repository.ts";
+import {
+  audit,
+  decimal,
+  fixedFees,
+  inScope,
+  isUniqueViolation,
+  lockContract,
+  minorAmount,
+  roomTaken,
+  type ContractActor,
+} from "./contract.common.ts";
+import { startRenewal } from "./contract.rollover.ts";
+
+const done = (id: string, duplicate = false): ContractActionResult => ({
+  id,
+  duplicate,
+  sample: false,
+});
+
+type Terms = Omit<ContractTermsInput, "version">;
+
+const termColumns = (input: Terms, currency: Currency) => {
+  if (minorAmount(input.rent, currency) <= 0n)
+    throw new AppError("INVALID_INPUT");
+  return {
+    endDate: input.endDate ? asDate(input.endDate) : null,
+    rent: decimal(input.rent, currency),
+    electricityRate: input.electricityRate || null,
+    waterRate: input.waterRate || null,
+    dueDay: input.dueDay ? Number(input.dueDay) : null,
+  };
+};
+
+// Changes the terms used for months that are not billed yet. Issued invoices
+// keep the amounts stored on them.
+export function updateContract(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+  { version, ...input }: ContractTermsInput,
+) {
+  return db.$transaction(async (tx) => {
+    const contract = await lockContract(tx, actor, id);
+    if (
+      !["active", "scheduled"].includes(contract.status) ||
+      contract.updatedAt.toISOString() !== version
+    )
+      throw new AppError("CONFLICT");
+    const { currency } = contract;
+    const startDate = dayOf(contract.startDate);
+    const endDate = input.endDate || null;
+    if (endDate && endDate < startDate) throw new AppError("INVALID_INPUT");
+    const except = [id, contract.renewedFromId ?? id];
+    if (await roomTaken(tx, contract.roomId, startDate, endDate, except))
+      throw new AppError("CONFLICT");
+    const before = {
+      endDate: contract.endDate ? dayOf(contract.endDate) : null,
+      rent: contract.rent.toString(),
+      electricityRate: contract.electricityRate?.toString() ?? null,
+      waterRate: contract.waterRate?.toString() ?? null,
+      dueDay: contract.dueDay,
+      fees: contract.fees
+        .filter((fee) => fee.kind !== "other")
+        .map((fee) => `${fee.kind}:${fee.amountMinor}`),
+    };
+    await tx.contract.update({
+      where: { id },
+      data: termColumns(input, currency),
+    });
+    for (const { kind, field, description } of fixedFees) {
+      const amountMinor = minorAmount(input[field], currency);
+      if (amountMinor === 0n) {
+        await tx.contractFee.deleteMany({ where: { contractId: id, kind } });
+        continue;
+      }
+      const { count } = await tx.contractFee.updateMany({
+        where: { contractId: id, kind },
+        data: { amountMinor, currency },
+      });
+      if (!count)
+        await tx.contractFee.create({
+          data: { contractId: id, kind, description, amountMinor, currency },
+        });
+    }
+    await audit(tx, actor.userId, "contract.update", id, {
+      before,
+      after: input,
+    });
+    return done(id);
+  });
+}
+
+export function setCapacity(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+  capacity: number | null,
+) {
+  return db.$transaction(async (tx) => {
+    const contract = await lockContract(tx, actor, id);
+    await tx.room.update({
+      where: { id: contract.roomId },
+      data: { capacity },
+    });
+    await audit(tx, actor.userId, "room.capacity", id, {
+      roomId: contract.roomId,
+      before: contract.room.capacity,
+      after: capacity,
+    });
+    return done(id);
+  });
+}
+
+// ---------------------------------------------------------------- renewal
+
+// Creates the next contract, linked to this one. It waits as "scheduled"
+// until its start date; the current one stays active until then.
+export async function renewContract(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+  input: RenewContractInput,
+  today = localDate(),
+): Promise<ContractActionResult> {
+  try {
+    return await db.$transaction(async (tx) => {
+      const contract = await lockContract(tx, actor, id);
+      const first = await tx.contract.findUnique({
+        where: { id: input.requestKey },
+        select: { renewedFromId: true },
+      });
+      if (first) {
+        if (first.renewedFromId !== id) throw new AppError("CONFLICT");
+        return done(input.requestKey, true);
+      }
+      if (contract.status !== "active" || contract.renewedBy)
+        throw new AppError("CONFLICT");
+      const { currency } = contract;
+      const oldEnd = contract.endDate ? dayOf(contract.endDate) : null;
+      // A contract without an end date ends the day before the renewal.
+      const lastDay = oldEnd ?? addDays(input.startDate, -1);
+      if (
+        input.startDate <= lastDay ||
+        lastDay < dayOf(contract.startDate) ||
+        (!oldEnd && input.startDate <= today)
+      )
+        throw new AppError("INVALID_INPUT");
+      if (
+        await roomTaken(
+          tx,
+          contract.roomId,
+          input.startDate,
+          input.endDate || null,
+          [id],
+        )
+      )
+        throw new AppError("CONFLICT");
+      if (!oldEnd)
+        await tx.contract.update({
+          where: { id },
+          data: { endDate: asDate(lastDay) },
+        });
+      await tx.contract.create({
+        data: {
+          id: input.requestKey,
+          roomId: contract.roomId,
+          status: "scheduled",
+          startDate: asDate(input.startDate),
+          currency,
+          ...termColumns(input, currency),
+          renewedFromId: id,
+          createdById: actor.userId,
+          tenants: {
+            create: contract.tenants.map(({ tenantId, isPrimary }) => ({
+              tenantId,
+              isPrimary,
+            })),
+          },
+          fees: {
+            create: [
+              ...fixedFees
+                .map(({ kind, field, description }) => ({
+                  kind,
+                  description,
+                  amountMinor: minorAmount(input[field], currency),
+                  currency,
+                }))
+                .filter((fee) => fee.amountMinor > 0n),
+              ...contract.fees
+                .filter((fee) => fee.kind === "other" && !fee.endsOn)
+                .map(({ kind, description, amountMinor, currency }) => ({
+                  kind,
+                  description,
+                  amountMinor,
+                  currency,
+                })),
+            ],
+          },
+        },
+      });
+      await audit(tx, actor.userId, "contract.renew", id, {
+        renewedBy: input.requestKey,
+        startDate: input.startDate,
+        endDate: input.endDate || null,
+        rent: input.rent,
+      });
+      // The old contract may have run out already.
+      if (input.startDate <= today) await startRenewal(tx, input.requestKey);
+      return done(input.requestKey);
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new AppError("CONFLICT");
+    throw error;
+  }
+}
+
+// -------------------------------------------------------------- occupants
+
+const day = (value: string) => (value ? asDate(value) : null);
+
+export async function addOccupant(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+  { requestKey, ...input }: OccupantInput & { requestKey: string },
+): Promise<ContractActionResult> {
+  try {
+    return await db.$transaction(async (tx) => {
+      // The room lock makes two people adding at once count one after another.
+      const contract = await lockContract(tx, actor, id);
+      const first = await tx.contractOccupant.findUnique({
+        where: { id: requestKey },
+        select: { contractId: true },
+      });
+      if (first) {
+        if (first.contractId !== id) throw new AppError("CONFLICT");
+        return done(id, true);
+      }
+      if (contract.status !== "active") throw new AppError("CONFLICT");
+      if (input.stayFrom < dayOf(contract.startDate))
+        throw new AppError("INVALID_INPUT");
+      const living = await tx.contractOccupant.count({
+        where: { contractId: id, movedOutOn: null },
+      });
+      const { capacity } = contract.room;
+      if (capacity !== null && living >= capacity)
+        throw new AppError("CONFLICT");
+      await tx.contractOccupant.create({
+        data: {
+          id: requestKey,
+          contractId: id,
+          name: input.name,
+          relationship: input.relationship,
+          contact: input.contact || null,
+          birthDate: day(input.birthDate),
+          idNumber: input.idNumber || null,
+          stayFrom: asDate(input.stayFrom),
+          createdById: actor.userId,
+        },
+      });
+      await audit(tx, actor.userId, "occupant.add", id, {
+        occupantId: requestKey,
+      });
+      return done(id);
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new AppError("CONFLICT");
+    throw error;
+  }
+}
+
+async function occupantOf(
+  tx: Prisma.TransactionClient,
+  contractId: string,
+  occupantId: string,
+) {
+  const occupant = await tx.contractOccupant.findFirst({
+    where: { id: occupantId, contractId },
+  });
+  if (!occupant) throw new AppError("NOT_FOUND");
+  return occupant;
+}
+
+// The tenant's name stays as it is in the tenant record; their phone, email
+// and birth date are saved there.
+export function editOccupant(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+  occupantId: string,
+  input: OccupantInput,
+) {
+  return db.$transaction(async (tx) => {
+    const contract = await lockContract(tx, actor, id);
+    const occupant = await occupantOf(tx, id, occupantId);
+    const { tenantId } = occupant;
+    if (
+      input.stayFrom < dayOf(contract.startDate) ||
+      (occupant.movedOutOn && input.stayFrom > dayOf(occupant.movedOutOn))
+    )
+      throw new AppError("INVALID_INPUT");
+    await tx.contractOccupant.update({
+      where: { id: occupantId },
+      data: {
+        ...(tenantId
+          ? {}
+          : {
+              name: input.name,
+              relationship: input.relationship,
+              contact: input.contact || null,
+              birthDate: day(input.birthDate),
+            }),
+        ...(input.idNumber ? { idNumber: input.idNumber } : {}),
+        stayFrom: asDate(input.stayFrom),
+      },
+    });
+    if (tenantId)
+      await tx.tenant.update({
+        where: { id: tenantId },
+        data: {
+          phone: input.contact || null,
+          email: input.email || null,
+          birthDate: day(input.birthDate),
+        },
+      });
+    await audit(tx, actor.userId, "occupant.update", id, {
+      occupantId,
+      idChanged: !!input.idNumber,
+    });
+    return done(id);
+  });
+}
+
+// Closes a stay and keeps the row. The main tenant leaves through checkout.
+export function moveOutOccupant(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+  occupantId: string,
+  date: string,
+  today = localDate(),
+) {
+  return db.$transaction(async (tx) => {
+    const contract = await lockContract(tx, actor, id);
+    const occupant = await occupantOf(tx, id, occupantId);
+    const main = contract.tenants.some(
+      (row) => row.isPrimary && row.tenantId === occupant.tenantId,
+    );
+    if (occupant.movedOutOn || main) throw new AppError("CONFLICT");
+    if (date > today || date < dayOf(occupant.stayFrom))
+      throw new AppError("INVALID_INPUT");
+    await tx.contractOccupant.update({
+      where: { id: occupantId },
+      data: { movedOutOn: asDate(date) },
+    });
+    await audit(tx, actor.userId, "occupant.moveOut", id, { occupantId, date });
+    return done(id);
+  });
+}
+
+// Every look at a full ID number is written to the activity log.
+export function revealIdNumber(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+  occupantId: string,
+) {
+  return db.$transaction(async (tx) => {
+    const occupant = await tx.contractOccupant.findFirst({
+      where: {
+        id: occupantId,
+        contractId: id,
+        contract: inScope(actor.propertyIds),
+      },
+      select: { idNumber: true },
+    });
+    if (!occupant?.idNumber) throw new AppError("NOT_FOUND");
+    await audit(tx, actor.userId, "occupant.revealId", id, { occupantId });
+    return { idNumber: occupant.idNumber };
+  });
+}

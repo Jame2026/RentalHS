@@ -6,11 +6,14 @@ export function LedgerPagination({
   page,
   limit,
   total,
+  showingKey = "ledgerShowing",
   onChange,
 }: {
   page: number;
   limit: number;
   total: number;
+  // Message naming the listed records; takes from, to and total.
+  showingKey?: string;
   onChange: (change: { page?: number; limit?: number }) => void;
 }) {
   const t = useTranslations();
@@ -26,7 +29,7 @@ export function LedgerPagination({
         className="text-secondary-text tabular-nums khmer-safe"
         aria-live="polite"
       >
-        {t("ledgerShowing", {
+        {t(showingKey, {
           from: String(first),
           to: String(last),
           total: String(total),

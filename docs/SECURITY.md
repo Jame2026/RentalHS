@@ -12,11 +12,12 @@
 | Staff | Assigned properties and explicit grants | Readings, tenant intake and permitted collections |
 | Tenant | Own linked records | Personal documents, receipts and repair requests |
 
-Owner, manager and staff apply per property through memberships. Owners hold every permission. Managers hold all but billing:configure. Staff hold rooms:read, tenants:read and tenants:update, so they see no invoices or billing totals. Super Admin grants no property data by itself. The role grants live in [src/shared/constants/permissions.ts](../src/shared/constants/permissions.ts) and the seed mirrors them into role_permissions. Deny unassigned actions. Resolve current membership on the server for pages, exports, downloads, jobs and API requests. Verify every child record belongs to the allowed scope. Restrict identity-document viewing to explicitly authorized personnel.
+Owner, manager and staff apply per property through memberships. Owners hold every permission. Managers hold all but billing:configure and identity:read, which shows full ID numbers and logs each look. Staff hold rooms:read, tenants:read and tenants:update, so they see no invoices or billing totals. Super Admin grants no property data by itself. The role grants live in [src/shared/constants/permissions.ts](../src/shared/constants/permissions.ts) and the seed mirrors them into role_permissions. Deny unassigned actions. Resolve current membership on the server for pages, exports, downloads, jobs and API requests. Verify every child record belongs to the allowed scope. Restrict identity-document viewing to explicitly authorized personnel.
 
 ## Controls to implement
 
 - Use expiring sessions and single-use recovery tokens. Invalidate sessions after account disabling. Rate-limit sign-in and recovery. Use secure, HTTP-only cookies and check request origin on state changes.
+- Signed copies sit outside the web root under random names. The server checks the real file type and a 10 MB limit, and streams a file only after a contracts:read check in its property.
 - Keep secrets out of client code and source control. Redact tokens, identity numbers, attachments and personal contact data from logs.
 - Store documents privately. Validate size and content, assign opaque storage keys and issue short-lived downloads after authorization. Record sensitive access.
 - Confirm provider reference, beneficiary, currency, amount and final status through the approved provider before crediting KHQR. Reject replayed or mismatched events.
@@ -25,3 +26,7 @@ Owner, manager and staff apply per property through memberships. Owners hold eve
 ## Incident checklist
 
 Restrict affected access, preserve audit evidence, identify impacted properties, rotate exposed credentials and reconcile affected records. Document the timeline, recovery checks and follow-up owner. Confirm retention and deletion policies before collecting live identity documents.
+
+## Tenant photos
+
+Photos are kept in STORAGE_DIR outside the web root and served only to users with tenants:read in the tenant's property. The type is read from the file, JPG or PNG up to 2 MB. Staff do not see the birth date of a tenant with a contract. They do see it for a tenant without a room.

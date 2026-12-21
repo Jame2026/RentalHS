@@ -82,7 +82,6 @@ export const plannedSections: Record<string, string> = {
   inventory: "inventory",
   "room-assignments": "roomAssignments",
   "meter-readings": "meterReadings",
-  deposits: "securityDeposits",
   notifications: "notificationLogs",
   "activity-logs": "activityLogs",
 };

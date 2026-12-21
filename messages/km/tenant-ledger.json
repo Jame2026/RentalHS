@@ -157,5 +157,10 @@
   "ledgerPayDemo": "របៀបសាកល្បង៖ ការបង់ប្រាក់ត្រូវបានពិនិត្យ ប៉ុន្តែមិនបានរក្សាទុកទេ។",
   "ledgerPayRequired": "ត្រូវតែបំពេញ",
   "ledgerInvalidDate": "សូមបញ្ចូលកាលបរិច្ឆេទជា ថ្ងៃ/ខែ/ឆ្នាំ (DD/MM/YYYY)។",
-  "ledgerPagination": "ទំព័របញ្ជីគណនី"
+  "ledgerPagination": "ទំព័របញ្ជីគណនី",
+  "ledgerType_deposit_forfeit": "រឹបអូសប្រាក់កក់",
+  "ledgerType_deposit_reversal": "បង្វិលប្រាក់កក់",
+  "ledgerMethod_security_deposit": "ប្រាក់កក់ធានា",
+  "ledgerDescDepositApplied": "ប្រាក់កក់កាត់ចូលវិក្កយបត្រ {invoice}",
+  "ledgerDescDepositForfeit": "ប្រាក់កក់ត្រូវបានរឹបអូស"
 }

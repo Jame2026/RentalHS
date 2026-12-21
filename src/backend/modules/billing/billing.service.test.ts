@@ -17,6 +17,9 @@ vi.mock("../../config/application", () => ({
 vi.mock("../../database/prisma", () => ({
   prisma: { auditLog: { create: vi.fn() } },
 }));
+vi.mock("../contracts/contract.rollover", () => ({
+  startDueRenewals: vi.fn(async () => 0),
+}));
 vi.mock("./billing.policy", () => ({
   requireBillingScope: vi.fn(
     async (_permission: string, propertyId?: string) => {
@@ -64,7 +67,7 @@ const repository = vi.hoisted(() => ({
     applyAdvance: false,
     dueDays: 7,
   })),
-  loadPeriodInvoices: vi.fn(async () => []),
+  loadPeriodInvoices: vi.fn(async (): Promise<unknown[]> => []),
 }));
 vi.mock("./billing.repository", () => repository);
 
@@ -106,6 +109,23 @@ beforeEach(() => {
 });
 
 describe("billing service", () => {
+  it("counts a deposit applied to a bill as paid but not collected", async () => {
+    const part = (amount: string, method: string) => ({
+      amount,
+      payment: { method },
+    });
+    repository.loadPeriodInvoices.mockResolvedValueOnce([
+      {
+        currency: "USD",
+        totalMinor: 12000n,
+        allocations: [part("50", "cash"), part("60", "security_deposit")],
+      },
+    ]);
+    const summary = await service.getBillingSummary({ period: "2026-11" });
+    expect(summary.collected).toEqual({ USD: "5000" });
+    expect(summary.outstanding).toEqual({ USD: "1000" });
+  });
+
   it("lists contracts with calculated status and string amounts", async () => {
     const result = await service.listBillableContracts({ period: "2026-11" });
     expect(

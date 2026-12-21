@@ -6,11 +6,22 @@ import type {
 } from "../../../shared/types/tenant-registration.types.ts";
 import { localDate } from "../../../shared/utils/date.ts";
 import { AppError } from "../../errors/app-error.ts";
-import { asDate, contractReference, dayOf } from "../billing/billing.repository.ts";
+import {
+  asDate,
+  contractReference,
+  dayOf,
+} from "../billing/billing.repository.ts";
 import {
   decimalString,
   parseAmount,
 } from "../tenant-ledger/tenant-ledger.calculator.ts";
+import { fixedFees } from "../contracts/contract.common.ts";
+import { deleteFile } from "../../integrations/storage/private-files.ts";
+import {
+  findUnassigned,
+  personColumns,
+  storePhoto,
+} from "./person.repository.ts";
 import { postDeposit } from "../tenant-ledger/tenant-ledger.posting.ts";
 import { recordPaymentIn } from "../tenant-ledger/tenant-ledger.repository.ts";
 
@@ -46,7 +57,7 @@ export async function vacantRooms(
   const rooms = await db.room.findMany({
     where: {
       floor: { propertyId: { in: [...propertyIds] } },
-      contracts: { none: { status: "active" } },
+      contracts: { none: { status: { in: ["active", "scheduled"] } } },
     },
     orderBy: [{ unit: "asc" }, { id: "asc" }],
     select: {
@@ -125,13 +136,28 @@ async function openMeter(
   });
 }
 
-// The contract takes the request key as its ID, so a resubmitted form finds
-// the first registration instead of creating a second one.
+// The contract, or the tenant when no room is chosen, takes the request key as
+// its ID. A resubmitted form then finds the first registration instead of
+// creating a second one.
 async function existing(
   db: Tx | PrismaClient,
   { userId, propertyIds }: RegistrationActor,
   input: TenantRegistrationInput,
 ): Promise<RegistrationResult | null> {
+  if (!input.roomId) {
+    const saved = await db.tenant.findUnique({
+      where: { id: input.requestKey },
+      select: { name: true, propertyId: true },
+    });
+    if (!saved) return null;
+    if (
+      !saved.propertyId ||
+      !propertyIds.includes(saved.propertyId) ||
+      saved.name !== input.name
+    )
+      throw new AppError("CONFLICT");
+    return withoutRoom(input.requestKey);
+  }
   const contract = await db.contract.findUnique({
     where: { id: input.requestKey },
     select: {
@@ -162,6 +188,64 @@ async function existing(
   };
 }
 
+const withoutRoom = (tenantId: string): RegistrationResult => ({
+  tenantId,
+  contractId: null,
+  reference: null,
+  receipt: null,
+});
+
+// Creates the person, or updates one saved earlier without a room.
+async function savePerson(
+  tx: Tx,
+  actor: RegistrationActor,
+  input: TenantRegistrationInput,
+  propertyId: string,
+  id?: string,
+) {
+  const data = { ...personColumns(input), propertyId };
+  if (!input.tenantId) return tx.tenant.create({ data: { id, ...data } });
+  // Two sessions cannot give the same person two rooms.
+  await tx.$queryRaw`SELECT id FROM tenants WHERE id=${input.tenantId} FOR UPDATE`;
+  if (!(await findUnassigned(tx, actor.propertyIds, input.tenantId)))
+    throw new AppError("NOT_FOUND");
+  return tx.tenant.update({ where: { id: input.tenantId }, data });
+}
+
+async function registerWithoutRoom(
+  tx: Tx,
+  actor: RegistrationActor,
+  input: TenantRegistrationInput,
+) {
+  let { propertyId } = input;
+  if (!propertyId) {
+    const current =
+      input.tenantId &&
+      (await findUnassigned(tx, actor.propertyIds, input.tenantId));
+    if (current) propertyId = current.propertyId!;
+    else if (actor.propertyIds.length === 1) [propertyId] = actor.propertyIds;
+    else throw new AppError("INVALID_INPUT");
+  }
+  if (!actor.propertyIds.includes(propertyId)) throw new AppError("NOT_FOUND");
+  const { id } = await savePerson(
+    tx,
+    actor,
+    input,
+    propertyId,
+    input.requestKey,
+  );
+  await tx.auditLog.create({
+    data: {
+      userId: actor.userId,
+      action: input.tenantId ? "tenant.update" : "tenant.register",
+      entity: "tenant",
+      entityId: id,
+      metadata: { propertyId, tenantId: id },
+    },
+  });
+  return withoutRoom(id);
+}
+
 // Creates the tenant, contract, fees, opening readings, deposit and advance
 // together. The ledger entries come from the deposit and payment records;
 // rent, usage and fees reach the ledger later through monthly billing.
@@ -170,15 +254,34 @@ export async function registerTenant(
   actor: RegistrationActor,
   input: TenantRegistrationInput,
   today = localDate(),
+  photo: Uint8Array | null = null,
 ): Promise<RegistrationResult> {
   const previous = await existing(db, actor, input);
   if (previous) return previous;
   const { currency } = input;
   const decimal = (value: string) =>
     decimalString(parseAmount(value, currency), currency);
+  let photoKey: string | null = null;
+  let replaced: string | null = null;
+  const addPhoto = async (tx: Tx, tenantId: string) => {
+    if (!photo) return;
+    const stored = await storePhoto(photo);
+    photoKey = stored.photoKey;
+    const before = await tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: { photoKey: true },
+    });
+    replaced = before.photoKey;
+    await tx.tenant.update({ where: { id: tenantId }, data: stored });
+  };
   try {
-    return await db.$transaction(
+    const result = await db.$transaction(
       async (tx) => {
+        if (!input.roomId) {
+          const saved = await registerWithoutRoom(tx, actor, input);
+          await addPhoto(tx, saved.tenantId);
+          return saved;
+        }
         // Serialize registrations so two sessions cannot claim one vacancy.
         const [room] = await tx.$queryRaw<
           { id: string; rent: number; propertyId: string }[]
@@ -201,7 +304,7 @@ export async function registerTenant(
           where: {
             roomId: room.id,
             OR: [
-              { status: "active" },
+              { status: { in: ["active", "scheduled"] } },
               {
                 status: { in: ["expired", "terminated"] },
                 endDate: { gt: startDate },
@@ -210,6 +313,8 @@ export async function registerTenant(
           },
         });
         if (taken) throw new AppError("CONFLICT");
+        const tenant = await savePerson(tx, actor, input, room.propertyId);
+        await addPhoto(tx, tenant.id);
         const contract = await tx.contract.create({
           data: {
             id: input.requestKey,
@@ -219,21 +324,19 @@ export async function registerTenant(
             endDate: input.endDate ? asDate(input.endDate) : null,
             rent: decimal(input.rent),
             currency,
+            createdById: actor.userId,
             tenants: {
               create: {
                 isPrimary: true,
-                tenant: {
-                  create: {
-                    name: input.name,
-                    phone: input.phone || null,
-                    email: input.email || null,
-                  },
-                },
+                tenantId: tenant.id,
               },
             },
             fees: {
               create: input.fees.map((fee) => ({
-                description: fee.description,
+                kind: fee.kind,
+                description:
+                  fixedFees.find((item) => item.kind === fee.kind)
+                    ?.description ?? fee.description,
                 amountMinor: parseAmount(fee.amount, currency),
                 currency,
                 startsOn: startDate,
@@ -244,7 +347,13 @@ export async function registerTenant(
         });
         const { tenantId } = contract.tenants[0];
         for (const utility of ["electricity", "water"] as const)
-          await openMeter(tx, room.id, utility, input[utility], input.startDate);
+          await openMeter(
+            tx,
+            room.id,
+            utility,
+            input[utility],
+            input.startDate,
+          );
         if (input.deposit) {
           const deposit = await tx.deposit.create({
             data: {
@@ -252,6 +361,9 @@ export async function registerTenant(
               amount: decimal(input.deposit),
               currency,
               receivedAt: new Date(today + "T12:00:00+07:00"),
+              method: input.method,
+              reference: input.reference || null,
+              createdById: actor.userId,
             },
           });
           for (const kind of ["required", "received"] as const)
@@ -300,7 +412,11 @@ export async function registerTenant(
       },
       { timeout: 15000 },
     );
+    if (replaced) await deleteFile(replaced);
+    return result;
   } catch (error) {
+    // Nothing refers to the file, so do not leave it behind.
+    if (photoKey) await deleteFile(photoKey);
     // Two identical requests raced: return what the first one saved.
     const saved = await existing(db, actor, input);
     if (saved) return saved;

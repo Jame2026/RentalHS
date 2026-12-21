@@ -313,7 +313,12 @@ export async function outstandingInvoices(
       },
     },
     orderBy: [{ dueDate: "asc" }, { id: "asc" }],
-    include: { allocations: { select: { amount: true } } },
+    include: {
+      allocations: {
+        where: { payment: { status: "paid" } },
+        select: { amount: true },
+      },
+    },
   });
   return invoices
     .map((invoice) => {
@@ -333,7 +338,7 @@ export async function outstandingInvoices(
     .filter((invoice) => BigInt(invoice.dueMinor) > 0n);
 }
 
-const minorOf = (amount: Prisma.Decimal, currency: Currency) =>
+export const minorOf = (amount: Prisma.Decimal, currency: Currency) =>
   parseAmount(amount.toFixed(currency === "USD" ? 2 : 0), currency);
 
 function isUniqueViolation(error: unknown, field?: string) {
@@ -384,19 +389,19 @@ export async function recordPaymentIn(
   input: RecordPaymentInput,
 ): Promise<RecordPaymentResult | null> {
   const amount = parseAmount(input.amount, input.currency);
-      const scope = { tenantId: input.tenantId, propertyIds };
-      const contract = await tx.contractTenant.findFirst({
-        where: {
-          tenantId: input.tenantId,
-          contract: {
-            room: { floor: { propertyId: { in: [...propertyIds] } } },
-          },
-        },
-        orderBy: { contract: { startDate: "desc" } },
-        select: { contractId: true },
-      });
-      if (!contract) return null;
-      const locked = await tx.$queryRaw<{ id: string }[]>`
+  const scope = { tenantId: input.tenantId, propertyIds };
+  const contract = await tx.contractTenant.findFirst({
+    where: {
+      tenantId: input.tenantId,
+      contract: {
+        room: { floor: { propertyId: { in: [...propertyIds] } } },
+      },
+    },
+    orderBy: { contract: { startDate: "desc" } },
+    select: { contractId: true },
+  });
+  if (!contract) return null;
+  const locked = await tx.$queryRaw<{ id: string }[]>`
  SELECT i.id FROM invoices i
  JOIN contracts c ON c.id=i.contract_id JOIN rooms r ON r.id=c.room_id JOIN floors f ON f.id=r.floor_id
  WHERE i.status='issued' AND i.currency=${input.currency}::"Currency"
@@ -404,90 +409,88 @@ export async function recordPaymentIn(
    AND i.contract_id IN (SELECT contract_id FROM contract_tenants WHERE tenant_id=${input.tenantId})
  ORDER BY i.due_date, i.id
  FOR UPDATE OF i`;
-      const lockedIds = new Set(locked.map((row) => row.id));
-      if (input.invoiceIds?.some((id) => !lockedIds.has(id)))
-        throw new PaymentConflict();
-      const open = (
-        await outstandingInvoices(tx, scope, input.currency)
-      ).filter(
-        (invoice) =>
-          lockedIds.has(invoice.id) &&
-          (!input.invoiceIds || input.invoiceIds.includes(invoice.id)),
-      );
-      const { applied, advance } = allocate(
-        amount,
-        open.map((invoice) => ({
-          id: invoice.id,
-          dueMinor: BigInt(invoice.dueMinor),
-        })),
-      );
-      const year = input.date.slice(0, 4);
-      const [{ payment: paymentSeq, receipt: receiptSeq }] = await tx.$queryRaw<
-        { payment: bigint; receipt: bigint }[]
-      >`SELECT nextval('payment_number_seq') AS payment, nextval('receipt_number_seq') AS receipt`;
-      const number = `PAY-${year}-${String(paymentSeq).padStart(6, "0")}`;
-      const receiptNumber = `REC-${year}-${String(receiptSeq).padStart(6, "0")}`;
-      const payment = await tx.payment.create({
-        data: {
-          tenantId: input.tenantId,
-          number,
-          amount: decimalString(amount, input.currency),
-          currency: input.currency,
-          status: "paid",
-          method: input.method,
-          reference: input.reference || null,
-          notes: input.notes || null,
-          requestKey: input.requestKey,
-          recordedById: actorId,
-          paidAt: new Date(input.date + "T12:00:00+07:00"),
-        },
-      });
-      for (const part of applied) {
-        await tx.paymentAllocation.create({
-          data: {
-            paymentId: payment.id,
-            invoiceId: part.id,
-            amount: decimalString(part.amountMinor, input.currency),
-          },
-        });
-        const invoice = open.find((row) => row.id === part.id)!;
-        if (BigInt(invoice.dueMinor) === part.amountMinor)
-          await tx.invoice.update({
-            where: { id: part.id },
-            data: { status: "paid" },
-          });
-      }
-      await tx.receipt.create({
-        data: { paymentId: payment.id, number: receiptNumber },
-      });
-      await postPayment(tx, payment.id, actorId, contract.contractId);
-      const appliedMinor = amount - advance;
-      await tx.auditLog.create({
-        data: {
-          userId: actorId,
-          action: ledgerAudit.payment,
-          entity: "payment",
-          entityId: payment.id,
-          metadata: {
-            number,
-            tenantId: input.tenantId,
-            currency: input.currency,
-            amountMinor: amount.toString(),
-            appliedMinor: appliedMinor.toString(),
-            advanceMinor: advance.toString(),
-            invoices: applied.map((part) => part.id),
-          },
-        },
-      });
-      return {
+  const lockedIds = new Set(locked.map((row) => row.id));
+  if (input.invoiceIds?.some((id) => !lockedIds.has(id)))
+    throw new PaymentConflict();
+  const open = (await outstandingInvoices(tx, scope, input.currency)).filter(
+    (invoice) =>
+      lockedIds.has(invoice.id) &&
+      (!input.invoiceIds || input.invoiceIds.includes(invoice.id)),
+  );
+  const { applied, advance } = allocate(
+    amount,
+    open.map((invoice) => ({
+      id: invoice.id,
+      dueMinor: BigInt(invoice.dueMinor),
+    })),
+  );
+  const year = input.date.slice(0, 4);
+  const [{ payment: paymentSeq, receipt: receiptSeq }] = await tx.$queryRaw<
+    { payment: bigint; receipt: bigint }[]
+  >`SELECT nextval('payment_number_seq') AS payment, nextval('receipt_number_seq') AS receipt`;
+  const number = `PAY-${year}-${String(paymentSeq).padStart(6, "0")}`;
+  const receiptNumber = `REC-${year}-${String(receiptSeq).padStart(6, "0")}`;
+  const payment = await tx.payment.create({
+    data: {
+      tenantId: input.tenantId,
+      number,
+      amount: decimalString(amount, input.currency),
+      currency: input.currency,
+      status: "paid",
+      method: input.method,
+      reference: input.reference || null,
+      notes: input.notes || null,
+      requestKey: input.requestKey,
+      recordedById: actorId,
+      paidAt: new Date(input.date + "T12:00:00+07:00"),
+    },
+  });
+  for (const part of applied) {
+    await tx.paymentAllocation.create({
+      data: {
         paymentId: payment.id,
+        invoiceId: part.id,
+        amount: decimalString(part.amountMinor, input.currency),
+      },
+    });
+    const invoice = open.find((row) => row.id === part.id)!;
+    if (BigInt(invoice.dueMinor) === part.amountMinor)
+      await tx.invoice.update({
+        where: { id: part.id },
+        data: { status: "paid" },
+      });
+  }
+  await tx.receipt.create({
+    data: { paymentId: payment.id, number: receiptNumber },
+  });
+  await postPayment(tx, payment.id, actorId, contract.contractId);
+  const appliedMinor = amount - advance;
+  await tx.auditLog.create({
+    data: {
+      userId: actorId,
+      action: ledgerAudit.payment,
+      entity: "payment",
+      entityId: payment.id,
+      metadata: {
         number,
-        receipt: receiptNumber,
+        tenantId: input.tenantId,
+        currency: input.currency,
+        amountMinor: amount.toString(),
         appliedMinor: appliedMinor.toString(),
         advanceMinor: advance.toString(),
-        currency: input.currency,
-        duplicate: false,
-      };
+        invoices: applied.map((part) => part.id),
+      },
+    },
+  });
+  return {
+    paymentId: payment.id,
+    number,
+    receipt: receiptNumber,
+    appliedMinor: appliedMinor.toString(),
+    advanceMinor: advance.toString(),
+    currency: input.currency,
+    duplicate: false,
+  };
 }
 
 // Records a confirmed payment in one transaction: allocates it to unpaid

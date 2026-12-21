@@ -202,7 +202,7 @@ export function calculateContract(
   const { days } = periodBounds(period);
   const occupied = occupiedDays(period, contract.startDate, contract.endDate);
   const rentMinor =
-    policy.proration === "daily" && occupied < days
+    (policy.proration === "daily" || contract.changeover) && occupied < days
       ? divideRounded(fullRent * BigInt(occupied), BigInt(days))
       : fullRent;
   lines.push({
@@ -213,7 +213,12 @@ export function calculateContract(
     sourceMinor: rentMinor,
     sourceCurrency: currency,
     amountMinor: rentMinor,
-    snapshot: { days: occupied, periodDays: days, proration: policy.proration },
+    snapshot: {
+      days: occupied,
+      periodDays: days,
+      proration: contract.changeover ? "daily" : policy.proration,
+      ...(contract.changeover ? { changeover: 1 } : {}),
+    },
   });
 
   const converted = (
