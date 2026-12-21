@@ -375,21 +375,15 @@ async function existingPayment(
   };
 }
 
-// Records a confirmed payment in one transaction: allocates it to unpaid
-// invoices oldest first (locked against concurrent payments), issues a
-// receipt, posts the ledger credit once and writes the audit event. A
-// resubmitted form (same request key) returns the first payment.
-export async function recordPayment(
-  db: PrismaClient,
+// The work of recordPayment inside the caller's transaction, so a payment can
+// commit together with other records.
+export async function recordPaymentIn(
+  tx: Prisma.TransactionClient,
   actorId: string | null,
   propertyIds: readonly string[],
   input: RecordPaymentInput,
 ): Promise<RecordPaymentResult | null> {
-  const previous = await existingPayment(db, input.requestKey);
-  if (previous) return previous;
   const amount = parseAmount(input.amount, input.currency);
-  try {
-    return await db.$transaction(async (tx) => {
       const scope = { tenantId: input.tenantId, propertyIds };
       const contract = await tx.contractTenant.findFirst({
         where: {
@@ -494,7 +488,24 @@ export async function recordPayment(
         currency: input.currency,
         duplicate: false,
       };
-    });
+}
+
+// Records a confirmed payment in one transaction: allocates it to unpaid
+// invoices oldest first (locked against concurrent payments), issues a
+// receipt, posts the ledger credit once and writes the audit event. A
+// resubmitted form (same request key) returns the first payment.
+export async function recordPayment(
+  db: PrismaClient,
+  actorId: string | null,
+  propertyIds: readonly string[],
+  input: RecordPaymentInput,
+): Promise<RecordPaymentResult | null> {
+  const previous = await existingPayment(db, input.requestKey);
+  if (previous) return previous;
+  try {
+    return await db.$transaction((tx) =>
+      recordPaymentIn(tx, actorId, propertyIds, input),
+    );
   } catch (error) {
     if (isUniqueViolation(error, "request_key")) {
       const first = await existingPayment(db, input.requestKey);

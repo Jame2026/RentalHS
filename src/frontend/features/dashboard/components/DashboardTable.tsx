@@ -93,7 +93,7 @@ export function DashboardTable<T extends { id: string }>({
             ))}
           </select>
         )}
-        <Link href={target} className="btn btn-ghost btn-sm text-primary">
+        <Link href={target} className="btn btn-ghost btn-sm text-primary-text">
           {t("viewAll")}
         </Link>
       </div>

@@ -207,7 +207,7 @@ export function BillingAutomationPanel({
         id="automation-title"
         className="flex items-center gap-2 text-base font-semibold khmer-safe"
       >
-        <ClockIcon aria-hidden="true" className="size-5 text-info" />
+        <ClockIcon aria-hidden="true" className="size-5 text-info-text" />
         {t("billingAutomationTitle")}
       </h2>
       <p className="text-sm text-secondary-text khmer-safe">
@@ -220,7 +220,7 @@ export function BillingAutomationPanel({
             <dd className="text-right font-medium">
               {label === t("billingAutomationStatus") ? (
                 <span
-                  className={`badge badge-sm border-0 font-semibold ${data.enabled ? "bg-[#DCFCE7] text-green-800" : "bg-[#F1F5F9] text-slate-600"}`}
+                  className={`badge badge-sm border-0 font-semibold ${data.enabled ? "bg-tint-success text-success-text" : "bg-base-200 text-secondary-text"}`}
                 >
                   {value}
                 </span>

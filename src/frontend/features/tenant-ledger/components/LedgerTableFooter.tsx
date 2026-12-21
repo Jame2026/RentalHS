@@ -16,7 +16,7 @@ export function LedgerTableFooter({ totals }: { totals: LedgerTotals }) {
     [t("ledgerTotalTransactions"), totals.count.toLocaleString("en-US")],
   ];
   return (
-    <div className="border-t border-base-300 bg-slate-50 px-4 py-3 dark:bg-base-200">
+    <div className="border-t border-base-300 bg-base-200 px-4 py-3">
       <p className="sr-only">{t("ledgerFooterTotals")}</p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3 lg:grid-cols-5">
         {items.map(([label, value]) => (

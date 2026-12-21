@@ -14,7 +14,7 @@ export function useLedgerText() {
 
 const amount = (minor: string, row: LedgerRow) =>
   minor === "0" ? (
-    <span className="text-muted-text" aria-hidden="true">
+    <span className="text-muted" aria-hidden="true">
       —
     </span>
   ) : (
@@ -28,7 +28,7 @@ function Reference({
   row: LedgerRow;
   onOpen: (row: LedgerRow) => void;
 }) {
-  if (!row.reference) return <span className="text-muted-text">—</span>;
+  if (!row.reference) return <span className="text-muted">—</span>;
   return (
     <button
       type="button"
@@ -58,7 +58,7 @@ export function LedgerTableRow({
   const t = useTranslations();
   const text = useLedgerText();
   return (
-    <tr className="hover:bg-slate-50 dark:hover:bg-base-200">
+    <tr className="hover:bg-base-200">
       <td
         className="whitespace-nowrap tabular-nums"
         title={timestamp(row.postedAt)}

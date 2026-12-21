@@ -87,6 +87,13 @@ export const plannedSections: Record<string, string> = {
   "activity-logs": "activityLogs",
 };
 
+// The deepest navigation entry that contains the open page.
+export function currentItem(pathname: string, locale: string) {
+  return navigation
+    .flatMap((group) => group.items)
+    .find((item) => isActive(pathname, locale, item.href));
+}
+
 export function isActive(pathname: string, locale: string, href: string) {
   const target = "/" + locale + href;
   return pathname === target || pathname.startsWith(target + "/");

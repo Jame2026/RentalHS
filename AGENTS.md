@@ -19,7 +19,7 @@ Read only the documents the request touches.
 | Rental operations and billing steps | [Workflow](docs/WORKFLOW.md) |
 | Local setup, commands and upgrades | [Setup](docs/setup.md) |
 | Reusable goal prompt | [Prompt](docs/PROMPT.md) |
-| History and acceptance evidence | [Changelog](docs/CHANGELOG.md), [G01 evidence](docs/g01-verification.md), [G02 evidence](docs/g02-verification.md), [G03 evidence](docs/g03-verification.md) |
+| History and acceptance evidence | [Changelog](docs/CHANGELOG.md), [G01 evidence](docs/g01-verification.md), [G02 evidence](docs/g02-verification.md), [G03 evidence](docs/g03-verification.md), [G04 evidence](docs/g04-verification.md) |
 
 ## Small tasks
 

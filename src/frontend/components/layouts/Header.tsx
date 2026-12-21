@@ -8,7 +8,7 @@ export async function Header({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="bg-base-100 border-b border-base-300">
       <div className="mx-auto max-w-6xl px-5 py-4 flex flex-wrap gap-2 items-center">
-        <BuildingOffice2Icon className="size-8 text-primary" />
+        <BuildingOffice2Icon className="size-8 text-primary-text" />
         <span className="mr-auto text-xl font-semibold">{t("brand")}</span>
         <ThemeSwitcher />
         <LanguageSwitcher />

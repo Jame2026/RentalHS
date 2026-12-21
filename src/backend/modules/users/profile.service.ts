@@ -24,6 +24,11 @@ export async function getAccountProfile(
     }),
     loadMemberships(prisma, userId),
   ]);
+  const properties = await prisma.property.findMany({
+    where: { id: { in: [...memberships.keys()] } },
+    select: { name: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  });
   const roles = new Set(memberships.values());
   const strongest = (["owner", "manager", "staff"] as const).find((role) =>
     roles.has(role),
@@ -35,6 +40,7 @@ export async function getAccountProfile(
   return {
     name: user?.name ?? "",
     email: user?.email ?? "",
+    properties: properties.map(({ name }) => name),
     roleKey,
     demo: false,
   };
@@ -43,6 +49,7 @@ export async function getAccountProfile(
 export const demoProfile: AccountProfile = {
   name: "",
   email: "",
+  properties: ["ផ្ទះជួល A"],
   roleKey: "roleOwner",
   demo: true,
 };

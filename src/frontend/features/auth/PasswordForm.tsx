@@ -2,6 +2,9 @@
 import { useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
+import { Button } from "../../components/ui/Button";
+import { FormField } from "../../components/ui/FormField";
+import { Input } from "../../components/ui/Input";
 
 export function PasswordForm({
   mode,
@@ -12,10 +15,21 @@ export function PasswordForm({
   const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [invalid, setInvalid] = useState<string[]>([]);
   const done = message === "linkSent" || message === "changed";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    // The browser checks the rules; the page shows them in its own language.
+    const wrong = [...event.currentTarget.querySelectorAll("input")].filter(
+      (input) => !input.validity.valid,
+    );
+    setInvalid(wrong.map((input) => input.name));
+    if (wrong.length) {
+      setMessage("");
+      wrong[0].focus();
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const email = data.get("email"),
       password = data.get("password");
@@ -61,41 +75,49 @@ export function PasswordForm({
     }
   }
   return (
-    <form className="grid gap-4" onSubmit={submit}>
+    <form className="grid gap-4" noValidate onSubmit={submit}>
       {!done && (
         <>
           {mode !== "reset" && (
-            <label className="grid gap-1">
-              {t("authEmail")}
-              <input
-                className="input w-full"
-                type="email"
-                name="email"
-                autoComplete="username"
-                required
-                maxLength={254}
-              />
-            </label>
+            <FormField
+              label={t("authEmail")}
+              error={invalid.includes("email") && t("fieldEmail")}
+            >
+              {(control) => (
+                <Input
+                  type="email"
+                  name="email"
+                  autoComplete="username"
+                  required
+                  maxLength={254}
+                  {...control}
+                />
+              )}
+            </FormField>
           )}
           {mode !== "sendLink" && (
-            <label className="grid gap-1">
-              {t(mode === "reset" ? "newPassword" : "authPassword")}
-              <input
-                className="input w-full"
-                type="password"
-                name="password"
-                autoComplete={
-                  mode === "reset" ? "new-password" : "current-password"
-                }
-                required
-                minLength={6}
-                maxLength={128}
-              />
-            </label>
+            <FormField
+              label={t(mode === "reset" ? "newPassword" : "authPassword")}
+              error={invalid.includes("password") && t("fieldPassword")}
+            >
+              {(control) => (
+                <Input
+                  type="password"
+                  name="password"
+                  autoComplete={
+                    mode === "reset" ? "new-password" : "current-password"
+                  }
+                  required
+                  minLength={6}
+                  maxLength={128}
+                  {...control}
+                />
+              )}
+            </FormField>
           )}
-          <button disabled={busy} className="btn btn-primary">
+          <Button type="submit" disabled={busy} className="btn-primary">
             {t(mode)}
-          </button>
+          </Button>
         </>
       )}
       <div role="status">{message && t(message)}</div>

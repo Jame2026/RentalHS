@@ -13,7 +13,7 @@ pnpm pdf:install
 pnpm dev
 ```
 
-Without a local environment file, development uses synthetic records. Open [Khmer](http://localhost:3000/km/dashboard) or [English](http://localhost:3000/en/dashboard). Demo edits reset on reload. Use the owner setup below for persistent records.
+Without a local environment file, development uses synthetic records. Open [Khmer](http://localhost:5173/km/dashboard) or [English](http://localhost:5173/en/dashboard). Demo edits reset on reload. Use the owner setup below for persistent records.
 
 ## Development checks
 
@@ -28,7 +28,7 @@ Without a local environment file, development uses synthetic records. Open [Khme
 1. Copy .env.example to .env and set DEMO_MODE=false.
 2. Set DB_HOST, DB_PORT, DB_NAME (for example `RentalHS`), DB_USER and DB_PASSWORD for a dedicated PostgreSQL database. The login must exist in PostgreSQL and have permission to create tables for migrations. Keep the password in the ignored .env file. A complete DATABASE_URL takes precedence over these fields. Follow the relevant migration steps below.
 3. Set AUTH_SECRET to a random secret generated with pnpm exec node -p "require('crypto').randomBytes(32).toString('hex')".
-4. For GitHub access, register a GitHub OAuth app with callback http://localhost:3000/api/auth/callback/github and set AUTH_GITHUB_ID and AUTH_GITHUB_SECRET. Set OWNER_GITHUB_ID to the numeric GitHub user ID of the permitted owner. Rotate AUTH_SECRET when changing owners to invalidate prior sessions.
+4. For GitHub access, register a GitHub OAuth app with callback http://localhost:5173/api/auth/callback/github and set AUTH_GITHUB_ID and AUTH_GITHUB_SECRET. Set OWNER_GITHUB_ID to the numeric GitHub user ID of the permitted owner. Rotate AUTH_SECRET when changing owners to invalidate prior sessions.
 5. Run pnpm dev and sign in. Use the actual HTTPS origin for deployed callbacks. Keep demo mode private since it allows anonymous PDF generation.
 
 PDF generation requires a Node.js host with Playwright Chromium and the regular WOFF2 files from src/frontend/fonts available at runtime. Kantumruy Pro is bundled. Aptos is optional and uses the server's installed face or a fallback when its file is absent. Run pnpm pdf:install on the host. For Linux containers install Chromium system dependencies as well.
@@ -43,7 +43,7 @@ Set AUTH_URL to the exact application origin. Configure RECOVERY_DELIVERY_URL wi
 
 ## API docs
 
-Outside production, open [Swagger UI](http://localhost:3000/api/v1/docs) for the G02 authentication endpoints. The raw OpenAPI 3.1 document is at `/api/v1/docs/openapi.json`. Production returns 404 for these routes unless `API_DOCS=true`. Set `API_DOCS=false` to turn them off everywhere.
+Outside production, open [Swagger UI](http://localhost:5173/api/v1/docs) for the G02 authentication endpoints. The raw OpenAPI 3.1 document is at `/api/v1/docs/openapi.json`. Production returns 404 for these routes unless `API_DOCS=true`. Set `API_DOCS=false` to turn them off everywhere.
 
 Open the docs on the same origin as AUTH_URL, or the Origin check rejects the account endpoints with 403. Demo mode rejects them as well. To try the disable endpoint, call `GET /api/auth/csrf`, then sign in with `POST /api/auth/callback/credentials` using that token. The browser then sends the session cookie. Use synthetic accounts only.
 

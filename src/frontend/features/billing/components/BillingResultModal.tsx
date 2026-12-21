@@ -75,11 +75,14 @@ export function BillingResultModal({
     <Modal title={title} onClose={onClose} className="max-w-lg">
       <div className="flex items-center gap-3">
         {success ? (
-          <CheckCircleIcon aria-hidden="true" className="size-8 text-success" />
+          <CheckCircleIcon
+            aria-hidden="true"
+            className="size-8 text-success-text"
+          />
         ) : (
           <ExclamationTriangleIcon
             aria-hidden="true"
-            className="size-8 text-warning"
+            className="size-8 text-warning-text"
           />
         )}
         {result.sample && (

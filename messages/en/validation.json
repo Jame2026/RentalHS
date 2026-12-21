@@ -1,4 +1,14 @@
 {
   "error": "Could not save. Check the fields and use a unique unit name.",
-  "failed": "Could not update this unit. Refresh and try again."
+  "failed": "Could not update this unit. Refresh and try again.",
+  "fieldTenant": "Enter the tenant's name.",
+  "fieldUnit": "Enter a unit name.",
+  "fieldUnitTaken": "This unit name is already in use.",
+  "fieldRent": "Enter whole dollars from 1 to 1,000,000.",
+  "fieldRoom": "Choose a room.",
+  "fieldInvoice": "Enter the invoice number.",
+  "fieldAmount": "Enter an amount greater than zero.",
+  "fieldDate": "Choose a valid date.",
+  "fieldEmail": "Enter a valid email address.",
+  "fieldPassword": "Enter 6 to 128 characters."
 }

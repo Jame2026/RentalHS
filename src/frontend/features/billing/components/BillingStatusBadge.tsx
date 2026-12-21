@@ -6,23 +6,23 @@ import type { DisplayStatus } from "../types/billing.types";
 const styles: Record<DisplayStatus, { key: string; className: string }> = {
   unbilled: {
     key: "billingStatusUnbilled",
-    className: "bg-[#FEF3C7] text-amber-800",
+    className: "bg-tint-warning text-warning-text",
   },
   billed: {
     key: "billingStatusBilled",
-    className: "bg-[#DCFCE7] text-green-800",
+    className: "bg-tint-success text-success-text",
   },
   processing: {
     key: "billingStatusProcessing",
-    className: "bg-[#DBEAFE] text-blue-800",
+    className: "bg-tint-info text-info-text",
   },
   missingReadings: {
     key: "billingStatusMissingReadings",
-    className: "bg-[#FEE2E2] text-red-800",
+    className: "bg-tint-error text-error-text",
   },
   incomplete: {
     key: "billingStatusIncomplete",
-    className: "bg-[#F1F5F9] text-slate-600",
+    className: "bg-base-200 text-secondary-text",
   },
 };
 

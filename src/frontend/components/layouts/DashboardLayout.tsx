@@ -7,6 +7,7 @@ import type {
 import { Sidebar } from "./Sidebar";
 import { MobileDrawer } from "./MobileDrawer";
 import { TopNavbar } from "./TopNavbar";
+import { SkipLink } from "./SkipLink";
 
 type Props = {
   children: ReactNode;
@@ -39,6 +40,7 @@ export function DashboardLayout({
   }
   return (
     <div className="min-h-screen bg-base-200">
+      <SkipLink />
       <aside
         className={`fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-200 lg:block ${
           collapsed ? "w-[72px]" : "w-60"
@@ -61,7 +63,11 @@ export function DashboardLayout({
           actions={actions}
           logout={logout}
         />
-        <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1600px] scroll-mt-28 p-4 outline-none sm:p-6"
+        >
           {children}
         </main>
       </div>

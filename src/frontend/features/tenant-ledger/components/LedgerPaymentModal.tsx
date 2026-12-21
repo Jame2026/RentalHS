@@ -7,6 +7,9 @@ import { currencies } from "@/shared/constants/currencies";
 import { ledgerPaymentMethods } from "@/shared/schemas/tenant-ledger.schema";
 import { localDate } from "@/shared/utils/date";
 import { Modal } from "@/frontend/components/ui/Modal";
+import { FormField } from "@/frontend/components/ui/FormField";
+import { Input } from "@/frontend/components/ui/Input";
+import { Select } from "@/frontend/components/ui/Select";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { ledgerApi, LedgerApiError } from "../api/tenant-ledger.api";
 import { ledgerKeys, useLedgerSummary } from "../hooks/useLedgerSummary";
@@ -74,7 +77,6 @@ export function LedgerPaymentModal({
   const result = mutation.data;
   const status =
     mutation.error instanceof LedgerApiError ? mutation.error.status : 0;
-  const field = "input h-10 w-full";
   return (
     <Modal title={t("ledgerPayTitle")} onClose={onClose} className="max-w-xl">
       {data && (
@@ -156,65 +158,89 @@ export function LedgerPaymentModal({
             )}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-1 text-sm">
-              {t("ledgerPayAmount")}
-              <input
-                className={`${field} tabular-nums ${errors.amount ? "input-error" : ""}`}
-                inputMode="decimal"
-                aria-invalid={!!errors.amount}
-                {...register("amount", {
-                  validate: (value) =>
-                    amountPattern[currency].test(value.trim()) &&
-                    !/^0+(\.0+)?$/.test(value.trim()),
-                })}
-              />
-            </label>
-            <label className="grid gap-1 text-sm">
-              {t("ledgerCurrency")}
-              <select className="select h-10 w-full" {...register("currency")}>
-                {currencies.map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1 text-sm">
-              {t("ledgerPayMethod")}
-              <select className="select h-10 w-full" {...register("method")}>
-                {ledgerPaymentMethods.map((method) => (
-                  <option key={method} value={method}>
-                    {capitalize(t("ledgerMethod_" + method))}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1 text-sm">
-              {t("ledgerPayDate")}
-              <input
-                type="date"
-                className={`${field} ${errors.date ? "input-error" : ""}`}
-                max={localDate()}
-                {...register("date", { required: true })}
-              />
-            </label>
-            <label className="grid gap-1 text-sm sm:col-span-2">
-              {t("ledgerPayReference")}
-              <input
-                className={field}
-                maxLength={64}
-                {...register("reference")}
-              />
-            </label>
-            <label className="grid gap-1 text-sm sm:col-span-2">
-              {t("ledgerPayNotes")}
-              <textarea
-                className="textarea w-full"
-                rows={2}
-                maxLength={500}
-                {...register("notes")}
-              />
-            </label>
+            <FormField
+              label={t("ledgerPayAmount")}
+              error={errors.amount && t("ledgerPayAmountInvalid")}
+            >
+              {(control) => (
+                <Input
+                  required
+                  className="tabular-nums"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  {...control}
+                  {...register("amount", {
+                    validate: (value) =>
+                      amountPattern[currency].test(value.trim()) &&
+                      !/^0+(\.0+)?$/.test(value.trim()),
+                  })}
+                />
+              )}
+            </FormField>
+            <FormField label={t("ledgerCurrency")}>
+              {(control) => (
+                <Select
+                  className="w-full"
+                  {...control}
+                  {...register("currency")}
+                >
+                  {currencies.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+            <FormField label={t("ledgerPayMethod")}>
+              {(control) => (
+                <Select className="w-full" {...control} {...register("method")}>
+                  {ledgerPaymentMethods.map((method) => (
+                    <option key={method} value={method}>
+                      {capitalize(t("ledgerMethod_" + method))}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+            <FormField
+              label={t("ledgerPayDate")}
+              error={errors.date && t("fieldDate")}
+            >
+              {(control) => (
+                <Input
+                  required
+                  type="date"
+                  max={localDate()}
+                  {...control}
+                  {...register("date", { required: true })}
+                />
+              )}
+            </FormField>
+            <FormField
+              className="sm:col-span-2"
+              label={t("ledgerPayReference")}
+            >
+              {(control) => (
+                <Input
+                  maxLength={64}
+                  autoComplete="off"
+                  {...control}
+                  {...register("reference")}
+                />
+              )}
+            </FormField>
+            <FormField className="sm:col-span-2" label={t("ledgerPayNotes")}>
+              {(control) => (
+                <textarea
+                  className="textarea w-full"
+                  rows={2}
+                  maxLength={500}
+                  {...control}
+                  {...register("notes")}
+                />
+              )}
+            </FormField>
           </div>
           <p className="text-xs text-secondary-text khmer-safe">
             {t("ledgerPayEvidence")}: {t("ledgerPayEvidenceSoon")}
@@ -222,7 +248,6 @@ export function LedgerPaymentModal({
           <p className="text-xs text-secondary-text khmer-safe">
             {t("ledgerPayCurrencyNote")}
           </p>
-          {errors.amount && <Alert>{t("ledgerPayAmountInvalid")}</Alert>}
           {mutation.isError && (
             <Alert>
               {status === 409

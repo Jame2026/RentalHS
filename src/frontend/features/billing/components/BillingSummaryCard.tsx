@@ -2,10 +2,10 @@ import type { NavIcon } from "@/frontend/lib/navigation";
 
 export type SummaryTone = "primary" | "info" | "success" | "error";
 const tones: Record<SummaryTone, string> = {
-  primary: "bg-tint-primary text-primary",
-  info: "bg-tint-info text-sky-600",
-  success: "bg-tint-success text-emerald-600",
-  error: "bg-tint-error text-error",
+  primary: "bg-tint-primary text-primary-text",
+  info: "bg-tint-info text-info-text",
+  success: "bg-tint-success text-success-text",
+  error: "bg-tint-error text-error-text",
 };
 
 export function BillingSummaryCard({

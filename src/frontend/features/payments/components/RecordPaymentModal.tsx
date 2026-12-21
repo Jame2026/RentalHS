@@ -11,6 +11,7 @@ import {
 } from "@/shared/schemas/payment.schema";
 import { localDate } from "@/shared/utils/date";
 import { Modal } from "@/frontend/components/ui/Modal";
+import { FormField } from "@/frontend/components/ui/FormField";
 import { Button } from "@/frontend/components/ui/Button";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -40,8 +41,6 @@ export function RecordPaymentModal({ onClose }: { onClose: () => void }) {
     },
     resolver: zodResolver(paymentEntrySchema),
   });
-  const field = (name: keyof PaymentEntry) =>
-    errors[name] ? "input-error select-error" : "";
   return (
     <Modal title={t("recordPayment")} onClose={onClose}>
       <form
@@ -49,59 +48,65 @@ export function RecordPaymentModal({ onClose }: { onClose: () => void }) {
         noValidate
         onSubmit={handleSubmit(() => setPending(true))}
       >
-        <label className="grid gap-1">
-          {t("invoiceNumber")}
-          <Input
-            className={field("invoiceNumber")}
-            maxLength={32}
-            aria-invalid={!!errors.invoiceNumber}
-            {...register("invoiceNumber")}
-          />
-        </label>
+        <FormField
+          label={t("invoiceNumber")}
+          error={errors.invoiceNumber && t("fieldInvoice")}
+        >
+          {(control) => (
+            <Input
+              required
+              maxLength={32}
+              autoComplete="off"
+              {...control}
+              {...register("invoiceNumber")}
+            />
+          )}
+        </FormField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1">
-            {t("colAmount")}
-            <Input
-              className={field("amount")}
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              aria-invalid={!!errors.amount}
-              {...register("amount", { valueAsNumber: true })}
-            />
-          </label>
-          <label className="grid gap-1">
-            {t("currency")}
-            <Select className="w-full" {...register("currency")}>
-              {currencies.map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="grid gap-1">
-            {t("colMethod")}
-            <Select className="w-full" {...register("method")}>
-              {paymentMethods.map((method) => (
-                <option key={method} value={method}>
-                  {t(methodKeys[method])}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="grid gap-1">
-            {t("colDate")}
-            <Input
-              className={field("date")}
-              type="date"
-              aria-invalid={!!errors.date}
-              {...register("date")}
-            />
-          </label>
+          <FormField
+            label={t("colAmount")}
+            error={errors.amount && t("fieldAmount")}
+          >
+            {(control) => (
+              <Input
+                required
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                {...control}
+                {...register("amount", { valueAsNumber: true })}
+              />
+            )}
+          </FormField>
+          <FormField label={t("currency")}>
+            {(control) => (
+              <Select className="w-full" {...control} {...register("currency")}>
+                {currencies.map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField label={t("colMethod")}>
+            {(control) => (
+              <Select className="w-full" {...control} {...register("method")}>
+                {paymentMethods.map((method) => (
+                  <option key={method} value={method}>
+                    {t(methodKeys[method])}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField label={t("colDate")} error={errors.date && t("fieldDate")}>
+            {(control) => (
+              <Input required type="date" {...control} {...register("date")} />
+            )}
+          </FormField>
         </div>
-        {Object.keys(errors).length > 0 && <Alert>{t("checkFields")}</Alert>}
         {pending && <Alert tone="info">{t("paymentsPending")}</Alert>}
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t("close")}</Button>

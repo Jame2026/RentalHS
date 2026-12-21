@@ -1,6 +1,6 @@
 # RHMS acceptance tests
 
-[Index](../AGENTS.md#document-index) · Related: [Goals](GOALS.md) · [Tasks](TASKS.md) · [Rules](RULES.md) · [Setup](setup.md) · [G01 evidence](g01-verification.md) · [G02 evidence](g02-verification.md) · [G03 evidence](g03-verification.md)
+[Index](../AGENTS.md#document-index) · Related: [Goals](GOALS.md) · [Tasks](TASKS.md) · [Rules](RULES.md) · [Setup](setup.md) · [G01 evidence](g01-verification.md) · [G02 evidence](g02-verification.md) · [G03 evidence](g03-verification.md) · [G04 evidence](g04-verification.md)
 
 Use Vitest for calculations and policy checks, isolated PostgreSQL for migrations and concurrent writes, and Playwright for browser journeys and PDF generation. Use synthetic records for two owners, two properties and two tenants. Freeze the clock at a Phnom Penh month boundary. Stub messaging and payment providers.
 

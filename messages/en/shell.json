@@ -44,6 +44,9 @@
   "invoiceNumber": "Invoice number",
   "currency": "Currency",
   "paymentsPending": "Payments can be saved once the payments module is available. Nothing was recorded.",
-  "checkFields": "Check the highlighted fields.",
-  "assigned": "Tenant assigned."
+  "assigned": "Tenant assigned.",
+  "skipToContent": "Skip to content",
+  "currentProperty": "Property in use",
+  "propertiesAssigned": "{count} properties",
+  "noProperty": "No property assigned"
 }

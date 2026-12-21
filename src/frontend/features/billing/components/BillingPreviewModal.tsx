@@ -89,7 +89,7 @@ export function BillingPreviewModal({
                 </div>
               </dl>
               {row.issues.length > 0 && (
-                <p className="mt-2 text-xs text-error khmer-safe">
+                <p className="mt-2 text-xs text-error-text khmer-safe">
                   {row.issues
                     .map((issue) => t("billingIssue_" + issue))
                     .join(", ")}

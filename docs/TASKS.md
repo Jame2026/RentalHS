@@ -19,7 +19,8 @@ All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a tas
 ## 03 · Bilingual interface
 
 - [ ] **G04 · Interface** — Build the responsive daisyUI shell, themes, navigation and form controls.
-  - [ ] Run the G04 acceptance check and attach evidence.
+  - [x] [G04 acceptance evidence](g04-verification.md) — Payment form completed by keyboard at 360 px and 1440 px in both languages without clipped controls.
+  - [ ] Rerun the PostgreSQL suite. It needs Docker, which was not running.
 - [ ] **G05 · Localization** — Wire next-intl, font loading, date, numeral and currency formatting.
   - [ ] Run the G05 acceptance check and attach evidence.
 

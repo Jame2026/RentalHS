@@ -71,7 +71,7 @@ export function BillableContractsTable({
       all.current.indeterminate = chosen > 0 && chosen < eligible.length;
   }, [chosen, eligible.length]);
   const head =
-    "caps bg-[#F8FAFC] px-3 py-3 text-left text-xs font-semibold text-secondary-text khmer-safe dark:bg-base-200";
+    "caps bg-base-200 px-3 py-3 text-left text-xs font-semibold text-secondary-text khmer-safe";
   const money = "px-3 py-3 text-right tabular-nums whitespace-nowrap";
   const sticky = "sticky z-[1] bg-base-100 group-hover:bg-base-200";
   return (
@@ -177,7 +177,7 @@ export function BillableContractsTable({
                       <td className={`${cell} ${sticky} left-11 px-3 py-3`}>
                         <Link
                           href={`/${locale}/tenants/${row.roomId}`}
-                          className="font-medium text-primary hover:underline khmer-safe"
+                          className="font-medium text-primary-text hover:underline khmer-safe"
                         >
                           {row.tenant || "—"}
                         </Link>

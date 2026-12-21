@@ -124,9 +124,14 @@ function meterInput(
     readings: { readingDate: Date; value: Prisma.Decimal }[];
   },
   start: Date,
+  leaseStart: Date,
 ): MeterInput {
   const [latest, before] = meter.readings;
-  const current = latest && latest.readingDate >= start ? latest : null;
+  // The reading taken on the move-in day opens the lease. Alone it shows no
+  // usage by this tenant, so the period still needs a later reading.
+  const opening = latest?.readingDate.getTime() === leaseStart.getTime();
+  const current =
+    latest && latest.readingDate >= start && !opening ? latest : null;
   const previous = current ? before : latest;
   return {
     meterId: meter.id,
@@ -165,7 +170,7 @@ export async function loadContracts(
     const utility = (kind: Utility) => ({
       meters: room.meters
         .filter((meter) => meter.utility === kind)
-        .map((meter) => meterInput(meter, start)),
+        .map((meter) => meterInput(meter, start, row.startDate)),
       rate: rates.get(property.id + ":" + kind) ?? null,
     });
     const tenant = row.tenants[0]?.tenant;

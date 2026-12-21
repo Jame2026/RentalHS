@@ -14,12 +14,53 @@ body {
   --btn-color: var(--color-payment-hover);
 }
 html[data-theme="dark"] {
-  --color-secondary-text: #94a3b8;
+  --color-secondary-text: #a8b5c7;
+  --color-muted: #a8b5c7;
+  --color-primary-text: #a5b4fc;
+  --color-success-text: #6ee7b7;
+  --color-warning-text: #fcd34d;
+  --color-error-text: #fca5a5;
+  --color-info-text: #7dd3fc;
   --color-tint-primary: rgb(79 70 229 / 0.18);
   --color-tint-success: rgb(16 185 129 / 0.16);
   --color-tint-warning: rgb(245 158 11 / 0.16);
   --color-tint-error: rgb(239 68 68 / 0.16);
+  --color-tint-info: rgb(14 165 233 / 0.16);
   --color-chart-billed: #818cf8;
+}
+/* 16 px controls match DESIGN.md and stop phones zooming in on focus. */
+.input,
+.select,
+.textarea,
+.file-input {
+  font-size: 1rem;
+}
+.input[aria-invalid="true"],
+.select[aria-invalid="true"],
+.textarea[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+/* daisyUI prints soft badges, links and outlines in the fill color. */
+.badge-soft.badge-success {
+  color: var(--color-success-text);
+}
+.badge-soft.badge-warning {
+  color: var(--color-warning-text);
+}
+.alert-soft.alert-error {
+  color: var(--color-error-text);
+}
+.alert-soft.alert-success {
+  color: var(--color-success-text);
+}
+.alert-soft.alert-info {
+  color: var(--color-info-text);
+}
+.link-primary {
+  color: var(--color-primary-text);
+}
+.btn-outline.btn-error:not(:hover, :disabled) {
+  color: var(--color-error-text);
 }
 @media (prefers-reduced-motion: reduce) {
   *,

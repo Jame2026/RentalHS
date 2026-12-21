@@ -37,7 +37,10 @@ export default async function OwnerLayout({
           actions={<RecordPaymentButton />}
           logout={
             session && (
-              <AuthButton signedIn className={dropdownItem + " text-error"} />
+              <AuthButton
+                signedIn
+                className={dropdownItem + " text-error-text"}
+              />
             )
           }
         >

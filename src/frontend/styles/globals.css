@@ -3,6 +3,8 @@
 @import "./theme.css";
 @import "./typography.css";
 @import "./print.css";
+/* dark: utilities follow the theme switch, not the operating system. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @plugin "daisyui" {
   themes:
     light --default,
@@ -30,8 +32,8 @@
   --color-success: #10b981;
   --color-success-content: #ffffff;
   --color-warning: #f59e0b;
-  --color-warning-content: #ffffff;
-  --color-error: #ef4444;
+  --color-warning-content: #0f172a;
+  --color-error: #dc2626;
   --color-error-content: #ffffff;
   --radius-selector: 0.5rem;
   --radius-field: 0.5rem;
@@ -44,11 +46,12 @@
 }
 @plugin "daisyui/theme" {
   name: "dark";
-  --color-primary: #6366f1;
+  --color-primary: #5f62ee;
   --color-primary-content: #ffffff;
   --color-success: #10b981;
   --color-warning: #f59e0b;
-  --color-error: #ef4444;
+  --color-error: #dc2626;
+  --color-error-content: #ffffff;
   --color-info: #0ea5e9;
   --radius-selector: 0.5rem;
   --radius-field: 0.5rem;

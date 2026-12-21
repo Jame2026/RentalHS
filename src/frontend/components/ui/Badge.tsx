@@ -2,10 +2,10 @@ import type { ComponentProps } from "react";
 
 export type BadgeTone = "success" | "warning" | "error" | "info" | "neutral";
 const tones: Record<BadgeTone, string> = {
-  success: "bg-tint-success text-success",
-  warning: "bg-tint-warning text-warning",
-  error: "bg-tint-error text-error",
-  info: "bg-tint-primary text-primary",
+  success: "bg-tint-success text-success-text",
+  warning: "bg-tint-warning text-warning-text",
+  error: "bg-tint-error text-error-text",
+  info: "bg-tint-primary text-primary-text",
   neutral: "bg-base-200 text-secondary-text",
 };
 

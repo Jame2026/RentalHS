@@ -4,6 +4,23 @@
 
 ## Unreleased
 
+### G04 · Interface
+
+2026-12-21
+
+- Every form now shows an error beside the field that needs fixing, in Khmer or English, through one [form field](../src/frontend/components/ui/FormField.tsx). This covers sign-in, recovery, rooms, tenants and both payment forms.
+- The [header](../src/frontend/components/layouts/HeaderContext.tsx) names the property in use and the open section. Accounts with several properties see a count. Choosing one arrives with G07.
+- Added a skip link. Closing a dialog returns focus to the button that opened it.
+- Fixed dark mode, which followed the operating system in places and left ledger totals unreadable. Status, link and helper text now reaches 4.5:1 contrast in both themes. Form controls use 16 px text.
+- Fixed the billing page overflowing at 360 px and the Maintenance icon crossing its card.
+- No migration. Stored data and balances are unchanged. To roll back, restore the previous build. See the [evidence](g04-verification.md).
+
+### Local port
+
+2026-12-21
+
+- `pnpm dev` and `pnpm start` use port 5173. Set AUTH_URL to `http://localhost:5173` and update the GitHub OAuth callback.
+
 ### Documentation layout
 
 2026-12-21

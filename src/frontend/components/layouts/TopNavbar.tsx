@@ -10,6 +10,7 @@ import type {
 import { formatDayMonthYear } from "@/shared/utils/date";
 import { LanguageSwitcher } from "../common/LanguageSwitcher";
 import { ThemeSwitcher } from "../common/ThemeSwitcher";
+import { HeaderContext } from "./HeaderContext";
 import { Dropdown, dropdownItem } from "../ui/Dropdown";
 import { EmptyState } from "../ui/EmptyState";
 import {
@@ -141,7 +142,7 @@ function ProfileMenu({
       triggerClassName="btn btn-ghost h-11 gap-2 px-1.5 sm:px-2"
       trigger={
         <>
-          <span className="grid size-8 place-items-center rounded-full bg-tint-primary text-xs font-semibold uppercase text-primary">
+          <span className="grid size-8 place-items-center rounded-full bg-tint-primary text-xs font-semibold uppercase text-primary-text">
             {initials(name) || "?"}
           </span>
           <span className="hidden text-left leading-tight xl:grid">
@@ -245,6 +246,7 @@ export function TopNavbar({
         </div>
       </div>
       {searching && <SearchForm className="px-3 pb-3 md:hidden" />}
+      <HeaderContext properties={profile.properties} />
     </header>
   );
 }

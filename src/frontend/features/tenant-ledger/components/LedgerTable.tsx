@@ -49,7 +49,7 @@ export function LedgerTable({
       <div className="hidden max-h-[70vh] overflow-auto md:block">
         <table className="table w-full min-w-[860px] table-fixed text-sm">
           <caption className="sr-only">{t("ledgerTitle")}</caption>
-          <thead className="sticky top-0 z-10 bg-slate-50 text-xs text-secondary-text dark:bg-base-200">
+          <thead className="sticky top-0 z-10 bg-base-200 text-xs text-secondary-text">
             <tr>
               {columns.map(([key, width, align]) => (
                 <th

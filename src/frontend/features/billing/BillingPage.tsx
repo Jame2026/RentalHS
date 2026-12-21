@@ -190,7 +190,7 @@ export function BillingPage(props: Props) {
   ).length;
   const busy = generate.isPending || preview.isPending;
   return (
-    <div className="grid gap-5 pb-20 lg:pb-0">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 pb-20 lg:pb-0">
       <BillingPageHeader
         period={period}
         label={label}
@@ -209,7 +209,7 @@ export function BillingPage(props: Props) {
       {props.invalidPeriod && <Alert>{t("billingInvalidPeriod")}</Alert>}
       {contracts.data?.sample && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-secondary-text">
-          <span className="badge badge-sm border-0 bg-tint-warning font-semibold text-amber-800">
+          <span className="badge badge-sm border-0 bg-tint-warning font-semibold text-warning-text">
             {t("billingSampleBadge")}
           </span>
           {t("billingSampleNote")}
@@ -277,7 +277,7 @@ export function BillingPage(props: Props) {
             emptyMessage={empty}
           />
         </div>
-        <div className="grid gap-5 lg:sticky lg:top-[84px] lg:col-span-4">
+        <div className="grid gap-5 lg:sticky lg:top-[116px] lg:col-span-4">
           <GenerateStatementsPanel
             period={period}
             periodLabel={label}

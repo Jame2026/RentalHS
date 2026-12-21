@@ -92,6 +92,7 @@ export type DashboardOverview = {
 export type AccountProfile = {
   name: string;
   email: string;
+  properties: string[]; // names the account may open
   roleKey:
     "roleAdmin" | "roleOwner" | "roleManager" | "roleStaff" | "roleMember";
   demo: boolean;

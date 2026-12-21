@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { roomSchema, type Rental } from "@/shared/schemas/room.schema";
 import { Modal } from "../../components/ui/Modal";
+import { FormField } from "../../components/ui/FormField";
 import { Input } from "../../components/ui/Input";
 import { Button } from "../../components/ui/Button";
 import { Alert } from "../../components/ui/Alert";
@@ -37,9 +38,13 @@ export function UnitForm({
     >
       <form
         className="grid gap-5"
+        noValidate
         onSubmit={handleSubmit(async (values) => {
+          if (rows.some((r) => r.unit === values.unit)) {
+            setError("unit", { type: "taken" }, { shouldFocus: true });
+            return;
+          }
           try {
-            if (rows.some((r) => r.unit === values.unit)) throw Error();
             const row: Rental = demo
               ? { ...values, id: crypto.randomUUID() }
               : await (await apiClient("/api/v1/rooms", values)).json();
@@ -53,36 +58,54 @@ export function UnitForm({
           }
         })}
       >
-        <label>
-          {t("unit")}
-          <Input
-            className="mt-2"
-            required
-            maxLength={32}
-            {...register("unit")}
-          />
-        </label>
-        <label>
-          {t("tenant")}
-          <Input
-            className="mt-2"
-            placeholder={t("optional")}
-            maxLength={80}
-            {...register("tenant")}
-          />
-        </label>
-        <label>
-          {t("income")} (USD)
-          <Input
-            className="mt-2"
-            type="number"
-            required
-            min={1}
-            max={1000000}
-            {...register("rent", { valueAsNumber: true })}
-          />
-        </label>
-        {!!Object.keys(errors).length && <Alert>{t("error")}</Alert>}
+        <FormField
+          label={t("unit")}
+          error={
+            errors.unit &&
+            t(errors.unit.type === "taken" ? "fieldUnitTaken" : "fieldUnit")
+          }
+        >
+          {(control) => (
+            <Input
+              required
+              maxLength={32}
+              autoComplete="off"
+              {...control}
+              {...register("unit")}
+            />
+          )}
+        </FormField>
+        <FormField
+          label={t("tenant")}
+          error={errors.tenant && t("fieldTenant")}
+        >
+          {(control) => (
+            <Input
+              placeholder={t("optional")}
+              maxLength={80}
+              autoComplete="off"
+              {...control}
+              {...register("tenant")}
+            />
+          )}
+        </FormField>
+        <FormField
+          label={`${t("income")} (USD)`}
+          error={errors.rent && t("fieldRent")}
+        >
+          {(control) => (
+            <Input
+              type="number"
+              inputMode="numeric"
+              required
+              min={1}
+              max={1000000}
+              {...control}
+              {...register("rent", { valueAsNumber: true })}
+            />
+          )}
+        </FormField>
+        {errors.root && <Alert>{t("error")}</Alert>}
         <div className="flex justify-end gap-3">
           <Button disabled={isSubmitting} onClick={onClose}>
             {t("cancel")}

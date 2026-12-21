@@ -47,18 +47,18 @@ export function BillingPeriodFilter({
       className="panel flex min-h-[100px] flex-wrap items-end gap-4 p-5"
       aria-describedby={invalid ? "billing-period-error" : undefined}
     >
-      <fieldset className="grid gap-1.5">
+      <fieldset className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1.5">
         <legend className="mb-1.5 text-sm font-medium khmer-safe">
           {t("billingPeriod")}
         </legend>
         <div className="flex items-center gap-2">
           <CalendarDaysIcon
             aria-hidden="true"
-            className="size-5 text-secondary-text"
+            className="size-5 shrink-0 text-secondary-text"
           />
           <select
             aria-label={t("billingMonth")}
-            className={field + " w-40"}
+            className={field + " w-40 min-w-0 shrink"}
             value={month}
             onChange={(event) => setMonth(event.target.value)}
           >
@@ -70,7 +70,7 @@ export function BillingPeriodFilter({
           </select>
           <select
             aria-label={t("billingYear")}
-            className={field + " w-28"}
+            className={field + " w-28 min-w-0 shrink"}
             value={year}
             onChange={(event) => setYear(event.target.value)}
           >
@@ -111,7 +111,7 @@ export function BillingPeriodFilter({
         <p
           id="billing-period-error"
           role="alert"
-          className="w-full text-sm text-error"
+          className="w-full text-sm text-error-text"
         >
           {t("billingInvalidPeriod")}
         </p>

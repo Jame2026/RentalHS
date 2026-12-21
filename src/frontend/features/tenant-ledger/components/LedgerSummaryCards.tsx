@@ -11,9 +11,9 @@ import { LedgerBalanceStatus } from "./LedgerBalanceStatus";
 import { LedgerSummaryCard } from "./LedgerSummaryCard";
 
 const endingIcon = {
-  outstanding: "bg-red-50 text-red-600",
-  settled: "bg-tint-success text-emerald-600",
-  credit: "bg-blue-50 text-blue-600",
+  outstanding: "bg-tint-error text-error-text",
+  settled: "bg-tint-success text-success-text",
+  credit: "bg-tint-info text-info-text",
 } as const;
 
 export function LedgerSummaryCards({
@@ -36,7 +36,7 @@ export function LedgerSummaryCards({
     >
       <LedgerSummaryCard
         icon={DocumentTextIcon}
-        iconClass="bg-tint-info text-sky-600"
+        iconClass="bg-tint-info text-info-text"
         label={t("ledgerTotalDebits")}
         value={money(totals?.debitMinor ?? "0")}
         note={muted(t("ledgerInRange"))}
@@ -44,7 +44,7 @@ export function LedgerSummaryCards({
       />
       <LedgerSummaryCard
         icon={BanknotesIcon}
-        iconClass="bg-tint-success text-emerald-600"
+        iconClass="bg-tint-success text-success-text"
         label={t("ledgerTotalCredits")}
         value={money(totals?.creditMinor ?? "0")}
         note={

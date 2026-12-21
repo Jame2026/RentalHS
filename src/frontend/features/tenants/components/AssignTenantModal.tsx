@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { tenantAssignmentSchema } from "@/shared/schemas/tenant.schema";
 import { Modal } from "@/frontend/components/ui/Modal";
+import { FormField } from "@/frontend/components/ui/FormField";
 import { Button } from "@/frontend/components/ui/Button";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -41,27 +42,34 @@ export function AssignTenantModal({
     resolver: zodResolver(tenantAssignmentSchema),
   });
   const room = (
-    <label className="grid gap-1" key="room">
-      {t("unit")}
-      <Select className="w-full" aria-invalid={!!errors.id} {...register("id")}>
-        {vacant.map((row) => (
-          <option key={row.id} value={row.id}>
-            {row.unit}
-          </option>
-        ))}
-      </Select>
-    </label>
+    <FormField key="room" label={t("unit")} error={errors.id && t("fieldRoom")}>
+      {(control) => (
+        <Select className="w-full" {...control} {...register("id")}>
+          {vacant.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.unit}
+            </option>
+          ))}
+        </Select>
+      )}
+    </FormField>
   );
   const tenant = (
-    <label className="grid gap-1" key="tenant">
-      {t("tenant")}
-      <Input
-        maxLength={80}
-        autoComplete="off"
-        aria-invalid={!!errors.tenant}
-        {...register("tenant")}
-      />
-    </label>
+    <FormField
+      key="tenant"
+      label={t("tenant")}
+      error={errors.tenant && t("fieldTenant")}
+    >
+      {(control) => (
+        <Input
+          required
+          maxLength={80}
+          autoComplete="off"
+          {...control}
+          {...register("tenant")}
+        />
+      )}
+    </FormField>
   );
   return (
     <Modal
@@ -86,7 +94,6 @@ export function AssignTenantModal({
         >
           {mode === "tenant" ? [tenant, room] : [room, tenant]}
           {errors.root && <Alert>{t("failed")}</Alert>}
-          {(errors.id || errors.tenant) && <Alert>{t("checkFields")}</Alert>}
           <div className="flex justify-end gap-2">
             <Button onClick={onClose}>{t("cancel")}</Button>
             <Button

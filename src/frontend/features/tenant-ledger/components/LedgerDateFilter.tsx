@@ -127,7 +127,7 @@ export function LedgerDateFilter({
         </div>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-error khmer-safe">
+        <p role="alert" className="text-sm text-error-text khmer-safe">
           {error === "range" ? t("ledgerInvalidRange") : t("ledgerInvalidDate")}
         </p>
       )}

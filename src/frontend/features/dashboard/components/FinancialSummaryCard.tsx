@@ -2,10 +2,10 @@ import type { NavIcon } from "@/frontend/lib/navigation";
 
 export type Tone = "primary" | "success" | "warning" | "error";
 const tones: Record<Tone, string> = {
-  primary: "bg-tint-primary text-primary",
-  success: "bg-tint-success text-success",
-  warning: "bg-tint-warning text-warning",
-  error: "bg-tint-error text-error",
+  primary: "bg-tint-primary text-primary-text",
+  success: "bg-tint-success text-success-text",
+  warning: "bg-tint-warning text-warning-text",
+  error: "bg-tint-error text-error-text",
 };
 
 export function FinancialSummaryCard({
