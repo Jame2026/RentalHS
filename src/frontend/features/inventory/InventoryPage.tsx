@@ -20,7 +20,13 @@ import {
   errorMessageKey,
   restoreInventoryItem,
 } from "./api/inventory.api";
+import type { AssetRow } from "@/shared/types/asset.types";
 import { AdjustStockModal } from "./components/AdjustStockModal";
+import {
+  AssetFormModal,
+  type AssetRoomOption,
+} from "./components/AssetFormModal";
+import { AssetsPanel } from "./components/AssetsPanel";
 import { BuyStockModal } from "./components/BuyStockModal";
 import {
   InventoryFilters,
@@ -33,6 +39,7 @@ import { UseStockModal } from "./components/UseStockModal";
 
 type Dialog =
   | { kind: "create" }
+  | { kind: "createAsset" }
   | { kind: "edit"; item: InventoryRow }
   | { kind: "buy"; item: InventoryRow }
   | { kind: "use"; item: InventoryRow }
@@ -43,9 +50,13 @@ type Dialog =
 export function InventoryPage({
   list,
   filters,
+  assetRooms = [],
+  assets = [],
 }: {
   list: InventoryList;
   filters: InventoryFilterValues;
+  assetRooms?: AssetRoomOption[];
+  assets?: AssetRow[];
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -129,16 +140,28 @@ export function InventoryPage({
               </Link>
             )}
             {canAdd && (
-              <Button
-                className="btn-primary"
-                onClick={() => {
-                  setNotice("");
-                  setDialog({ kind: "create" });
-                }}
-              >
-                <PlusIcon aria-hidden="true" className="size-4" />
-                {t("invAddItem")}
-              </Button>
+              <>
+                <Button
+                  className="btn-outline"
+                  onClick={() => {
+                    setNotice("");
+                    setDialog({ kind: "createAsset" });
+                  }}
+                >
+                  <PlusIcon aria-hidden="true" className="size-4" />
+                  {t("assetAdd")}
+                </Button>
+                <Button
+                  className="btn-primary"
+                  onClick={() => {
+                    setNotice("");
+                    setDialog({ kind: "create" });
+                  }}
+                >
+                  <PlusIcon aria-hidden="true" className="size-4" />
+                  {t("invAddItem")}
+                </Button>
+              </>
             )}
           </div>
         }
@@ -240,6 +263,16 @@ export function InventoryPage({
         )}
       </section>
 
+      <AssetsPanel
+        assets={assets}
+        rooms={assetRooms}
+        canManage={canAdd}
+        onChanged={(noticeKey) => {
+          setNotice(t(noticeKey));
+          startTransition(() => router.refresh());
+        }}
+      />
+
       {dialog?.kind === "create" && (
         <ItemFormModal
           item={null}
@@ -247,6 +280,19 @@ export function InventoryPage({
           categories={list.categories}
           onClose={close}
           onSaved={saved}
+        />
+      )}
+      {dialog?.kind === "createAsset" && (
+        <AssetFormModal
+          properties={list.managed}
+          rooms={assetRooms}
+          onClose={close}
+          onSaved={(noticeKey) => {
+            setDialog(null);
+            setActionError("");
+            setNotice(t(noticeKey));
+            startTransition(() => router.refresh());
+          }}
         />
       )}
       {dialog?.kind === "edit" && (

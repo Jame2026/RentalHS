@@ -1,11 +1,9 @@
+import { readApi } from "@/frontend/lib/server-api";
+import type { Rental } from "@/shared/schemas/room.schema";
+import type { TenantPerson } from "@/shared/types/tenant-profile.types";
+import type { RegistrationRoom } from "@/shared/types/tenant-registration.types";
 import { notFound } from "next/navigation";
 import { TenantRegistrationPage } from "@/frontend/features/tenants/TenantRegistrationPage";
-import { getOwnerRentals } from "@/backend/modules/dashboard";
-import {
-  getRegistrationProperties,
-  getRegistrationRooms,
-  getUnassignedTenant,
-} from "@/backend/modules/tenants";
 
 export default async function Page({
   searchParams,
@@ -13,12 +11,13 @@ export default async function Page({
   searchParams: Promise<{ tenant?: string }>;
 }) {
   const { tenant: id } = await searchParams;
-  // First, because it sends signed-out users to the login page.
-  const initial = await getOwnerRentals();
-  const [rooms, properties, tenant] = await Promise.all([
-    getRegistrationRooms(),
-    getRegistrationProperties(),
-    id ? getUnassignedTenant(String(id)) : null,
+  const [initial, { rooms, properties, tenant }] = await Promise.all([
+    readApi<Rental[]>("rentals"),
+    readApi<{
+      rooms: RegistrationRoom[];
+      properties: { id: string; name: string }[];
+      tenant: TenantPerson | null;
+    }>("tenant-registration", { tenant: id ? String(id) : undefined }),
   ]);
   if (id && !tenant) notFound();
   return (

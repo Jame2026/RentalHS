@@ -1,10 +1,4 @@
-import type {
-  AutomationView,
-  BillingCapabilities,
-  BillingContractsResponse,
-  BillingProperty,
-  BillingSummary,
-} from "@/shared/types/billing.types";
+import type { BillingPageData } from "@/shared/types/billing.types";
 import type { BillingQuery } from "@/shared/schemas/billing.schema";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
@@ -16,18 +10,6 @@ import {
   getBillingSummary,
   listBillableContracts,
 } from "./billing.service";
-
-export type BillingPageData =
-  | { state: "denied" }
-  | { state: "notFound" }
-  | {
-      state: "ready";
-      properties: BillingProperty[];
-      capabilities: BillingCapabilities;
-      contracts: BillingContractsResponse;
-      summary: BillingSummary;
-      automation: AutomationView;
-    };
 
 // Initial data for the billing page, so the first paint needs no client fetch.
 export async function getBillingPage(

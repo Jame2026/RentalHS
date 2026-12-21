@@ -1,14 +1,48 @@
+import Dashboard from "../dashboard/screen";
+import Rooms from "../rooms/screen";
+import Tenants from "../tenants/screen";
+import Invoices from "../invoices/screen";
+import Properties from "../properties/screen";
+import Contracts from "../contracts/screen";
+import Deposits from "../deposits/screen";
+import Expenses from "../expenses/screen";
+import Billing from "../billing/screen";
+import Inventory from "../inventory/screen";
 import { notFound } from "next/navigation";
 import { SectionPlaceholder } from "@/frontend/components/common/SectionPlaceholder";
 import { plannedSections } from "@/frontend/lib/navigation";
 
-// Navigation entries whose modules arrive in later goals.
+// One compiled route for sidebar sections. Nested record URLs keep their own pages.
 export default async function Page({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
   params: Promise<{ section: string }>;
 }) {
   const { section } = await params;
+  switch (section) {
+    case "dashboard":
+      return <Dashboard />;
+    case "rooms":
+      return <Rooms searchParams={searchParams} />;
+    case "tenants":
+      return <Tenants searchParams={searchParams} />;
+    case "invoices":
+      return <Invoices />;
+    case "properties":
+      return <Properties searchParams={searchParams} />;
+    case "contracts":
+      return <Contracts searchParams={searchParams} />;
+    case "deposits":
+      return <Deposits searchParams={searchParams} />;
+    case "expenses":
+      return <Expenses searchParams={searchParams} />;
+    case "billing":
+      return <Billing searchParams={searchParams} />;
+    case "inventory":
+      return <Inventory searchParams={searchParams} />;
+  }
   if (!Object.hasOwn(plannedSections, section)) notFound();
   return <SectionPlaceholder section={plannedSections[section]} />;
 }

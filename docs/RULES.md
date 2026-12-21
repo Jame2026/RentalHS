@@ -8,6 +8,7 @@
 - Use Server Components by default. Keep browser interactions in small Client Components. Keep Prisma, secrets and private storage behind server-only modules.
 - Register Express endpoints in `src/backend/server/routes.ts` relative to the `/api` mount. Use `adapt()` for Web Request/Response handlers. Keep HTTP translation in handlers, policy and business rules in services, and scoped database operations in repositories.
 - Use same-origin paths such as `/api/v1/tenants` in browser clients. Keep the Express origin in server configuration.
+- Use `readApi` in Server Components. Keep imports from `src/backend` out of `src/app` and `src/frontend`. Share browser-safe types, schemas and constants through `src/shared`.
 - Use Tailwind CSS, daisyUI and Heroicons. Supply both translation keys with every visible label, validation error and document field.
 
 ## Data integrity

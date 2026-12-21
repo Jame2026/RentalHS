@@ -174,3 +174,14 @@ export type AutomationView = {
   lastRun: { at: string; result: string } | null;
   nextRun: string | null;
 };
+export type BillingPageData =
+  | { state: "denied" }
+  | { state: "notFound" }
+  | {
+      state: "ready";
+      properties: BillingProperty[];
+      capabilities: BillingCapabilities;
+      contracts: BillingContractsResponse;
+      summary: BillingSummary;
+      automation: AutomationView;
+    };

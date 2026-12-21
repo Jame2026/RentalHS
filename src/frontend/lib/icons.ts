@@ -50,6 +50,7 @@ export {
   PresentationChartLineIcon,
   ShieldCheckIcon,
   SunIcon,
+  TrashIcon,
   UserCircleIcon,
   UserGroupIcon,
   UserPlusIcon,

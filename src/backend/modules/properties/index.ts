@@ -1,3 +1,4 @@
+import { oncePerRequest } from "../../server/request-context";
 import { z } from "zod";
 import {
   propertyFileSchema,
@@ -20,11 +21,13 @@ import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
 import { requireAuth } from "../../guards/require-auth";
+import type { Principal } from "../../auth/roles";
 import { readJson } from "../../lib/response";
 import { startDueRenewals } from "../contracts/contract.rollover";
 import {
   archiveProperty,
   createProperty,
+  deleteProperty,
   restoreProperty,
   updateProperty,
 } from "./property.actions";
@@ -43,6 +46,13 @@ import { samplePropertyDetail, samplePropertyRow } from "./property.sample";
 
 type Context = { params: Promise<{ id: string }> };
 
+// List and export data share one authorization and renewal check per request.
+const preparePropertyList = oncePerRequest(async () => {
+  const actor = await requireAuth();
+  await startDueRenewals(prisma);
+  return actor;
+});
+
 // Everyone signed in may open the list; it shows only their properties.
 export async function getProperties(archived: boolean): Promise<PropertyList> {
   if (application.demo)
@@ -52,8 +62,7 @@ export async function getProperties(archived: boolean): Promise<PropertyList> {
       canCreate: true,
       sample: true,
     };
-  const actor = await requireAuth();
-  await startDueRenewals(prisma);
+  const actor = await preparePropertyList();
   return {
     rows: await listProperties(
       prisma,
@@ -76,8 +85,7 @@ export async function getPropertyExportRecords(
       ? [{ id: sample.id, canBill: true, values: sample.profile }]
       : [];
   }
-  const actor = await requireAuth();
-  await startDueRenewals(prisma);
+  const actor = await preparePropertyList();
   return listPropertyExportRecords(
     prisma,
     permittedProperties(actor, "properties:read"),
@@ -87,19 +95,24 @@ export async function getPropertyExportRecords(
 }
 
 // A property outside the user's own is reported as absent.
-export async function getProperty(
+async function resolveProperty(
   id: string,
   query: PropertyRoomsQuery,
+  actor: Principal | null,
 ): Promise<PropertyDetail> {
-  const found = application.demo
-    ? samplePropertyDetail(id, query)
-    : await loadProperty(id, query);
+  const found =
+    actor === null
+      ? samplePropertyDetail(id, query)
+      : await loadProperty(id, query, actor);
   if (!found) throw new AppError("NOT_FOUND");
   return found;
 }
 
-async function loadProperty(id: string, query: PropertyRoomsQuery) {
-  const actor = await requireAuth();
+async function loadProperty(
+  id: string,
+  query: PropertyRoomsQuery,
+  actor: Principal,
+) {
   const scope = (permission: Permission) =>
     permittedProperties(actor, permission);
   await startDueRenewals(prisma);
@@ -143,11 +156,12 @@ export const readProperties = (request: Request) =>
 
 export const readProperty = (request: Request, { params }: Context) =>
   handleRequest(async () => {
-    if (!application.demo) await requireAuth();
+    const actor = application.demo ? null : await requireAuth();
     return json(
-      await getProperty(
+      await resolveProperty(
         (await params).id,
         parse(propertyRoomsSchema, query(request)),
+        actor,
       ),
     );
   });
@@ -225,6 +239,14 @@ export const postRestore = (_request: Request, { params }: Context) =>
     const { id } = await params;
     return change("properties:manage", id, (actor) =>
       restoreProperty(prisma, actor, id),
+    );
+  });
+
+export const removeProperty = (_request: Request, { params }: Context) =>
+  handleRequest(async () => {
+    const { id } = await params;
+    return change("properties:manage", id, (actor) =>
+      deleteProperty(prisma, actor, id),
     );
   });
 

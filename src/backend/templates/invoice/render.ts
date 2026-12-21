@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "../../lib/translations";
 import type { Rental } from "@/shared/schemas/room.schema";
 import { formatLedgerMoney } from "@/shared/utils/ledger-text";
 import { application } from "../../config/application";
@@ -19,7 +19,7 @@ export async function renderLines(
   lines: string[],
   payment: PaymentBlock | null = null,
 ) {
-  const locale = await getLocale();
+  const locale = getLocale();
   const khmer = await readFile(
     "src/frontend/fonts/kantumruy-pro/KantumruyPro-Regular.woff2",
     "base64",
@@ -42,21 +42,21 @@ export async function renderLines(
     </style><body></body>`);
     await page.evaluate(
       async ([items, payment]) => {
-        const add = (parent: HTMLElement, line: string) => {
+        // Keep this browser callback self-contained when tsx transpiles it.
+        for (const [index, line] of items.entries()) {
           const p = document.createElement("p");
           p.textContent = line;
-          parent.append(p);
-          return p;
-        };
-        items.forEach((line, index) => {
-          const p = add(document.body, line);
           if (index === items.length - 1) p.className = "total";
-        });
+          document.body.append(p);
+        }
         if (payment) {
           const section = document.createElement("section");
           document.body.append(section);
-          for (const line of [payment.title, ...payment.lines])
-            add(section, line);
+          for (const line of [payment.title, ...payment.lines]) {
+            const p = document.createElement("p");
+            p.textContent = line;
+            section.append(p);
+          }
           if (payment.image) {
             const image = new Image();
             image.src = payment.image;
@@ -79,7 +79,7 @@ export async function renderInvoice(
   row: Pick<Rental, "unit" | "tenant" | "rentMinor" | "currency">,
 ) {
   const t = await getTranslations();
-  const locale = await getLocale();
+  const locale = getLocale();
   const month = new Intl.DateTimeFormat(locale, {
     month: "long",
     year: "numeric",

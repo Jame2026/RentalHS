@@ -14,7 +14,7 @@ export function TenantFilters({ query, status, onQuery, onStatus }: Props) {
     <div className="flex flex-wrap gap-2 sm:flex-nowrap">
       <SearchBar value={query} onChange={onQuery} />
       <Select
-        className="w-auto"
+        className="w-auto min-w-40 shrink-0"
         aria-label={t("status")}
         value={status}
         onChange={(e) => onStatus(e.target.value)}

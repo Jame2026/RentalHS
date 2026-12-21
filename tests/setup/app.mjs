@@ -7,19 +7,13 @@ export async function startApp(url, port, env = {}) {
   const origin = "http://127.0.0.1:" + port;
   const server = spawn(
     process.execPath,
-    [
-      "node_modules/next/dist/bin/next",
-      "start",
-      "-H",
-      "127.0.0.1",
-      "-p",
-      String(port),
-    ],
+    ["--import", "tsx", "tests/setup/server.ts", String(port)],
     {
       windowsHide: true,
       stdio: "inherit",
       env: {
         ...process.env,
+        NODE_ENV: "production",
         DATABASE_URL: url,
         DEMO_MODE: "false",
         AUTH_URL: origin,

@@ -70,12 +70,15 @@ export async function unassignedTenants(
 ): Promise<UnassignedTenant[]> {
   const rows = await db.tenant.findMany({
     where: unassigned(propertyIds),
+    select: { id: true, name: true, phone: true, photoKey: true },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
-  return rows.map((row) => {
-    const { tenantId, name, phone, hasPhoto } = toPerson(row);
-    return { tenantId, name, phone, hasPhoto };
-  });
+  return rows.map(({ id, name, phone, photoKey }) => ({
+    tenantId: id,
+    name,
+    phone: phone ?? "",
+    hasPhoto: !!photoKey,
+  }));
 }
 
 export async function findUnassigned(

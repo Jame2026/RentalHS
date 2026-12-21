@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
-import { getTranslations } from "next-intl/server";
+import { getTranslations } from "../../lib/translations";
 import type { Locale } from "@/shared/constants/locales";
 import {
   describeEntry,

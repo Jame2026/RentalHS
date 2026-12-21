@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { registerViewRoutes } from "./view-routes";
 import { handleRequest } from "../errors/error-handler";
 import { handlers as authHandlers } from "../modules/auth";
 import {
@@ -73,6 +74,13 @@ import {
 import { generateInvoice } from "../modules/invoices";
 import { getInvoicePdf } from "../modules/invoices/invoice.pdf";
 import {
+  deleteAsset,
+  patchAsset,
+  postAsset,
+  postAssetTransfer,
+  readPropertyAssets,
+} from "../modules/assets";
+import {
   deleteFile,
   patchProperty,
   postArchive as postPropertyArchive,
@@ -82,6 +90,7 @@ import {
   readFile,
   readProperties,
   readProperty,
+  removeProperty,
 } from "../modules/properties";
 import { patchMaintenance, postRoom, readRoom } from "../modules/rooms";
 import {
@@ -106,6 +115,7 @@ import { adapt } from "./web-adapter";
 
 export function createApiRouter(): Router {
   const router = Router();
+  registerViewRoutes(router);
 
   router.get("/health", (_req, res) => {
     res.json({ status: "ok" });
@@ -225,11 +235,19 @@ export function createApiRouter(): Router {
   router.post("/v1/properties", adapt(postProperty));
   router.get("/v1/properties/:id", adapt(readProperty));
   router.patch("/v1/properties/:id", adapt(patchProperty));
+  router.delete("/v1/properties/:id", adapt(removeProperty));
   router.post("/v1/properties/:id/archive", adapt(postPropertyArchive));
   router.post("/v1/properties/:id/restore", adapt(postPropertyRestore));
   router.post("/v1/properties/:id/files", adapt(postFile));
   router.get("/v1/properties/:id/files/:fileId", adapt(readFile));
   router.delete("/v1/properties/:id/files/:fileId", adapt(deleteFile));
+
+  // v1: Assets (Physical Equipment & Furniture)
+  router.get("/v1/properties/:propertyId/assets", adapt(readPropertyAssets));
+  router.post("/v1/assets", adapt(postAsset));
+  router.patch("/v1/assets/:id", adapt(patchAsset));
+  router.delete("/v1/assets/:id", adapt(deleteAsset));
+  router.post("/v1/assets/:id/transfer", adapt(postAssetTransfer));
 
   // v1: Rooms
   router.get(

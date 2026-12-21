@@ -1,7 +1,7 @@
+import { readApi, ApiReadError } from "@/frontend/lib/server-api";
+import type { InventoryDetail } from "@/shared/types/inventory.types";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { AppError } from "@/backend/errors/app-error";
-import { getInventoryItem } from "@/backend/modules/inventory";
 import { historyQuerySchema } from "@/shared/schemas/inventory.schema";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { InventoryDetailPage } from "@/frontend/features/inventory/InventoryDetailPage";
@@ -22,15 +22,19 @@ export default async function Page({
     movement: pick("movement"),
   });
   const query = parsed.success ? parsed.data : historyQuerySchema.parse({});
+  let item: InventoryDetail;
   try {
-    const item = await getInventoryItem(id, query);
-    return <InventoryDetailPage item={item} />;
+    item = await readApi<InventoryDetail>(
+      `inventory/${encodeURIComponent(id)}`,
+      query,
+    );
   } catch (error) {
-    if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
-    if (error instanceof AppError && error.code === "FORBIDDEN") {
+    if (error instanceof ApiReadError && error.code === "NOT_FOUND") notFound();
+    if (error instanceof ApiReadError && error.code === "FORBIDDEN") {
       const t = await getTranslations();
       return <Alert>{t("invDenied")}</Alert>;
     }
     throw error;
   }
+  return <InventoryDetailPage item={item} />;
 }

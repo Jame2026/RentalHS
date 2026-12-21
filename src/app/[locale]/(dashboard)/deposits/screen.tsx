@@ -1,6 +1,6 @@
+import { readApi, ApiReadError } from "@/frontend/lib/server-api";
+import type { DepositList } from "@/shared/types/deposit.types";
 import { getTranslations } from "next-intl/server";
-import { AppError } from "@/backend/errors/app-error";
-import { getDeposits } from "@/backend/modules/deposits";
 import {
   depositQuerySchema,
   type DepositQuery,
@@ -36,9 +36,10 @@ export default async function Page({
 
 async function load(query: DepositQuery) {
   try {
-    return await getDeposits(query);
+    return await readApi<DepositList>("deposits", query);
   } catch (error) {
-    if (error instanceof AppError && error.code === "FORBIDDEN") return null;
+    if (error instanceof ApiReadError && error.code === "FORBIDDEN")
+      return null;
     throw error;
   }
 }

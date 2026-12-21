@@ -1,18 +1,19 @@
-import { signIn, signOut } from "@/backend/modules/auth";
-import { getTranslations, getLocale } from "next-intl/server";
-export async function AuthButton({
+"use client";
+import { signIn, signOut } from "next-auth/react";
+import { useTranslations, useLocale } from "next-intl";
+export function AuthButton({
   signedIn = false,
   className,
 }: {
   signedIn?: boolean;
   className?: string;
 }) {
-  const locale = await getLocale();
-  const t = await getTranslations();
+  const locale = useLocale();
+  const t = useTranslations();
   return (
     <form
-      action={async () => {
-        "use server";
+      onSubmit={async (event) => {
+        event.preventDefault();
         if (signedIn) await signOut({ redirectTo: `/${locale}/login` });
         else await signIn("github", { redirectTo: `/${locale}/dashboard` });
       }}

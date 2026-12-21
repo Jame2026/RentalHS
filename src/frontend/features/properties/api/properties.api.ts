@@ -45,6 +45,11 @@ export const propertiesApi = {
     `${url(id)}/files/${encodeURIComponent(fileId)}`,
   archive: (id: string) => send(url(id) + "/archive", {}),
   restore: (id: string) => send(url(id) + "/restore", {}),
+  remove: async (id: string) => {
+    const response = await fetch(url(id), { method: "DELETE" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return (await response.json()) as PropertyActionResult;
+  },
   maintenance: (roomId: string, maintenance: boolean) =>
     send(
       `/api/v1/rooms/${encodeURIComponent(roomId)}/maintenance`,

@@ -1,6 +1,8 @@
+import { readApi, ApiReadError } from "@/frontend/lib/server-api";
+import type { InventoryList } from "@/shared/types/inventory.types";
+import type { AssetRow } from "@/shared/types/asset.types";
+import type { AssetRoomOption } from "@/frontend/features/inventory/components/AssetFormModal";
 import { getTranslations } from "next-intl/server";
-import { AppError } from "@/backend/errors/app-error";
-import { getInventory } from "@/backend/modules/inventory";
 import {
   inventoryQuerySchema,
   type InventoryQuery,
@@ -25,14 +27,17 @@ export default async function Page({
     page: pick("page"),
   });
   const query = parsed.success ? parsed.data : inventoryQuerySchema.parse({});
-  const list = await load(query);
-  if (!list) {
+  const data = await load(query);
+  if (!data) {
     const t = await getTranslations();
     return <Alert>{t("invDenied")}</Alert>;
   }
+  const { list, assetRooms, assets } = data;
   return (
     <InventoryPage
       list={list}
+      assetRooms={assetRooms}
+      assets={assets}
       filters={{
         q: query.q,
         category: query.category ?? "",
@@ -46,9 +51,14 @@ export default async function Page({
 
 async function load(query: InventoryQuery) {
   try {
-    return await getInventory(query);
+    return await readApi<{
+      list: InventoryList;
+      assetRooms: AssetRoomOption[];
+      assets: AssetRow[];
+    }>("inventory-view", query);
   } catch (error) {
-    if (error instanceof AppError && error.code === "FORBIDDEN") return null;
+    if (error instanceof ApiReadError && error.code === "FORBIDDEN")
+      return null;
     throw error;
   }
 }

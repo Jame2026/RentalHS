@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -14,9 +15,15 @@ import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
 import { DataTable } from "@/frontend/components/ui/DataTable";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
+import { SearchBar } from "@/frontend/components/common/SearchBar";
 import { PlusIcon } from "@/frontend/lib/icons";
 import { PropertyStatusBadge } from "./components/PropertyStatusBadge";
-import { PropertyForm } from "./components/PropertyForm";
+
+const PropertyForm = dynamic(() =>
+  import("./components/PropertyForm").then((m) => m.PropertyForm),
+);
+
+let detailWarmed = false;
 
 export function PropertiesPage({
   list,
@@ -30,7 +37,33 @@ export function PropertiesPage({
   const router = useRouter();
   const [adding, setAdding] = useState<PropertyInput | true | false>(false);
   const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const rows = term
+    ? list.rows.filter((row) =>
+        [row.code, row.name, row.address, t("propType_" + row.type)].some(
+          (value) => value.toLowerCase().includes(term),
+        ),
+      )
+    : list.rows;
   const base = `/${locale}/properties`;
+  useEffect(() => {
+    if (
+      process.env.NODE_ENV !== "development" ||
+      !list.rows.length ||
+      detailWarmed
+    )
+      return;
+    // All records share the same [id] route. Compile it without sending a real ID or session.
+    detailWarmed = true;
+    void fetch(`${base}/demo`, {
+      method: "HEAD",
+      credentials: "omit",
+      redirect: "manual",
+    }).catch(() => {
+      detailWarmed = false;
+    });
+  }, [base, list.rows.length]);
   const tabs = [
     { label: "propActive", href: base, current: !list.archived },
     {
@@ -66,20 +99,25 @@ export function PropertiesPage({
       {list.sample && <Alert tone="info">{t("propSample")}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       <section className="panel min-w-0 overflow-hidden">
-        <nav aria-label={t("status")} className="flex gap-2 p-4">
-          {tabs.map(({ label, href, current }) => (
-            <Link
-              key={label}
-              href={href}
-              aria-current={current ? "page" : undefined}
-              className={`btn btn-sm ${current ? "btn-primary" : "border-base-300 bg-base-100"}`}
-            >
-              {t(label)}
-            </Link>
-          ))}
-        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <nav aria-label={t("status")} className="flex gap-2">
+            {tabs.map(({ label, href, current }) => (
+              <Link
+                key={label}
+                href={href}
+                aria-current={current ? "page" : undefined}
+                className={`btn btn-sm ${current ? "btn-primary" : "border-base-300 bg-base-100"}`}
+              >
+                {t(label)}
+              </Link>
+            ))}
+          </nav>
+          <div className="w-full sm:w-64">
+            <SearchBar value={query} onChange={setQuery} />
+          </div>
+        </div>
         <div className="border-t border-base-300">
-          {list.rows.length ? (
+          {rows.length ? (
             <DataTable
               className="min-w-[720px] text-sm"
               columns={[
@@ -93,7 +131,7 @@ export function PropertiesPage({
                 { key: "maintenance", label: t("maintenance"), align: "end" },
               ]}
             >
-              {list.rows.map((row) => (
+              {rows.map((row) => (
                 <tr key={row.id} className="hover:bg-base-200">
                   <td className="whitespace-nowrap">{row.code}</td>
                   <td>

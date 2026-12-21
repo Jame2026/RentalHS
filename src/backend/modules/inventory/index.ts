@@ -28,6 +28,10 @@ import { handleRequest } from "../../errors/error-handler";
 import { requireAuth } from "../../guards/require-auth";
 import { readJson } from "../../lib/response";
 import {
+  listAssetRoomOptions,
+  listAssetsForProperties,
+} from "../assets/asset.queries";
+import {
   adjustStock,
   buyStock,
   createItem,
@@ -97,6 +101,25 @@ export async function getInventory(
     canSeeExpenses: scope.expenses.length > 0,
     demo: false,
   };
+}
+
+export async function getInventoryView(query: InventoryQuery) {
+  const list = await getInventory(query);
+  if (application.demo) return { list, assetRooms: [], assets: [] };
+  const actor = await requireAuth();
+  const readable = new Set(permittedProperties(actor, "properties:read"));
+  const editable = new Set(permittedProperties(actor, "properties:update"));
+  const [assetRooms, assets] = await Promise.all([
+    listAssetRoomOptions(
+      prisma,
+      list.managed.map((p) => p.id).filter((id) => editable.has(id)),
+    ),
+    listAssetsForProperties(
+      prisma,
+      list.properties.map((p) => p.id).filter((id) => readable.has(id)),
+    ).catch(() => []),
+  ]);
+  return { list, assetRooms, assets };
 }
 
 // An item outside the user's properties is reported as absent.

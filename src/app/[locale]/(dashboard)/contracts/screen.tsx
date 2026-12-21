@@ -1,7 +1,7 @@
+import { readApi, ApiReadError } from "@/frontend/lib/server-api";
+import type { ContractList } from "@/shared/types/contract.types";
+import { termsFields } from "@/shared/constants/terms";
 import { getTranslations } from "next-intl/server";
-import { AppError } from "@/backend/errors/app-error";
-import { getContracts } from "@/backend/modules/contracts";
-import { termsFields } from "@/backend/templates/contract/terms";
 import {
   contractQuerySchema,
   type ContractQuery,
@@ -42,9 +42,10 @@ export default async function Page({
 
 async function load(query: ContractQuery) {
   try {
-    return await getContracts(query);
+    return await readApi<ContractList>("contracts", query);
   } catch (error) {
-    if (error instanceof AppError && error.code === "FORBIDDEN") return null;
+    if (error instanceof ApiReadError && error.code === "FORBIDDEN")
+      return null;
     throw error;
   }
 }

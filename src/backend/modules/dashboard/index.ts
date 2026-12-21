@@ -1,6 +1,3 @@
-import { redirect } from "next/navigation";
-import { getLocale } from "next-intl/server";
-import { getAccountSession } from "../../auth/session";
 import { application } from "../../config/application";
 import { permittedProperties } from "../../auth/authorize";
 import { requireAuth } from "../../guards/require-auth";
@@ -23,7 +20,6 @@ export async function loadRentals() {
 // Pages show an empty list, not an error, to a user without memberships yet.
 export async function getOwnerRentals() {
   if (application.demo) return sample;
-  if (!(await getAccountSession())) redirect(`/${await getLocale()}/login`);
   const actor = await requireAuth();
   await startDueRenewals(prisma);
   return rentals.list(permittedProperties(actor, "rooms:read"));

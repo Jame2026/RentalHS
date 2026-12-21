@@ -10,7 +10,6 @@ import type {
 import { formatDayMonthYear } from "@/shared/utils/date";
 import { LanguageSwitcher } from "../common/LanguageSwitcher";
 import { ThemeSwitcher } from "../common/ThemeSwitcher";
-import { HeaderContext } from "./HeaderContext";
 import { Dropdown, dropdownItem } from "../ui/Dropdown";
 import { EmptyState } from "../ui/EmptyState";
 import {
@@ -246,7 +245,6 @@ export function TopNavbar({
         </div>
       </div>
       {searching && <SearchForm className="px-3 pb-3 md:hidden" />}
-      <HeaderContext properties={profile.properties} />
     </header>
   );
 }

@@ -1,5 +1,5 @@
-import { AppError } from "@/backend/errors/app-error";
-import { getRoom } from "@/backend/modules/rooms";
+import { readApi, ApiReadError } from "@/frontend/lib/server-api";
+import type { RoomDetail } from "@/shared/types/property.types";
 import { RoomPage } from "@/frontend/features/rooms/RoomPage";
 import NotFound from "./not-found";
 
@@ -9,10 +9,12 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const room = await getRoom(id).catch((error: unknown) => {
+  const room = await readApi<RoomDetail>(
+    `rooms/${encodeURIComponent(id)}`,
+  ).catch((error: unknown) => {
     // A room the user may not see is reported the same way as a missing one.
     if (
-      error instanceof AppError &&
+      error instanceof ApiReadError &&
       (error.code === "NOT_FOUND" || error.code === "FORBIDDEN")
     )
       return null;

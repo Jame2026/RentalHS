@@ -31,7 +31,7 @@ Check [Express directly](http://127.0.0.1:4000/api/health) and [through Next.js]
 | `API_URL` | Next.js rewrite destination, without an `/api` suffix | `http://127.0.0.1:4000` |
 | `AUTH_URL` | Public application origin for authentication and origin checks | `http://localhost:5173` |
 
-Set `API_URL` before `pnpm build` to an address reachable from the Next.js host. Rebuild when the destination changes. Keep Express behind a trusted proxy on a private network. The server trusts forwarded headers. Configure both processes with the same database, `AUTH_SECRET`, public HTTPS `AUTH_URL` and `DEMO_MODE=false`.
+Set `API_URL` before `pnpm build` and at Next.js runtime to the same trusted Express address. Rebuild when the rewrite destination changes. Server-rendered pages forward cookies to this address. Keep Express behind a trusted proxy on a private network. Configure the database, `AUTH_SECRET`, public HTTPS `AUTH_URL` and `DEMO_MODE=false` on Express. Start Express before opening the frontend, including for the local demo.
 
 Run `pnpm start:api` and `pnpm start` as separate services. Set `NODE_ENV=production` for Express. The API runs TypeScript directly, so include the backend source, `.env`, generated Prisma client and `tsx` (currently a dev dependency) on the API host. Verify both health URLs using the deployed origins.
 
@@ -40,7 +40,9 @@ Run `pnpm start:api` and `pnpm start` as separate services. Set `NODE_ENV=produc
 - `pnpm format` applies Prettier to source and configuration. `pnpm format:check` checks without writing. Generated files, migrations, the lockfile and Markdown are excluded.
 - `pnpm lint` and `pnpm typecheck` run ESLint and TypeScript.
 - `pnpm test` runs Vitest once. `pnpm test:watch` reruns unit tests as files change.
-- `pnpm test:all` runs Vitest, the production build, PostgreSQL integration and all Playwright projects. Start Docker first. Playwright starts Next.js on ports 3147 and 3148. It does not start Express. For API tests, point the build at an isolated test API and match its authentication and demo settings to the project under test. The database test uses an ephemeral PostgreSQL 16 container independent of your configured database.
+- `pnpm test:api` starts Express directly on loopback ports 3247 (demo) and 3248 (signed out). It needs no Next.js build or running development server.
+- Run `pnpm build` before `pnpm test:e2e`. The page tests use Next.js for the UI and Express for API and print routes on ports 3147 (demo) and 3148 (signed out).
+- `pnpm test:all` runs Vitest, the production build, PostgreSQL integration and all Playwright projects. Start Docker first. The database test uses an ephemeral PostgreSQL 16 container independent of your configured database.
 - Run `pnpm build` and install Playwright Chromium before running `pnpm test:db` separately. The G02 check starts the built app on port 3149 and a temporary loopback mail receiver.
 
 ## Owner setup

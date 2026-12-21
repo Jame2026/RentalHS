@@ -257,3 +257,23 @@ test("exportPropertyForms exports full form data for every record and respects b
   expect(formB.getCell("D1").value).toBe("PROP/001");
   expect(JSON.stringify(formB.getSheetValues())).not.toContain("billing.");
 });
+test("khmer export translates Lists dropdowns and round trips back to schema values", async () => {
+  const messages = await loadMessages("km");
+  const tk = (key: string) => messages[key] ?? key;
+  const bytes = await exportWorkbook(tk, property);
+  const book = new Workbook();
+  await book.xlsx.load(bytes);
+  const lists = book.getWorksheet("Lists")!;
+  expect(lists.getCell("A2").value).toBe(messages.propType_room_rental);
+  expect(lists.getCell("A2").font?.name).toBe("Hanuman");
+  expect(lists.getCell("B2").value).toBe(messages.propStatus_active);
+  expect(lists.getCell("D2").value).toBe(messages.propWaterBasis_metered);
+  expect(lists.getCell("E2").value).toBe(messages.propLateFee_none);
+  expect(lists.getCell("F2").value).toBe(messages.roomYes);
+  expect(lists.getCell("F3").value).toBe(messages.roomNo);
+  const imported = await importWorkbook(bytes, property, tk);
+  expect(imported).toEqual({
+    sheet: "Property",
+    values: property.values,
+  });
+});

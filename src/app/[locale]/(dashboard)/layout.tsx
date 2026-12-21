@@ -1,13 +1,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getLocale } from "next-intl/server";
-import { getAccountSession } from "@/backend/auth/session";
-import { application } from "@/backend/config/application";
-import {
-  demoProfile,
-  getAccountProfile,
-  getNotifications,
-} from "@/backend/modules/users/profile.service";
+import { getViewer } from "@/frontend/lib/server-api";
 import { DashboardLayout } from "@/frontend/components/layouts/DashboardLayout";
 import { AuthButton } from "@/frontend/features/auth/AuthButton";
 import { RecordPaymentButton } from "@/frontend/features/payments/components/RecordPaymentButton";
@@ -21,18 +15,15 @@ export default async function OwnerLayout({
   children: React.ReactNode;
 }) {
   const locale = await getLocale();
-  const session = await getAccountSession();
-  const { demo } = application;
-  const userId = session?.user?.id;
-  if (!demo && !userId) redirect(`/${locale}/login`);
-  const profile = userId ? await getAccountProfile(userId) : demoProfile;
+  const { session, demo, profile, notifications } = await getViewer();
+  if (!profile) redirect(`/${locale}/login`);
   const collapsed = (await cookies()).get("sidebar")?.value === "collapsed";
   return (
     <SessionProvider demo={demo} session={session}>
       <QueryProvider>
         <DashboardLayout
           profile={profile}
-          notifications={getNotifications(demo)}
+          notifications={notifications}
           initialCollapsed={collapsed}
           actions={<RecordPaymentButton />}
           logout={

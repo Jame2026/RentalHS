@@ -328,13 +328,19 @@ export function PropertyForm({
         noValidate
         onSubmit={handleSubmit(submit)}
       >
-        <ExcelActions
-          disabled={save.isPending}
-          source={() => ({ sheet: "Property", canBill, values: getValues() })}
-          apply={(data) => {
-            if (data.sheet === "Property") reset(data.values);
-          }}
-        />
+        {property && (
+          <ExcelActions
+            disabled={save.isPending}
+            source={() => ({
+              sheet: "Property",
+              canBill,
+              values: getValues(),
+            })}
+            apply={(data) => {
+              if (data.sheet === "Property") reset(data.values);
+            }}
+          />
+        )}
         <div className={grid}>
           {text("name", mustFill("propName"), {
             required: true,

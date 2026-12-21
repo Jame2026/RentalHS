@@ -2,14 +2,16 @@
 
 [Index](../AGENTS.md#document-index) · Related: [Rules](RULES.md) · [Database](DATABASE.md) · [API](API.md) · [Security](SECURITY.md) · [Design](DESIGN.md)
 
-Next.js serves pages on port 5173 and Express 5 listens on `127.0.0.1:4000` by default. Both processes use the same domain modules and PostgreSQL database. See [Setup](setup.md) for startup and deployment.
+Next.js serves pages on port 5173 and Express 5 listens on `127.0.0.1:4000` by default. Only Express runs the domain services and reads PostgreSQL for web requests. See [Setup](setup.md) for startup and deployment.
 
 | Location | Responsibility |
 |---|---|
-| src/app/[locale]/(dashboard) | Staff pages and layouts |
+| src/app/[locale]/(dashboard)/[section]/page.tsx | Shared entry point for sidebar screens. Nested detail routes keep separate pages. |
+| src/frontend/lib/server-api.ts | Server-side HTTP reads using the configured Express origin and current session cookie |
 | src/app/[locale]/portal | Tenant pages in phase 15 |
 | next.config.ts | Forward API and localized print requests to Express |
-| src/backend/server/index.ts | Start Express, mount the router at `/api`, serve print routes and handle errors |
+| src/backend/server/index.ts and app.ts | Start Express, mount the router at `/api`, serve print routes and handle errors |
+| src/backend/server/view-routes.ts | Authenticated dashboard reads, form options and viewer state |
 | src/backend/server/routes.ts | Register REST, Auth.js, health and legacy endpoints |
 | src/backend/server/web-adapter.ts | Convert Express requests to Web requests and send handler responses back through Express |
 | src/frontend/components | daisyUI controls, navigation, dialogs and tables |
@@ -29,7 +31,7 @@ Next.js also forwards `/:locale/contracts/:id/agreement/print` and `/:locale/ten
 
 ## Example change from screen to database
 
-A staff member opens /km/tenants. The Server Component obtains the session and calls the tenant list service directly. The policy resolves accessible properties. The repository applies that scope before pagination. A mapper returns only fields needed by the table.
+A staff member opens `/km/tenants`. The shared section route renders the Tenants screen. It requests `/api/v1/rentals` and `/api/v1/unassigned-tenants` in parallel. Express verifies the session, resolves permissions for each query and scopes reads to the permitted properties.
 
 The interactive TenantForm uses React Hook Form and the shared Zod schema. On submit, POST /api/v1/tenants validates again. The service verifies create access and saves the tenant with an audit event. On success, refresh the scoped list. On error, translate the returned code and preserve form inputs.
 

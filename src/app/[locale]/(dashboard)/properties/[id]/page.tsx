@@ -1,6 +1,8 @@
-import { AppError } from "@/backend/errors/app-error";
-import { getProperty } from "@/backend/modules/properties";
-import { getRoomFormOptions } from "@/backend/modules/rooms";
+import { readApi, ApiReadError } from "@/frontend/lib/server-api";
+import type {
+  PropertyDetail,
+  RoomFormOptions,
+} from "@/shared/types/property.types";
 import { PropertyPage } from "@/frontend/features/properties/PropertyPage";
 import { propertyRoomsSchema } from "@/shared/schemas/property.schema";
 import NotFound from "./not-found";
@@ -24,11 +26,15 @@ export default async function Page({
   // An invalid link falls back to all rooms.
   const query = parsed.success ? parsed.data : propertyRoomsSchema.parse({});
   const [property, options] = await Promise.all([
-    getProperty(id, query).catch((error: unknown) => {
-      if (error instanceof AppError && error.code === "NOT_FOUND") return null;
+    readApi<PropertyDetail>(
+      `properties/${encodeURIComponent(id)}`,
+      query,
+    ).catch((error: unknown) => {
+      if (error instanceof ApiReadError && error.code === "NOT_FOUND")
+        return null;
       throw error;
     }),
-    getRoomFormOptions(),
+    readApi<RoomFormOptions>("room-options", { propertyId: id }),
   ]);
   // Rendered here because notFound() can leave a page that is already
   // streaming unfinished. The status is 200 either way.
@@ -37,10 +43,7 @@ export default async function Page({
     <PropertyPage
       key={id}
       property={property}
-      options={{
-        ...options,
-        properties: options.properties.filter((row) => row.id === id),
-      }}
+      options={options}
       q={query.q}
       status={query.status ?? ""}
     />

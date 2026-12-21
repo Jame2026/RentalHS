@@ -1,8 +1,20 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { isActive, type NavItem } from "../../lib/navigation";
+
+function NavigationIcon({ icon: Icon }: Pick<NavItem, "icon">) {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <span
+      aria-hidden="true"
+      className="loading loading-spinner size-5 shrink-0"
+    />
+  ) : (
+    <Icon aria-hidden="true" className="size-5 shrink-0" />
+  );
+}
 
 export function SidebarItem({
   item,
@@ -16,7 +28,6 @@ export function SidebarItem({
   const t = useTranslations();
   const locale = useLocale();
   const active = isActive(usePathname(), locale, item.href);
-  const Icon = item.icon;
   const label = t(item.label);
   return (
     <li>
@@ -33,7 +44,7 @@ export function SidebarItem({
             : "text-sidebar-text hover:bg-sidebar-hover hover:text-white"
         }`}
       >
-        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        <NavigationIcon icon={item.icon} />
         <span className={collapsed ? "sr-only" : "truncate khmer-safe"}>
           {label}
         </span>

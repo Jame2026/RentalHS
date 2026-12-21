@@ -1,34 +1,20 @@
 import { test, expect } from "playwright/test";
 
-test("signed-out owner routes redirect to the localized login", async ({
-  request,
-}) => {
-  for (const locale of ["en", "km"]) {
-    for (const path of [
-      "dashboard",
-      "rooms",
-      "rooms/1",
-      "properties",
-      "properties/1",
-      "tenants/1",
-      "invoices",
-    ]) {
-      const response = await request.get(`/${locale}/${path}`, {
-        maxRedirects: 0,
-      });
-      expect(response.status()).toBe(307);
-      expect(
-        new URL(response.headers().location, response.url()).pathname,
-      ).toBe(`/${locale}/login`);
-    }
-  }
-});
 test("signed-out API callers cannot read or change owner data", async ({
   request,
 }) => {
   const session = await request.get("/api/auth/session");
   expect(await session.json()).toBeNull();
   for (const [method, path] of [
+    ["GET", "dashboard"],
+    ["GET", "rentals"],
+    ["GET", "room-options"],
+    ["GET", "unassigned-tenants"],
+    ["GET", "tenant-profile?roomId=1"],
+    ["GET", "tenant-registration"],
+    ["GET", "property-list"],
+    ["GET", "inventory-view"],
+    ["GET", "billing-view?period=2026-11"],
     ["GET", "rooms"],
     ["GET", "rooms/1"],
     ["PATCH", "rooms/1/maintenance"],

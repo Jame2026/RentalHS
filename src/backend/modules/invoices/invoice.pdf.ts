@@ -1,4 +1,4 @@
-import { getTranslations } from "next-intl/server";
+import { getTranslations } from "../../lib/translations";
 import { formatDayMonthYear } from "@/shared/utils/date";
 import { formatMoney } from "@/frontend/utils/format-currency";
 import type { Currency } from "@/shared/types/currency.types";

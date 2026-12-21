@@ -35,6 +35,17 @@ html[data-theme="dark"] {
 .file-input {
   font-size: 1rem;
 }
+/* Remove DaisyUI's dropdown chevron and align picker cleanly to trigger. */
+.select,
+.select:open {
+  background-image: none;
+  padding-inline-end: 0.75rem;
+}
+.select::picker(select) {
+  min-width: anchor-size(width);
+  margin-inline: 0;
+  translate: 0 0;
+}
 .input[aria-invalid="true"],
 .select[aria-invalid="true"],
 .textarea[aria-invalid="true"] {

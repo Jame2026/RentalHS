@@ -1,6 +1,7 @@
+import { readApi } from "@/frontend/lib/server-api";
+import type { Rental } from "@/shared/schemas/room.schema";
+import type { RoomFormOptions } from "@/shared/types/property.types";
 import Dashboard from "@/frontend/features/dashboard/Dashboard";
-import { getOwnerRentals } from "@/backend/modules/dashboard";
-import { getRoomFormOptions } from "@/backend/modules/rooms";
 import { roomStatuses } from "@/shared/constants/statuses";
 
 export default async function Page({
@@ -8,14 +9,16 @@ export default async function Page({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
-  const { status } = await searchParams;
+  const [{ status }, initial, roomOptions] = await Promise.all([
+    searchParams,
+    readApi<Rental[]>("rentals"),
+    readApi<RoomFormOptions>("room-options"),
+  ]);
   const initialStatus = roomStatuses.find((value) => value === status);
-  // First, because it sends signed-out users to the login page.
-  const initial = await getOwnerRentals();
   return (
     <Dashboard
       initial={initial}
-      roomOptions={await getRoomFormOptions()}
+      roomOptions={roomOptions}
       view="rooms"
       initialStatus={initialStatus}
     />

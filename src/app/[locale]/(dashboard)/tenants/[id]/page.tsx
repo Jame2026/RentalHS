@@ -1,6 +1,7 @@
+import { readApi } from "@/frontend/lib/server-api";
+import type { Rental } from "@/shared/schemas/room.schema";
+import type { TenantProfile } from "@/shared/types/tenant-profile.types";
 import { TenantPage } from "@/frontend/features/tenants/TenantPage";
-import { getOwnerRentals } from "@/backend/modules/dashboard";
-import { getTenantProfile } from "@/backend/modules/tenants";
 
 export default async function Page({
   params,
@@ -8,14 +9,11 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  // First, because it sends signed-out users to the login page.
-  const initial = await getOwnerRentals();
+  const [initial, profile] = await Promise.all([
+    readApi<Rental[]>("rentals"),
+    readApi<TenantProfile | null>("tenant-profile", { roomId: id }),
+  ]);
   return (
-    <TenantPage
-      initial={initial}
-      mode="details"
-      id={id}
-      profile={await getTenantProfile(id)}
-    />
+    <TenantPage initial={initial} mode="details" id={id} profile={profile} />
   );
 }

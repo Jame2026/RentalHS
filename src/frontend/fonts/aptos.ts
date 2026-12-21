@@ -27,7 +27,7 @@ export async function aptosStyles(invoice = false) {
       const source = data
         ? `, url(data:font/woff2;base64,${data}) format("woff2")`
         : "";
-      return `@font-face { font-family: RentalAptos; font-weight: ${weight}; font-display: swap; src: ${local}${source}; }`;
+      return `@font-face { font-family: RentalAptos; font-weight: ${weight}; font-display: block; src: ${local}${source}; }`;
     })
     .join("\n");
 }

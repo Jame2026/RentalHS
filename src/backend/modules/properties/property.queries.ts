@@ -191,8 +191,8 @@ export async function propertyDetail(
       .map(({ roomId, unit }) => ({ roomId, unit })),
     can: {
       addRoom: !archived && scope.roomManaged.includes(id),
-      edit: !archived && scope.editable.includes(id),
-      billing: !archived && scope.billing.includes(id),
+      edit: scope.editable.includes(id),
+      billing: scope.billing.includes(id),
       archive: scope.managed.includes(id),
     },
   };

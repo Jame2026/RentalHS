@@ -95,9 +95,15 @@ export function readRoom(_request: Request, { params }: Context) {
 }
 
 // Empty for users who may not add rooms.
-export async function getRoomFormOptions(): Promise<RoomFormOptions> {
+export async function getRoomFormOptions(
+  propertyId?: string,
+): Promise<RoomFormOptions> {
   if (application.demo) return sampleRoomOptions();
-  const propertyIds = permittedProperties(await requireAuth(), "rooms:create");
+  const allowed = permittedProperties(await requireAuth(), "rooms:create");
+  const propertyIds =
+    propertyId === undefined
+      ? allowed
+      : allowed.filter((id) => id === propertyId);
   if (!propertyIds.length) return { properties: [], types: [] };
   return roomFormOptions(prisma, propertyIds);
 }

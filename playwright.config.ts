@@ -1,13 +1,19 @@
 import { defineConfig } from "playwright/test";
 import { randomBytes } from "node:crypto";
 
-function server(port: number, demo: boolean) {
+function server(port: number, demo: boolean, target: "api" | "e2e") {
   const origin = `http://127.0.0.1:${port}`;
   return {
-    command: `node node_modules/next/dist/bin/next start -H 127.0.0.1 -p ${port}`,
-    url: origin + "/en/login",
+    command:
+      target === "api"
+        ? "node --import tsx src/backend/server/index.ts"
+        : `node --import tsx tests/setup/server.ts ${port}`,
+    url: origin + (target === "api" ? "/api/health" : "/en/login"),
     reuseExistingServer: false,
     env: {
+      NODE_ENV: "production",
+      API_HOST: "127.0.0.1",
+      API_PORT: String(port),
       DEMO_MODE: String(demo),
       AUTH_SECRET: randomBytes(32).toString("hex"),
       AUTH_URL: origin,
@@ -24,18 +30,27 @@ export default defineConfig({
   workers: 2,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:3147",
     browserName: "chromium",
     trace: "retain-on-failure",
   },
-  webServer: [server(3147, true), server(3148, false)],
   projects: [
-    { name: "api", testDir: "./tests/integration/api" },
+    {
+      name: "api",
+      testDir: "./tests/integration/api",
+      webServer: server(3247, true, "api"),
+      use: { baseURL: "http://127.0.0.1:3247" },
+    },
     {
       name: "authentication",
       testDir: "./tests/integration/authentication",
-      use: { baseURL: "http://127.0.0.1:3148" },
+      webServer: server(3248, false, "api"),
+      use: { baseURL: "http://127.0.0.1:3248" },
     },
-    { name: "e2e", testDir: "./tests/e2e" },
+    {
+      name: "e2e",
+      testDir: "./tests/e2e",
+      webServer: [server(3147, true, "e2e"), server(3148, false, "e2e")],
+      use: { baseURL: "http://127.0.0.1:3147" },
+    },
   ],
 });

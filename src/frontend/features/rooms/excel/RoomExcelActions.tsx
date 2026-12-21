@@ -8,8 +8,6 @@ import { Dropdown, dropdownItem } from "@/frontend/components/ui/Dropdown";
 import {
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
-  ChevronDownIcon,
-  ClipboardDocumentListIcon,
   DocumentTextIcon,
 } from "@/frontend/lib/icons";
 import type { FormDataSource } from "../../properties/excel/workbook";
@@ -119,10 +117,14 @@ export function RoomExcelActions({
             throw new excel.ExcelError("excelInvalid");
           const importOptions = options ?? source?.().options;
           if (!importOptions) throw new excel.ExcelError("excelInvalid");
-          const data = await excel.importWorkbook(await action.arrayBuffer(), {
-            sheet: "Room",
-            options: importOptions,
-          });
+          const data = await excel.importWorkbook(
+            await action.arrayBuffer(),
+            {
+              sheet: "Room",
+              options: importOptions,
+            },
+            t,
+          );
           if (data.sheet === "Room") {
             apply({ values: data.values, manual: data.manual });
             setLoaded(true);
@@ -146,8 +148,8 @@ export function RoomExcelActions({
   }
 
   const buttonClass = isList
-    ? "btn border-base-300 bg-base-100 text-base-content shadow-none hover:bg-base-200"
-    : "btn btn-sm border-base-300 bg-base-100 text-base-content shadow-none hover:bg-base-200";
+    ? "btn btn-square border-base-300 bg-base-100 text-base-content shadow-none hover:bg-base-200"
+    : "btn btn-sm btn-square border-base-300 bg-base-100 text-base-content shadow-none hover:bg-base-200";
 
   return (
     <fieldset
@@ -161,136 +163,74 @@ export function RoomExcelActions({
         className={isList ? "contents" : "flex flex-wrap items-center gap-2"}
       >
         {canImport && (
-          <Dropdown
-            label={t("excelImport")}
-            align={isList ? "end" : "start"}
-            triggerClassName={buttonClass}
-            panelClassName="w-72"
-            trigger={
-              <>
-                <ArrowUpTrayIcon aria-hidden="true" className="size-4" />
-                {t("excelImport")}
-                <ChevronDownIcon aria-hidden="true" className="size-4" />
-              </>
-            }
-          >
-            {(close) => (
-              <>
-                <button
-                  type="button"
-                  className={`${dropdownItem} items-start`}
-                  onClick={() => {
-                    close();
-                    file.current?.click();
-                  }}
-                >
-                  <ArrowUpTrayIcon
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
-                  />
-                  <span className="min-w-0">
-                    <span className="block font-medium">
-                      {t("excelImport")}
-                    </span>
-                    <span className="block text-xs text-secondary-text">
-                      {t("excelImportFileHint")}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className={`${dropdownItem} items-start`}
-                  onClick={() => {
-                    close();
-                    void run("template");
-                  }}
-                >
-                  <DocumentTextIcon
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
-                  />
-                  <span className="min-w-0">
-                    <span className="block font-medium">
-                      {t("excelTemplate")}
-                    </span>
-                    <span className="block text-xs text-secondary-text">
-                      {t("excelTemplateHint")}
-                    </span>
-                  </span>
-                </button>
-              </>
-            )}
-          </Dropdown>
-        )}
-        {isList ? (
-          <Dropdown
-            label={t("excelExport")}
-            triggerClassName={buttonClass}
-            panelClassName="w-72"
-            trigger={
-              <>
-                <ArrowDownTrayIcon aria-hidden="true" className="size-4" />
-                {t("excelExport")}
-                <ChevronDownIcon aria-hidden="true" className="size-4" />
-              </>
-            }
-          >
-            {(close) => (
-              <>
-                <button
-                  type="button"
-                  className={`${dropdownItem} items-start`}
-                  onClick={() => {
-                    close();
-                    void run("exportForms");
-                  }}
-                >
-                  <ClipboardDocumentListIcon
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
-                  />
-                  <span className="min-w-0">
-                    <span className="block font-medium">
-                      {t("excelExportRoomForms")}
-                    </span>
-                    <span className="block text-xs text-secondary-text">
-                      {t("excelExportRoomFormsHint")}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className={`${dropdownItem} items-start`}
-                  onClick={() => {
-                    close();
-                    void run("export");
-                  }}
-                >
-                  <ArrowDownTrayIcon
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
-                  />
-                  <span className="min-w-0">
-                    <span className="block font-medium">
-                      {t("excelExportRoomsList")}
-                    </span>
-                    <span className="block text-xs text-secondary-text">
-                      {t("excelExportRoomsListHint")}
-                    </span>
-                  </span>
-                </button>
-              </>
-            )}
-          </Dropdown>
-        ) : (
           <Button
-            className="btn-sm border-base-300 bg-base-100 text-base-content shadow-none hover:bg-base-200"
-            onClick={() => run("export")}
+            className={buttonClass}
+            aria-label={t("excelImport")}
+            title={t("excelImport")}
+            onClick={() => file.current?.click()}
           >
-            <ArrowDownTrayIcon aria-hidden="true" className="size-4" />
-            {t("excelExport")}
+            <ArrowUpTrayIcon aria-hidden="true" className="size-4" />
           </Button>
         )}
+        <Dropdown
+          label={t("excelExport")}
+          align={isList ? "end" : "start"}
+          triggerClassName={buttonClass}
+          panelClassName="w-72"
+          trigger={
+            <>
+              <ArrowDownTrayIcon aria-hidden="true" className="size-4" />
+              <span className="sr-only">{t("excelExport")}</span>
+            </>
+          }
+        >
+          {(close) => (
+            <>
+              <button
+                type="button"
+                className={`${dropdownItem} items-start`}
+                onClick={() => {
+                  close();
+                  void run("template");
+                }}
+              >
+                <DocumentTextIcon
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0"
+                />
+                <span className="min-w-0">
+                  <span className="block font-medium">
+                    {t("excelTemplate")}
+                  </span>
+                  <span className="block text-xs text-secondary-text">
+                    {t("excelTemplateHint")}
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`${dropdownItem} items-start`}
+                onClick={() => {
+                  close();
+                  void run(isList ? "exportForms" : "export");
+                }}
+              >
+                <ArrowDownTrayIcon
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0"
+                />
+                <span className="min-w-0">
+                  <span className="block font-medium">
+                    {t(isList ? "excelExportRoomsList" : "excelExport")}
+                  </span>
+                  <span className="block text-xs text-secondary-text">
+                    {t("excelExportRoomFormsHint")}
+                  </span>
+                </span>
+              </button>
+            </>
+          )}
+        </Dropdown>
         {canImport && (
           <input
             hidden

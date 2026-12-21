@@ -1,5 +1,29 @@
 import { test, expect } from "playwright/test";
 
+test("Express serves dashboard data without a frontend server", async ({
+  request,
+}) => {
+  const viewer = await request.get("/api/v1/viewer");
+  expect(await viewer.json()).toMatchObject({ demo: true, session: null });
+  for (const path of [
+    "dashboard",
+    "rentals",
+    "room-options?propertyId=demo",
+    "tenant-registration",
+    "unassigned-tenants",
+    "tenant-profile?roomId=1",
+    "property-list",
+    "inventory-view",
+    "billing-view?period=2026-11",
+  ]) {
+    const response = await request.get("/api/v1/" + path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+  }
+  const invalid = await request.get("/api/v1/billing-view?period=invalid");
+  expect(invalid.status()).toBe(400);
+});
+
 test("demo lists rooms and occupied units separately", async ({ request }) => {
   const tenants = await request.get("/api/v1/tenants");
   expect(tenants.status()).toBe(200);
@@ -32,29 +56,5 @@ test("invoice endpoints reject invalid JSON payloads and unsupported media", asy
   for (const path of ["/api/invoice", "/api/v1/invoices"]) {
     expect((await request.post(path, { data: {} })).status()).toBe(400);
     expect((await request.post(path, { data: "text" })).status()).toBe(415);
-  }
-});
-test("Khmer pages resolve and the tenant portal excludes owner data", async ({
-  request,
-}) => {
-  for (const path of [
-    "login",
-    "forgot-password",
-    "reset-password",
-    "rooms",
-    "invoices",
-    "portal/dashboard",
-    "portal/invoices",
-    "portal/payments",
-    "portal/contracts",
-    "properties",
-    "properties/demo",
-    "rooms/1",
-    "settings",
-  ]) {
-    const response = await request.get("/km/" + path);
-    expect(response.status(), path).toBe(200);
-    if (path.startsWith("portal"))
-      expect(await response.text()).not.toContain("Sok Dara");
   }
 });

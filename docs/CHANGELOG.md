@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### G04 · Dashboard navigation
+
+- Sidebar screens now share one Next.js route. Dashboard, record and session reads go through the [Express API](API.md#dashboard-reads). Local development reuses recently visited pages for five seconds.
+- Rooms and Tenants fetch independent data in parallel. The unassigned tenant list reads only the four columns used for display. Vitest writes transformed modules under `.next/cache/vitest` to reduce file changes in `node_modules` during local development.
+- Sidebar links indicate pending navigation. Dashboard pages without a dedicated loading view share a skeleton.
+- Properties list and export queries share the authorization and renewal check within a single Express request. Tailwind scans the application source tree.
+
 ### G07 and G08 · Excel forms
 
 Property and room forms now support [Excel import and export](WORKFLOW.md#property-and-room-excel-forms). A shared template has one sheet per form. Imports run in the browser and require review and Save. Property billing fields follow the form's existing permissions.

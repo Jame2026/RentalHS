@@ -1,5 +1,3 @@
-import { redirect } from "next/navigation";
-import { getLocale } from "next-intl/server";
 import type {
   TenantPerson,
   UnassignedTenant,
@@ -10,7 +8,6 @@ import {
 } from "@/shared/schemas/tenant-registration.schema";
 import type { RegistrationRoom } from "@/shared/types/tenant-registration.types";
 import { permittedProperties } from "../../auth/authorize";
-import { getAccountSession } from "../../auth/session";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
@@ -68,7 +65,6 @@ export async function getRegistrationRooms(): Promise<RegistrationRoom[]> {
       water: null,
       canRecordMoney: true,
     }));
-  if (!(await getAccountSession())) redirect(`/${await getLocale()}/login`);
   const actor = await requireAuth();
   const money = permittedProperties(actor, "payments:record");
   await startDueRenewals(prisma);
@@ -98,10 +94,8 @@ export async function getRegistrationProperties() {
 
 export async function getUnassignedTenants(): Promise<UnassignedTenant[]> {
   if (application.demo) return [];
-  return unassignedTenants(
-    prisma,
-    permittedProperties(await requireAuth(), "tenants:read"),
-  );
+  const ids = permittedProperties(await requireAuth(), "tenants:read");
+  return ids.length ? unassignedTenants(prisma, ids) : [];
 }
 
 // Null when there is no such tenant, or they have a room by now.

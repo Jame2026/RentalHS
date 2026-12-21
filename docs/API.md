@@ -4,6 +4,25 @@
 
 Express 5 serves the API. Next.js forwards requests from the application origin. Register routes in `src/backend/server/routes.ts` relative to the `/api` mount. For example, `router.get("/v1/tenants", adapt(listTenants))` serves `GET /api/v1/tenants`. The unversioned `GET /api/health` returns `{"status":"ok"}` without checking the database.
 
+## Dashboard reads
+
+The following GET endpoints use `/api/v1` and return private, non-cacheable responses. Express checks authentication before parsing protected queries outside demo mode. The viewer endpoint returns a null session and profile for signed-out visitors outside demo mode.
+
+| Path | Purpose |
+|---|---|
+| `/viewer` | Demo flag, current session, profile and notifications |
+| `/dashboard` | Scoped rentals and dashboard totals |
+| `/rentals` | Rental rows for the staff screens, empty for an account without readable properties |
+| `/room-options` | Room creation options, optionally restricted by `propertyId` |
+| `/tenant-profile` | Readable profile or null for the supplied `roomId` |
+| `/unassigned-tenants` | Tenants without a contract in permitted properties |
+| `/tenant-registration` | Registration options and optional unassigned `tenant` |
+| `/property-list` | Scoped list and form export records, optionally `archived=1` |
+| `/inventory-view` | Inventory filters, stock, assets and room options |
+| `/billing-view` | Billing data for `period` and optional `propertyId` |
+
+## Resource endpoints
+
 Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password recovery and reset are public, rate-limited endpoints. All three account operations below require the application origin. Verify session and property access for protected requests. IDs below are illustrative. Dates use YYYY-MM-DD. Monetary amounts use string minor units.
 
 | Method | Path | Purpose |

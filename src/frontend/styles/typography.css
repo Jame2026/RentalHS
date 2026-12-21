@@ -1,15 +1,3 @@
-@font-face {
-  font-family: "Kantumruy Pro";
-  src: url("../fonts/kantumruy-pro/KantumruyPro-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Kantumruy Pro";
-  src: url("../fonts/kantumruy-pro/KantumruyPro-SemiBold.woff2") format("woff2");
-  font-weight: 600;
-  font-display: swap;
-}
 body {
   font-family: RentalAptos, system-ui, Arial, "Kantumruy Pro", sans-serif;
   font-weight: 400;

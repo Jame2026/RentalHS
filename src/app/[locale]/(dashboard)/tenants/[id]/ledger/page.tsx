@@ -1,10 +1,10 @@
+import { readApi, ApiReadError } from "@/frontend/lib/server-api";
+import type {
+  LedgerPage,
+  LedgerSummary,
+} from "@/shared/types/tenant-ledger.types";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import {
-  getLedgerPage,
-  getLedgerSummary,
-} from "@/backend/modules/tenant-ledger";
-import { AppError } from "@/backend/errors/app-error";
 import {
   ledgerQuerySchema,
   type LedgerQuery,
@@ -68,14 +68,21 @@ async function load(id: string, query: LedgerQuery) {
   const { page, limit, ...filter } = query;
   try {
     const [summary, firstPage] = await Promise.all([
-      getLedgerSummary(id, filter),
-      getLedgerPage(id, { ...filter, page, limit }),
+      readApi<LedgerSummary>(
+        `tenants/${encodeURIComponent(id)}/ledger/summary`,
+        filter,
+      ),
+      readApi<LedgerPage>(`tenants/${encodeURIComponent(id)}/ledger`, {
+        ...filter,
+        page,
+        limit,
+      }),
     ]);
     return { summary, page: firstPage };
   } catch (error) {
-    if (error instanceof AppError && error.code === "NOT_FOUND")
+    if (error instanceof ApiReadError && error.code === "NOT_FOUND")
       return "notFound" as const;
-    if (error instanceof AppError && error.code === "FORBIDDEN")
+    if (error instanceof ApiReadError && error.code === "FORBIDDEN")
       return "denied" as const;
     throw error;
   }

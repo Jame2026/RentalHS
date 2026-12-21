@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,20 +17,27 @@ import {
   ArrowUturnLeftIcon,
   PencilSquareIcon,
   PlusIcon,
+  TrashIcon,
 } from "@/frontend/lib/icons";
-import { RoomForm } from "../rooms/RoomForm";
-import { rentalsKey } from "../tenants";
+import { rentalsKey } from "../tenants/hooks/useTenants";
 import { propertiesApi } from "./api/properties.api";
 import { ArchiveDialog } from "./components/ArchiveDialog";
+import { DeletePropertyDialog } from "./components/DeletePropertyDialog";
 import { BackLink } from "./components/BackLink";
 import { FilesCard } from "./components/FilesCard";
-import { PropertyForm } from "./components/PropertyForm";
 import { ProfileCards } from "./components/ProfileCards";
 import { PropertyStatusBadge } from "./components/PropertyStatusBadge";
 import { PropertySummary } from "./components/PropertySummary";
 import { RoomsCard } from "./components/RoomsCard";
 
-type Dialog = "room" | "edit" | "archive" | null;
+const RoomForm = dynamic(() =>
+  import("../rooms/RoomForm").then((m) => m.RoomForm),
+);
+const PropertyForm = dynamic(() =>
+  import("./components/PropertyForm").then((m) => m.PropertyForm),
+);
+
+type Dialog = "room" | "edit" | "archive" | "delete" | null;
 
 export function PropertyPage({
   property,
@@ -123,6 +131,15 @@ export function PropertyPage({
                 {t(archived ? "propRestore" : "propArchive")}
               </Button>
             )}
+            {archived && can.archive && (
+              <Button
+                className="border-error bg-base-100 text-error-text"
+                onClick={() => open("delete")}
+              >
+                <TrashIcon aria-hidden="true" className="size-4" />
+                {t("propDelete")}
+              </Button>
+            )}
           </>
         }
       />
@@ -210,6 +227,22 @@ export function PropertyPage({
           onSaved={() =>
             saved(archived ? "propRestoredNotice" : "propArchivedNotice")
           }
+        />
+      )}
+      {dialog === "delete" && (
+        <DeletePropertyDialog
+          property={property}
+          onClose={() => setDialog(null)}
+          onDeleted={(result) => {
+            setDialog(null);
+            if (result.sample) {
+              setNotice(t("propDemoSaved"));
+              return;
+            }
+            client.removeQueries({ queryKey: rentalsKey });
+            router.push(`/${locale}/properties?archived=1`);
+            router.refresh();
+          }}
         />
       )}
     </div>

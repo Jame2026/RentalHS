@@ -52,6 +52,22 @@ const borderRule = { style: "thin" as const, color: { argb: rule } };
 const formThin = { style: "thin" as const, color: { argb: cellBorderColor } };
 const formNavy = { style: "thin" as const, color: { argb: navyAccent } };
 const formDashed = { style: "dashed" as const, color: { argb: mutedSlate } };
+const khmerRange = /[\u1780-\u17FF]/;
+
+function applyWorkbookFont(book: Workbook, t: Translate) {
+  const khmerLocale = khmerRange.test(t("propDetails"));
+  book.eachSheet((ws) => {
+    ws.eachRow({ includeEmpty: false }, (row) => {
+      row.eachCell({ includeEmpty: false }, (cell) => {
+        if (cell.font?.name === "Consolas") return;
+        const text = typeof cell.value === "string" ? cell.value : "";
+        if (khmerLocale || khmerRange.test(text)) {
+          cell.font = { ...cell.font, name: "Hanuman" };
+        }
+      });
+    });
+  });
+}
 
 function columnLetter(index: number) {
   let col = "";
@@ -76,7 +92,7 @@ function addListsSheet(book: Workbook, fields: Field[], t: Translate) {
   let col = 1;
   for (const f of fields) {
     if (!f.choices?.length) continue;
-    const labels = f.choices.map(choiceLabel);
+    const labels = f.choices.map((c) => localizedChoiceLabel(f, c, t));
     const sig = labels.join("\u0000");
     const cached = seenLists.get(sig);
     if (cached) {
@@ -85,7 +101,9 @@ function addListsSheet(book: Workbook, fields: Field[], t: Translate) {
     }
     const letter = columnLetter(col);
     const head = lists.getCell(1, col);
-    head.value = isFlag(f) ? "yesNo" : f.key;
+    head.value = isFlag(f)
+      ? `${localizedChoiceLabel(f, "Yes", t)} / ${localizedChoiceLabel(f, "No", t)}`
+      : t(f.label);
     head.font = { name: "Aptos", size: 10, bold: true, color: { argb: ink } };
     head.fill = fill(lightBlue);
     head.alignment = { vertical: "middle", horizontal: "center" };
@@ -183,9 +201,10 @@ function addPropertyImportSheet(
   // Row 2: Localized display headers (* for required)
   const labelRow = ws.getRow(2);
   labelRow.height = 28;
-  // Row 3: Locked machine key row
+  // Row 3: Locked machine key row (hidden so users only see localized headers)
   const keyRow = ws.getRow(3);
   keyRow.height = 20;
+  keyRow.hidden = true;
 
   let col = 1;
   grouped.forEach(([title, fields], sectionIndex) => {
@@ -225,7 +244,7 @@ function addPropertyImportSheet(
       const longestSample = records.reduce((longest, rec) => {
         if (f.key.startsWith("billing.") && !rec.canBill) return longest;
         const raw = displayValue(f, rec);
-        const text = f.choices ? choiceLabel(raw) : raw;
+        const text = f.choices ? localizedChoiceLabel(f, raw, t) : raw;
         return text.length > longest.length ? text : longest;
       }, f.initial ?? "");
 
@@ -311,7 +330,7 @@ function addPropertyImportSheet(
           cell.value = "";
         } else {
           const raw = displayValue(f, record);
-          cell.value = f.choices ? choiceLabel(raw) : raw;
+          cell.value = f.choices ? localizedChoiceLabel(f, raw, t) : raw;
         }
       } else if (r === 4) {
         cell.value = "";
@@ -379,6 +398,32 @@ function choiceLabel(value: string) {
   return (
     value[0].toUpperCase() + value.slice(1).toLowerCase().replaceAll("_", " ")
   );
+}
+
+function choiceTranslationKey(field: Field, value: string) {
+  if (!value) return null;
+  if (isFlag(field))
+    return value === "Yes" ? "roomYes" : value === "No" ? "roomNo" : null;
+  if (field.key === "type") return "propType_" + value;
+  if (field.key === "status") {
+    return field.choices?.includes("available") ? value : "propStatus_" + value;
+  }
+  if (field.key === "billing.waterBasis") return "propWaterBasis_" + value;
+  if (field.key === "billing.lateFeeType") return "propLateFee_" + value;
+  if (field.key === "furnishingStatus") return "room_" + value;
+  return null;
+}
+
+function localizedChoiceLabel(field: Field, value: string, t?: Translate) {
+  if (!value) return value;
+  if (t) {
+    const key = choiceTranslationKey(field, value);
+    if (key) {
+      const translated = t(key);
+      if (translated && translated !== key) return translated;
+    }
+  }
+  return choiceLabel(value);
 }
 
 function addSheet(
@@ -564,6 +609,7 @@ export async function exportProperties(t: Translate, list: PropertyList) {
   // Include the colored One-Page Intake Form and horizontal bulk Import sheet.
   addPropertyFormSheet(book, t);
   addPropertyImportSheet(book, t);
+  applyWorkbookFont(book, t);
   return book.xlsx.writeBuffer();
 }
 
@@ -587,6 +633,7 @@ export async function exportPropertyForms(
     addPropertyFormSheet(book, t);
   }
   applyLists();
+  applyWorkbookFont(book, t);
   return book.xlsx.writeBuffer();
 }
 
@@ -605,7 +652,7 @@ function addPropertyFormSheet(
     const f = byKey.get(key);
     if (!f) return "";
     const raw = source ? displayValue(f, source) : "";
-    return f.choices ? choiceLabel(raw) : raw;
+    return f.choices ? localizedChoiceLabel(f, raw, t) : raw;
   };
   const isRequiredField = (key: string) => byKey.get(key)?.required ?? false;
   const requiredFields = allFields.filter((f) => f.required);
@@ -649,7 +696,7 @@ function addPropertyFormSheet(
   ws.getRow(1).height = 28;
   ws.getRow(2).height = 18;
   ws.mergeCells("A1:B1");
-  ws.getCell("A1").value = "RHMS — " + t("propDetails");
+  ws.getCell("A1").value = t("propDetails");
   ws.getCell("A1").font = {
     name: "Aptos",
     size: 14,
@@ -953,7 +1000,13 @@ function addPropertyFormSheet(
         left: checked ? { style: "thin", color: { argb: yesBorder } } : { style: "thin", color: { argb: noBorder } },
       };
 
-      bCell.value = checked ? "✓ Yes" : "No";
+      const yesTextLabel = t("roomYes") === "roomYes" ? "Yes" : t("roomYes");
+      const noTextLabel = t("roomNo") === "roomNo" ? "No" : t("roomNo");
+      bCell.value = source
+        ? checked
+          ? `✓ ${yesTextLabel}`
+          : noTextLabel
+        : "";
       bCell.font = {
         name: "Aptos",
         size: 9,
@@ -1086,6 +1139,7 @@ function addRoomImportSheet(
   labelRow.height = 28;
   const keyRow = ws.getRow(3);
   keyRow.height = 20;
+  keyRow.hidden = true;
 
   let col = 1;
   grouped.forEach(([title, fields], sectionIndex) => {
@@ -1256,7 +1310,7 @@ function addRoomFormSheet(
     const f = byKey.get(key);
     if (!f) return "";
     const raw = source ? displayValue(f, source) : "";
-    return f.choices ? choiceLabel(raw) : raw;
+    return f.choices ? localizedChoiceLabel(f, raw, t) : raw;
   };
   const requiredFields = allFields.filter((f) => f.required);
   const completedCount = requiredFields.filter(
@@ -1295,7 +1349,7 @@ function addRoomFormSheet(
   ws.getRow(1).height = 28;
   ws.getRow(2).height = 18;
   ws.mergeCells("A1:B1");
-  ws.getCell("A1").value = "RHMS — " + t("roomDetails");
+  ws.getCell("A1").value = t("roomDetails");
   ws.getCell("A1").font = {
     name: "Aptos",
     size: 14,
@@ -1691,6 +1745,7 @@ export async function exportRooms(
   addRoomsSummarySheet(book, t, rows);
   addRoomFormSheet(book, t);
   addRoomImportSheet(book, t);
+  applyWorkbookFont(book, t);
   return book.xlsx.writeBuffer();
 }
 
@@ -1719,6 +1774,7 @@ export async function exportRoomForms(
   }
   const listRanges = addListsSheet(book, roomImport.fields, t);
   roomImport.apply(listRanges);
+  applyWorkbookFont(book, t);
   return book.xlsx.writeBuffer();
 }
 
@@ -1726,6 +1782,7 @@ export async function exportRoomTemplate(t: Translate) {
   const book = new Workbook();
   addRoomFormSheet(book, t);
   addRoomImportSheet(book, t);
+  applyWorkbookFont(book, t);
   return book.xlsx.writeBuffer();
 }
 
@@ -1733,6 +1790,7 @@ export async function exportPropertyTemplate(t: Translate) {
   const book = new Workbook();
   addPropertyFormSheet(book, t);
   addPropertyImportSheet(book, t);
+  applyWorkbookFont(book, t);
   return book.xlsx.writeBuffer();
 }
 
@@ -1766,6 +1824,7 @@ export async function exportWorkbook(t: Translate, source?: FormDataSource) {
     applyPropertyLists(listRanges);
     roomImport.apply(listRanges);
   }
+  applyWorkbookFont(book, t);
   return book.xlsx.writeBuffer();
 }
 
@@ -1788,7 +1847,30 @@ function textValue(cell: Cell, key: string) {
   return String(v).trim();
 }
 
-function readFields(ws: Worksheet, fields: Field[]) {
+function parseCellChoice(field: Field, raw: string, t?: Translate) {
+  if (isFlag(field)) {
+    const yesLocal =
+      t && t("roomYes") !== "roomYes" ? t("roomYes").toLowerCase() : "";
+    const noLocal =
+      t && t("roomNo") !== "roomNo" ? t("roomNo").toLowerCase() : "";
+    const lower = raw.toLowerCase();
+    if (/^(yes|true|1)$/i.test(raw) || (yesLocal && lower === yesLocal))
+      return true;
+    if (/^(no|false|0|)$/i.test(raw) || (noLocal && lower === noLocal))
+      return false;
+    throw new ExcelError(field.label);
+  }
+  const lower = raw.toLowerCase();
+  return (
+    field.choices?.find(
+      (option) =>
+        choiceLabel(option).toLowerCase() === lower ||
+        localizedChoiceLabel(field, option, t).toLowerCase() === lower,
+    ) ?? raw
+  );
+}
+
+function readFields(ws: Worksheet, fields: Field[], t?: Translate) {
   if (ws.getCell("D1").value !== signature || ws.rowCount > 200)
     throw new ExcelError("excelInvalid");
   const cells = new Map<string, Cell>();
@@ -1802,16 +1884,7 @@ function readFields(ws: Worksheet, fields: Field[]) {
   for (const field of fields) {
     const cell = cells.get(field.key);
     if (!cell) throw new ExcelError("excelInvalid");
-    const raw = textValue(cell, field.key);
-    if (isFlag(field)) {
-      if (!/^(yes|no|true|false|0|1|)$/i.test(raw))
-        throw new ExcelError(field.label);
-      result[field.key] = /^(yes|true|1)$/i.test(raw);
-    } else
-      result[field.key] =
-        field.choices?.find(
-          (option) => choiceLabel(option).toLowerCase() === raw.toLowerCase(),
-        ) ?? raw;
+    result[field.key] = parseCellChoice(field, textValue(cell, field.key), t);
   }
   return result;
 }
@@ -1819,6 +1892,7 @@ function readHorizontalFields(
   ws: Worksheet,
   fields: Field[],
   requiredKey = "name",
+  t?: Translate,
 ) {
   const keyRow = ws.getRow(3);
   const dataRow = ws.getRow(4);
@@ -1836,16 +1910,7 @@ function readHorizontalFields(
   for (const field of fields) {
     const cell = cells.get(field.key);
     if (!cell) throw new ExcelError("excelInvalid");
-    const raw = textValue(cell, field.key);
-    if (isFlag(field)) {
-      if (!/^(yes|no|true|false|0|1|)$/i.test(raw))
-        throw new ExcelError(field.label);
-      result[field.key] = /^(yes|true|1)$/i.test(raw);
-    } else
-      result[field.key] =
-        field.choices?.find(
-          (option) => choiceLabel(option).toLowerCase() === raw.toLowerCase(),
-        ) ?? raw;
+    result[field.key] = parseCellChoice(field, textValue(cell, field.key), t);
   }
   return result;
 }
@@ -1854,6 +1919,7 @@ export async function importWorkbook(
   source:
     | { sheet: "Property"; canBill: boolean }
     | { sheet: "Room"; options: RoomFormOptions },
+  t?: Translate,
 ) {
   if (bytes.byteLength > 2_000_000) throw new ExcelError("excelInvalid");
   const book = new Workbook();
@@ -1875,8 +1941,9 @@ export async function importWorkbook(
         importWs,
         fields,
         source.sheet === "Property" ? "name" : "unit",
+        t,
       )
-    : readFields(ws, fields);
+    : readFields(ws, fields, t);
   const reject = (key: string): never => {
     throw new ExcelError(
       fields.find((f) => f.key === key)?.label ?? "excelInvalid",

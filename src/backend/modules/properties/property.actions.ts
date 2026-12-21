@@ -116,10 +116,7 @@ export const updateProperty = (
       const property = await lockProperty(tx, actor, id);
       const { billing } = input;
       if (billing && !mayBill) throw new AppError("FORBIDDEN");
-      if (
-        property.archivedAt ||
-        property.updatedAt.getTime() !== Date.parse(input.version)
-      )
+      if (property.updatedAt.getTime() !== Date.parse(input.version))
         throw new AppError("CONFLICT");
       const wanted = Number(input.floors);
       const highest = property.floors.at(-1)?.number ?? 0;
@@ -195,5 +192,35 @@ export async function restoreProperty(
     if (!property.archivedAt) return;
     await tx.property.update({ where: { id }, data: { archivedAt: null } });
     await audit(tx, actor, "property.restore", id, { code: property.code });
+  });
+}
+
+// Only an archived property with no rooms or meters can be permanently deleted.
+export async function deleteProperty(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+) {
+  await db.$transaction(async (tx) => {
+    const property = await lockProperty(tx, actor, id);
+    if (!property.archivedAt) throw new AppError("CONFLICT");
+    const [rooms, meters] = await Promise.all([
+      tx.room.count({
+        where: {
+          OR: [{ propertyId: id }, { floor: { propertyId: id } }],
+        },
+      }),
+      tx.meter.count({ where: { propertyId: id } }),
+    ]);
+    if (rooms || meters) throw new AppError("CONFLICT");
+    await tx.propertyFile.deleteMany({ where: { propertyId: id } });
+    await tx.utilityRate.deleteMany({ where: { propertyId: id } });
+    await tx.floor.deleteMany({ where: { propertyId: id } });
+    await tx.membership.deleteMany({ where: { propertyId: id } });
+    await tx.property.delete({ where: { id } });
+    await audit(tx, actor, "property.delete", id, {
+      code: property.code,
+      name: property.name,
+    });
   });
 }

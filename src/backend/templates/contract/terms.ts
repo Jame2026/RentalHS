@@ -5,17 +5,7 @@ import type { AgreementTerms } from "../../../shared/types/contract.types.ts";
 // A blank line starts a new clause. The names in braces are filled in from the
 // contract.
 export const termsKey = "contract.terms";
-export const termsFields = [
-  "tenant",
-  "landlord",
-  "property",
-  "room",
-  "rent",
-  "deposit",
-  "due",
-  "start",
-  "end",
-] as const;
+export { termsFields } from "../../../shared/constants/terms.ts";
 
 export const defaultTerms: AgreementTerms = {
   en: `The Landlord rents {room} at {property} to the Tenant from {start} to {end}.

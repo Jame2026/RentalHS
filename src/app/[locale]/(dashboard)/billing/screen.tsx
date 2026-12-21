@@ -1,6 +1,7 @@
+import { readApi } from "@/frontend/lib/server-api";
+import type { BillingPageData } from "@/shared/types/billing.types";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { getBillingPage } from "@/backend/modules/billing";
 import { billingPeriodSchema } from "@/shared/schemas/billing.schema";
 import { billingMonth } from "@/shared/utils/date";
 import { Alert } from "@/frontend/components/ui/Alert";
@@ -17,7 +18,7 @@ export default async function Page({
   const valid = !requested || billingPeriodSchema.safeParse(requested).success;
   const period = valid && requested ? requested : current;
   const propertyId = params.propertyId?.slice(0, 64) ?? "";
-  const data = await getBillingPage({
+  const data = await readApi<BillingPageData>("billing-view", {
     period,
     propertyId: propertyId || undefined,
   });

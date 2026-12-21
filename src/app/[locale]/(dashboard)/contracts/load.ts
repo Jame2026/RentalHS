@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
-import { AppError } from "@/backend/errors/app-error";
-import { getContract } from "@/backend/modules/contracts";
+import { ApiReadError, readApi } from "@/frontend/lib/server-api";
+import type { ContractDetail } from "@/shared/types/contract.types";
 
 // Null when the user may not view contracts. Unknown ones are a 404.
 export async function loadContract(id: string) {
   try {
-    return await getContract(id);
+    return await readApi<ContractDetail>(`contracts/${encodeURIComponent(id)}`);
   } catch (error) {
-    if (error instanceof AppError && error.code === "NOT_FOUND") notFound();
-    if (error instanceof AppError && error.code === "FORBIDDEN") return null;
+    if (error instanceof ApiReadError && error.code === "NOT_FOUND") notFound();
+    if (error instanceof ApiReadError && error.code === "FORBIDDEN") return null;
     throw error;
   }
 }

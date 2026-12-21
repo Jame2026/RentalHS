@@ -7,6 +7,10 @@ const apiOrigin = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(
 
 export default createNextIntlPlugin()({
   experimental: {
+    // Reuse recent page segments during rapid local navigation only.
+    ...(process.env.NODE_ENV === "development"
+      ? { staleTimes: { dynamic: 5 } }
+      : {}),
     optimizePackageImports: ["@tanstack/react-query", "next-intl"],
   },
   serverExternalPackages: ["playwright", "playwright-core"],

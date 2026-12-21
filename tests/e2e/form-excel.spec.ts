@@ -15,9 +15,10 @@ test("download template and reimport the current property before saving", async 
   await page.goto("/en/properties/demo");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Import XLSX" }).click();
+  await dialog.getByRole("button", { name: "Export XLSX" }).click();
   const template = await download(page, "Download template");
   await template.saveAs(info.outputPath(template.suggestedFilename()));
+  await dialog.getByRole("button", { name: "Export XLSX" }).click();
   const file = await download(page, "Export XLSX");
   const name = dialog.locator('[name="name"]');
   const original = await name.inputValue();
@@ -32,25 +33,26 @@ test("download template and reimport the current property before saving", async 
   );
   await page.goto("/en/properties");
   await page.getByRole("button", { name: "Export XLSX" }).click();
-  const report = await download(page, "Properties list");
-  const book = new Workbook();
-  await book.xlsx.readFile(await report.path());
-  expect(book.getWorksheet("Properties")?.getCell("B2").value).toBe(original);
-  expect(book.getWorksheet("Import")?.getCell("A3").value).toBe("name");
-  expect(book.getWorksheet("Import")?.getCell("A4").value).toBe("");
-  expect(book.getWorksheet("Lists")).toBeTruthy();
+  const listTemplate = await download(page, "Download template");
+  const templateBook = new Workbook();
+  await templateBook.xlsx.readFile(await listTemplate.path());
+  expect(templateBook.getWorksheet("Import")?.getCell("A3").value).toBe("name");
+  expect(templateBook.getWorksheet("Import")?.getCell("A4").value).toBe("");
+  expect(templateBook.getWorksheet("Lists")).toBeTruthy();
   await page.getByRole("button", { name: "Export XLSX" }).click();
-  const formsReport = await download(page, "All property forms");
+  const formsReport = await download(page, "Properties list");
   const formsBook = new Workbook();
   await formsBook.xlsx.readFile(await formsReport.path());
+  expect(formsBook.getWorksheet("Properties")?.getCell("B2").value).toBe(
+    original,
+  );
   expect(formsBook.getWorksheet("Import")?.getCell("A4").value).toBe(original);
   expect(
     formsBook.worksheets.some((s) => s.name.startsWith("Form - ")),
   ).toBe(true);
-  await page.getByRole("button", { name: "Import XLSX" }).click();
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
-    page.getByRole("button", { name: /Import XLSX.*Upload/i }).click(),
+    page.getByRole("button", { name: "Import XLSX" }).click(),
   ]);
   await chooser.setFiles(path);
   await expect(dialog).toHaveAccessibleName("Add property");

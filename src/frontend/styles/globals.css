@@ -1,8 +1,9 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../../");
 @import "./tokens.css";
 @import "./theme.css";
 @import "./typography.css";
 @import "./print.css";
+@plugin "../fonts/khmer.mjs";
 /* dark: utilities follow the theme switch, not the operating system. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @plugin "daisyui" {
