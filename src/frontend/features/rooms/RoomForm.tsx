@@ -25,6 +25,7 @@ import { Select } from "@/frontend/components/ui/Select";
 import { useAuth } from "@/frontend/hooks/useAuth";
 import { apiClient } from "@/frontend/lib/api-client";
 import { propertyErrorKey } from "../properties/api/properties.api";
+import { ExcelActions } from "../properties/excel/ExcelActions";
 
 const pair = "grid gap-4 sm:grid-cols-2";
 
@@ -67,6 +68,8 @@ export function RoomForm({
     register,
     control,
     handleSubmit,
+    getValues,
+    reset,
     setValue,
     formState: { errors },
   } = useForm<RoomInput>({
@@ -176,6 +179,15 @@ export function RoomForm({
           },
         )}
       >
+        <ExcelActions
+          disabled={save.isPending}
+          source={() => ({ sheet: "Room", options, values: getValues() })}
+          apply={(data) => {
+            if (data.sheet !== "Room") return;
+            setManual(data.manual);
+            reset(data.values);
+          }}
+        />
         <FormField label={t("regProperty")}>
           {(field) =>
             propertyLocked ? (

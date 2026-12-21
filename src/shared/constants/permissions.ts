@@ -14,6 +14,11 @@ export const permissionCodes = [
   "contracts:read",
   "contracts:manage",
   "identity:read",
+  "inventory:read",
+  "inventory:use",
+  "inventory:manage",
+  "inventory:adjust",
+  "expenses:read",
 ] as const;
 export type Permission = (typeof permissionCodes)[number];
 
@@ -39,8 +44,21 @@ export const rolePermissions: Record<PropertyRole, readonly Permission[]> = {
     "payments:record",
     "contracts:read",
     "contracts:manage",
+    "inventory:read",
+    "inventory:use",
+    "inventory:manage",
+    "inventory:adjust",
+    "expenses:read",
   ],
-  staff: ["properties:read", "rooms:read", "tenants:read", "tenants:update"],
+  // Staff see and use stock, but not what it cost.
+  staff: [
+    "properties:read",
+    "rooms:read",
+    "tenants:read",
+    "tenants:update",
+    "inventory:read",
+    "inventory:use",
+  ],
 };
 
 export function isPropertyRole(code: string): code is PropertyRole {

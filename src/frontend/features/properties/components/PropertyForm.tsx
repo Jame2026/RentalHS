@@ -26,6 +26,7 @@ import { Modal } from "@/frontend/components/ui/Modal";
 import { Select } from "@/frontend/components/ui/Select";
 import { ChevronDownIcon } from "@/frontend/lib/icons";
 import { propertiesApi, propertyErrorKey } from "../api/properties.api";
+import { ExcelActions } from "../excel/ExcelActions";
 
 const grid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 const required = "after:text-error-text after:content-['_*']";
@@ -193,6 +194,8 @@ export function PropertyForm({
     register,
     control,
     handleSubmit,
+    getValues,
+    reset,
     setError,
     formState: { errors },
   } = useForm<PropertyInput>({
@@ -323,6 +326,13 @@ export function PropertyForm({
         noValidate
         onSubmit={handleSubmit(submit)}
       >
+        <ExcelActions
+          disabled={save.isPending}
+          source={() => ({ sheet: "Property", canBill, values: getValues() })}
+          apply={(data) => {
+            if (data.sheet === "Property") reset(data.values);
+          }}
+        />
         <div className={grid}>
           {text("name", mustFill("propName"), {
             required: true,

@@ -2,6 +2,16 @@
 
 [Index](../AGENTS.md#document-index) · Related: [Tasks](TASKS.md) · [Database](DATABASE.md) · [Design](DESIGN.md) · [Testing](TESTING.md) · [Changelog](CHANGELOG.md)
 
+## Property and room Excel forms
+
+Choose **Download template** in either form. Fill column B for one property and one room. Keep the sheet names and layout intact. Use the dropdowns and enter plain values in the blue cells. A star marks a required field.
+
+1. In Add property, select **Import XLSX**, review the Property sheet and save. Skip this step for an existing property.
+2. Enter the exact saved property name on the Room sheet. In Add room, import the workbook and review the rent, deposit and overrides before saving. A blank deposit uses the property's deposit months. A blank override inherits the property rate, and zero waives the charge.
+3. **Export XLSX** downloads the current form, including unsaved entries. Complete any missing required fields before importing it again. Protect exported contact and payment details. Property attachments stay in the app.
+
+Import replaces the open form only after validation. A workbook can be up to 2 MB. Save each record separately.
+
 ## Move-in
 
 1. Confirm property access, room availability and dates. A room under maintenance, or in an archived property, cannot be rented. Register every occupant and identify the primary contact.

@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### G07 and G08 · Excel forms
+
+Property and room forms now support [Excel import and export](WORKFLOW.md#property-and-room-excel-forms). A shared template has one sheet per form. Imports run in the browser and require review and Save. Property billing fields follow the form's existing permissions.
+
 ### G07 · Full property profile
 
 2026-12-21

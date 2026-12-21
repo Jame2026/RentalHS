@@ -156,6 +156,10 @@ model User {
   propertyFiles     PropertyFile[]
   createdAt         DateTime             @default(now()) @map("created_at")
   updatedAt         DateTime             @default(now()) @updatedAt @map("updated_at")
+  createdItems      InventoryItem[]
+  stockMovements    StockMovement[]
+  createdExpenses   Expense[]            @relation("ExpenseCreator")
+  voidedExpenses    Expense[]            @relation("ExpenseVoider")
 
   @@map("users")
 }
@@ -363,6 +367,7 @@ model Property {
   tenants     Tenant[]
   createdAt   DateTime            @default(now()) @map("created_at")
   updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at")
+  inventory   InventoryItem[]
 
   @@index([ownerId])
   @@index([createdById])
@@ -431,42 +436,43 @@ model RoomType {
 }
 
 model Room {
-  id          String               @id @default(cuid())
-  floorId     String               @map("floor_id")
-  floor       Floor                @relation(fields: [floorId], references: [id])
-  roomTypeId  String?              @map("room_type_id")
-  roomType    RoomType?            @relation(fields: [roomTypeId], references: [id])
+  id                      String               @id @default(cuid())
+  floorId                 String               @map("floor_id")
+  floor                   Floor                @relation(fields: [floorId], references: [id])
+  roomTypeId              String?              @map("room_type_id")
+  roomType                RoomType?            @relation(fields: [roomTypeId], references: [id])
   // Copied from the floor by a trigger, so a unique index can cover the
   // property. Unit names are unique within it, ignoring case.
-  propertyId  String?              @map("property_id")
-  unit        String
-  rent        Decimal              @db.Decimal(18, 2)
-  currency    Currency             @default(USD)
+  propertyId              String?              @map("property_id")
+  unit                    String
+  rent                    Decimal              @db.Decimal(18, 2)
+  currency                Currency             @default(USD)
   // Set by hand while the room has no contract.
-  maintenance Boolean              @default(false)
-  notes       String?
-  archivedAt  DateTime?            @map("archived_at")
+  maintenance             Boolean              @default(false)
+  notes                   String?
+  archivedAt              DateTime?            @map("archived_at")
   // Most people allowed to live here. Unlimited while not set.
-  capacity    Int?
-defaultDeposit Decimal? @map("default_deposit") @db.Decimal(10,2)
-areaSqm Decimal? @map("area_sqm") @db.Decimal(6,2)
-bedCount Int @default(1) @map("bed_count") @db.SmallInt
-bathroomCount Int @default(1) @map("bathroom_count") @db.SmallInt
-hasBalcony Boolean @default(false) @map("has_balcony")
-hasKitchen Boolean @default(false) @map("has_kitchen")
-furnishingStatus String @default("UNFURNISHED") @map("furnishing_status")
-coverImageUrl String? @map("cover_image_url") @db.VarChar(500)
-galleryImages String[] @default([]) @map("gallery_images")
-createdBy String? @map("created_by")
-electricityRateOverride Decimal? @map("electricity_rate_override") @db.Decimal(10,4)
-waterRateOverride Decimal? @map("water_rate_override") @db.Decimal(10,4)
-trashFeeOverride Decimal? @map("trash_fee_override") @db.Decimal(10,2)
-wifiFeeOverride Decimal? @map("wifi_fee_override") @db.Decimal(10,2)
-  contracts   Contract[]
-  meters      Meter[]
-  requests    MaintenanceRequest[]
-  createdAt   DateTime             @default(now()) @map("created_at")
-  updatedAt   DateTime             @default(now()) @updatedAt @map("updated_at")
+  capacity                Int?
+  defaultDeposit          Decimal?             @map("default_deposit") @db.Decimal(10, 2)
+  areaSqm                 Decimal?             @map("area_sqm") @db.Decimal(6, 2)
+  bedCount                Int                  @default(1) @map("bed_count") @db.SmallInt
+  bathroomCount           Int                  @default(1) @map("bathroom_count") @db.SmallInt
+  hasBalcony              Boolean              @default(false) @map("has_balcony")
+  hasKitchen              Boolean              @default(false) @map("has_kitchen")
+  furnishingStatus        String               @default("UNFURNISHED") @map("furnishing_status")
+  coverImageUrl           String?              @map("cover_image_url") @db.VarChar(500)
+  galleryImages           String[]             @default([]) @map("gallery_images")
+  createdBy               String?              @map("created_by")
+  electricityRateOverride Decimal?             @map("electricity_rate_override") @db.Decimal(10, 4)
+  waterRateOverride       Decimal?             @map("water_rate_override") @db.Decimal(10, 4)
+  trashFeeOverride        Decimal?             @map("trash_fee_override") @db.Decimal(10, 2)
+  wifiFeeOverride         Decimal?             @map("wifi_fee_override") @db.Decimal(10, 2)
+  contracts               Contract[]
+  meters                  Meter[]
+  requests                MaintenanceRequest[]
+  createdAt               DateTime             @default(now()) @map("created_at")
+  updatedAt               DateTime             @default(now()) @updatedAt @map("updated_at")
+  stockUsed               StockMovement[]
 
   @@unique([floorId, unit])
   @@index([roomTypeId])
@@ -768,8 +774,7 @@ model Meter {
   roomId      String         @map("room_id")
   room        Room           @relation(fields: [roomId], references: [id])
   serial      String
-  propertyId String? @map("property_id")
-  @@unique([propertyId, serial])
+  propertyId  String?        @map("property_id")
   utility     UtilityKind
   // A replacement meter is a new row; the old one records its removal date.
   installedOn DateTime?      @map("installed_on") @db.Date
@@ -777,6 +782,7 @@ model Meter {
   readings    MeterReading[]
   createdAt   DateTime       @default(now()) @map("created_at")
 
+  @@unique([propertyId, serial])
   @@index([roomId])
   @@map("meters")
 }
@@ -897,19 +903,36 @@ model Receipt {
 }
 
 model Expense {
-  id          String          @id @default(cuid())
-  propertyId  String          @map("property_id")
-  property    Property        @relation(fields: [propertyId], references: [id])
-  categoryId  String          @map("category_id")
-  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
-  description String
-  amount      Decimal         @db.Decimal(18, 2)
-  currency    Currency        @default(USD)
-  expenseDate DateTime        @map("expense_date") @db.Date
-  createdAt   DateTime        @default(now()) @map("created_at")
+  id            String          @id @default(cuid())
+  propertyId    String          @map("property_id")
+  property      Property        @relation(fields: [propertyId], references: [id])
+  categoryId    String          @map("category_id")
+  category      ExpenseCategory @relation(fields: [categoryId], references: [id])
+  description   String
+  amount        Decimal         @db.Decimal(18, 2)
+  currency      Currency        @default(USD)
+  expenseDate   DateTime        @map("expense_date") @db.Date
+  createdAt     DateTime        @default(now()) @map("created_at")
+  supplier      String?
+  paymentMethod PaymentMethod?  @map("payment_method")
+  reference     String?
+  // A private file, served after an access check.
+  receiptKey    String?         @map("receipt_key")
+  receiptName   String?         @map("receipt_name")
+  receiptType   String?         @map("receipt_type")
+  createdById   String?         @map("created_by")
+  createdBy     User?           @relation("ExpenseCreator", fields: [createdById], references: [id])
+  voidedAt      DateTime?       @map("voided_at")
+  voidedById    String?         @map("voided_by")
+  voidedBy      User?           @relation("ExpenseVoider", fields: [voidedById], references: [id])
+  voidReason    String?         @map("void_reason")
+  // Set for a stock purchase, which then controls this expense.
+  movement      StockMovement?
 
   @@index([propertyId, expenseDate])
   @@index([categoryId])
+  @@index([createdById])
+  @@index([voidedById])
   @@map("expenses")
 }
 
@@ -1062,4 +1085,86 @@ model ExchangeRate {
 
   @@unique([base, quote, effectiveDate])
   @@map("exchange_rates")
+}
+
+enum StockMovementType {
+  purchase
+  usage
+  adjustment
+  reversal
+}
+
+model InventoryCategory {
+  id        String          @id @default(cuid())
+  name      String          @unique
+  items     InventoryItem[]
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @default(now()) @updatedAt @map("updated_at")
+
+  @@map("inventory_categories")
+}
+
+// Consumable stock of one property. A trigger keeps the three totals equal to
+// the sum of the movements, and refuses any other change to them.
+model InventoryItem {
+  id               String            @id @default(cuid())
+  propertyId       String            @map("property_id")
+  property         Property          @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  categoryId       String            @map("category_id")
+  category         InventoryCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name             String
+  unit             String
+  currency         Currency
+  lowStockLevel    Decimal?          @map("low_stock_level") @db.Decimal(14, 3)
+  notes            String?
+  archivedAt       DateTime?         @map("archived_at")
+  quantity         Decimal           @default(0) @db.Decimal(14, 3)
+  valueMinor       BigInt            @default(0) @map("value_minor")
+  averageCostMinor Decimal           @default(0) @map("average_cost_minor") @db.Decimal(24, 8)
+  createdById      String?           @map("created_by")
+  createdBy        User?             @relation(fields: [createdById], references: [id])
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at")
+  movements        StockMovement[]
+
+  @@index([propertyId, name])
+  @@index([categoryId])
+  @@index([createdById])
+  @@map("inventory_items")
+}
+
+// Never edited or deleted. A mistake is corrected with a reversal.
+model StockMovement {
+  id                 String            @id @default(cuid())
+  // The order movements were entered in, which the running totals follow.
+  seq                BigInt            @unique @default(autoincrement())
+  itemId             String            @map("item_id")
+  item               InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  type               StockMovementType
+  // Positive in, negative out. The cost has the same sign.
+  quantity           Decimal           @db.Decimal(14, 3)
+  unitCost           Decimal           @map("unit_cost") @db.Decimal(18, 6)
+  totalCostMinor     BigInt            @map("total_cost_minor")
+  movementDate       DateTime          @map("movement_date") @db.Date
+  roomId             String?           @map("room_id")
+  room               Room?             @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  expenseId          String?           @unique @map("expense_id")
+  expense            Expense?          @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  reversedMovementId String?           @unique @map("reversed_movement_id")
+  reversedMovement   StockMovement?    @relation("Reversal", fields: [reversedMovementId], references: [id], onDelete: Restrict)
+  reversal           StockMovement?    @relation("Reversal")
+  reason             String?
+  notes              String?
+  // The item's totals after this movement, set by a trigger.
+  balanceQuantity    Decimal           @default(0) @map("balance_quantity") @db.Decimal(14, 3)
+  balanceValueMinor  BigInt            @default(0) @map("balance_value_minor")
+  requestKey         String            @unique @map("request_key")
+  createdById        String?           @map("created_by")
+  createdBy          User?             @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt          DateTime          @default(now()) @map("created_at")
+
+  @@index([itemId, seq])
+  @@index([roomId])
+  @@index([createdById])
+  @@map("stock_movements")
 }

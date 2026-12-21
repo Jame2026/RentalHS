@@ -1,6 +1,9 @@
 import createNextIntlPlugin from "next-intl/plugin";
 
 export default createNextIntlPlugin()({
+  experimental: {
+    optimizePackageImports: ["@tanstack/react-query", "next-intl"],
+  },
   serverExternalPackages: ["playwright", "playwright-core"],
   outputFileTracingIncludes: {
     "/*": ["./src/frontend/fonts/aptos/*.woff2"],

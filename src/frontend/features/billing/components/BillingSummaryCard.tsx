@@ -1,10 +1,11 @@
 import type { NavIcon } from "@/frontend/lib/navigation";
 
-export type SummaryTone = "primary" | "info" | "success" | "error";
+export type SummaryTone = "primary" | "info" | "success" | "warning" | "error";
 const tones: Record<SummaryTone, string> = {
   primary: "bg-tint-primary text-primary-text",
   info: "bg-tint-info text-info-text",
   success: "bg-tint-success text-success-text",
+  warning: "bg-tint-warning text-warning-text",
   error: "bg-tint-error text-error-text",
 };
 

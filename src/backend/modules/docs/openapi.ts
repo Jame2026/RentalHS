@@ -2,6 +2,7 @@ import { errorStatus, type ErrorCode } from "../../errors/error-codes";
 import { billingPaths } from "./openapi.billing";
 import { contractPaths } from "./openapi.contracts";
 import { depositPaths } from "./openapi.deposits";
+import { inventoryPaths } from "./openapi.inventory";
 import { ledgerPaths } from "./openapi.ledger";
 import { propertyPaths } from "./openapi.properties";
 import { tenantPaths } from "./openapi.tenants";
@@ -49,6 +50,14 @@ export const openApiDocument = {
     {
       name: "Rooms",
       description: "Rooms, status and maintenance",
+    },
+    {
+      name: "Inventory",
+      description: "Supplies in stock for each property",
+    },
+    {
+      name: "Expenses",
+      description: "Recorded costs",
     },
     {
       name: "Tenants",
@@ -271,6 +280,7 @@ export const openApiDocument = {
       },
     },
     ...propertyPaths(error),
+    ...inventoryPaths(error),
     ...billingPaths(error),
     ...tenantPaths(error),
     ...contractPaths(error),

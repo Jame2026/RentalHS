@@ -79,7 +79,6 @@ export const navigation: NavGroup[] = [
 
 // Sections listed in the navigation that have no page of their own yet.
 export const plannedSections: Record<string, string> = {
-  inventory: "inventory",
   "room-assignments": "roomAssignments",
   "meter-readings": "meterReadings",
   notifications: "notificationLogs",

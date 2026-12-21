@@ -14,6 +14,7 @@ export const sections = [
   "invoices",
   "payments",
   "deposits",
+  "inventory",
   "validation",
 ] as const;
 
