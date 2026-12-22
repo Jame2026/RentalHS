@@ -15,11 +15,13 @@ import { MagnifyingGlassIcon, PlusIcon } from "@/frontend/lib/icons";
 import { RoomStatusBadge } from "../../rooms/RoomStatusBadge";
 
 export function RoomsCard({
+  settings,
   property,
   q,
   status,
   onAdd,
 }: {
+  settings: boolean;
   property: PropertyDetail;
   q: string;
   status: string;
@@ -36,6 +38,7 @@ export function RoomsCard({
   function navigate(change: { q?: string; status?: string; page?: number }) {
     const next = { q, status, page: 1, ...change };
     const query = new URLSearchParams();
+    if (settings) query.set("settings", "1");
     if (next.q) query.set("q", next.q);
     if (next.status) query.set("status", next.status);
     if (next.page > 1) query.set("page", String(next.page));

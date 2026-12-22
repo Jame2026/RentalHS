@@ -1,0 +1,7 @@
+{
+  "type": ["Room rental", "Apartment", "House", "Villa", "Condo", "Mixed"],
+  "status": ["Active", "Inactive", "Under construction", "Maintenance"],
+  "billing.currency": ["USD", "KHR"],
+  "billing.waterBasis": ["Metered", "Person", "Room"],
+  "flag": ["Yes", "No"]
+}

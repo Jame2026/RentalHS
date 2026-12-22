@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium, expect } from "playwright/test";
+import ExcelJS from "exceljs";
 import { login, startApp } from "../../setup/app.mjs";
 import { propertyInput } from "../../fixtures/property.ts";
 import { withTestDatabase } from "../../setup/database.mjs";
@@ -173,6 +174,54 @@ async function access({ owner, manager, staff }, db) {
   assert.equal(await db.room.count(), 2);
 }
 
+async function importSettings({ owner, staff, manager }, db) {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.readFile("docs/templates/RHMS-Property-v4.xlsx");
+  const input = propertyInput({ code: "SR-01", ownerPhone: "0012345678" });
+  input.billing.accountNumber = "000012";
+  const sheet = book.getWorksheet("Property");
+  book.getWorksheet("Mapping").eachRow((row, i) => {
+    if (i === 1) return;
+    const [group, field] = row.getCell(1).text.split(".");
+    const value = field ? input[group][field] : input[group];
+    if (typeof value === "string")
+      sheet.getCell(row.getCell(2).text).value = value;
+  });
+  const upload = async (page, workbook) =>
+    page.request.post("/api/properties/import", {
+      multipart: {
+        file: {
+          name: "property.xlsx",
+          mimeType:
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: await workbook.xlsx.writeBuffer(),
+        },
+      },
+    });
+  assert.equal((await upload(manager, book)).status(), 403);
+  const created = await upload(owner, book);
+  assert.equal(created.status(), 201);
+  const { id } = await created.json();
+  const url = "/api/properties/" + id;
+  assert.equal((await staff.request.get(url + "/export")).status(), 404);
+  const download = await owner.request.get(url + "/export");
+  assert.equal(download.status(), 200);
+  await book.xlsx.load(await download.body());
+  book.getWorksheet("Mapping").eachRow((row) => {
+    if (row.getCell(1).text === "billing.waterRate")
+      book.getWorksheet("Property").getCell(row.getCell(2).text).value =
+        "0.1234";
+  });
+  const updated = await upload(owner, book);
+  assert.equal(updated.status(), 200);
+  assert.equal((await updated.json()).id, id);
+  const record = await (await owner.request.get(url)).json();
+  assert.equal(record.billing.waterRate, "0.1234");
+  assert.equal(record.billing.accountNumber, "000012");
+  assert.equal(record.ownerPhone, "0012345678");
+  assert.equal(await db.property.count({ where: { code: "SR-01" } }), 1);
+}
+
 async function walkthrough({ owner: page, staff }, db) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog");
@@ -313,6 +362,9 @@ test("property pages and access by role", async (t) => {
           pages[role] = page;
         }
         await t.test("access", () => access(pages, db));
+        await t.test("workbook upsert and access", () =>
+          importSettings(pages, db),
+        );
         await t.test("walkthrough", () => walkthrough(pages, db));
       } finally {
         await browser?.close();

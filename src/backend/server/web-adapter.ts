@@ -14,7 +14,7 @@ type WebHandler =
 
 function toWebRequest(req: ExpressRequest): Request {
   const protocol = req.protocol || "http";
-  const host = req.get("host") ?? "127.0.0.1:4000";
+  const host = req.get("host") ?? "127.0.0.1:5000";
   const url = new URL(req.originalUrl || req.url, `${protocol}://${host}`);
   const headers = new Headers();
   for (const [key, value] of Object.entries(req.headers)) {
@@ -63,6 +63,22 @@ export function adapt(handler: WebHandler): RequestHandler {
       }
       if (response.body === null) {
         res.end();
+        return;
+      }
+      if (
+        response.headers
+          .get("content-type")
+          ?.startsWith(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          )
+      ) {
+        const { pipeline } = await import("node:stream/promises");
+        await pipeline(
+          Readable.fromWeb(
+            response.body as import("node:stream/web").ReadableStream<Uint8Array>,
+          ),
+          res,
+        );
         return;
       }
       const buffer = Buffer.from(await response.arrayBuffer());

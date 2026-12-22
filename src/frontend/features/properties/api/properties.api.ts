@@ -7,6 +7,7 @@ import type {
   PropertyDetail,
 } from "@/shared/types/property.types";
 import { apiClient } from "@/frontend/lib/api-client";
+import { settingsRecord } from "@/shared/schemas/property-settings";
 
 const base = "/api/v1/properties";
 const url = (id: string) => `${base}/${encodeURIComponent(id)}`;
@@ -14,6 +15,14 @@ const send = async (path: string, input: unknown, method?: "PATCH") =>
   (await (await apiClient(path, input, method)).json()) as PropertyActionResult;
 
 export const propertiesApi = {
+  saveSettings: (input: PropertyInput, property?: PropertyDetail) =>
+    property
+      ? send(
+          "/api/properties/" + encodeURIComponent(property.id),
+          { ...settingsRecord(input), version: property.version },
+          "PATCH",
+        )
+      : send("/api/properties", settingsRecord(input)),
   detail: async (id: string) => {
     const response = await fetch(url(id));
     if (!response.ok) throw new Error("HTTP " + response.status);

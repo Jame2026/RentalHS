@@ -1,6 +1,6 @@
 import createNextIntlPlugin from "next-intl/plugin";
 
-const apiOrigin = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(
+const apiOrigin = (process.env.API_URL ?? "http://127.0.0.1:5000").replace(
   /\/+$/,
   "",
 );

@@ -57,20 +57,29 @@ const preparePropertyList = oncePerRequest(async () => {
 export async function getProperties(archived: boolean): Promise<PropertyList> {
   if (application.demo)
     return {
-      rows: archived ? [] : [samplePropertyRow()],
+      rows: archived
+        ? []
+        : [{ ...samplePropertyRow(), canEdit: true, canArchive: true }],
       archived,
       canCreate: true,
       sample: true,
     };
   const actor = await preparePropertyList();
-  return {
-    rows: await listProperties(
-      prisma,
-      permittedProperties(actor, "properties:read"),
-      archived,
-    ),
+  const editable = new Set(permittedProperties(actor, "properties:update"));
+  const managed = new Set(permittedProperties(actor, "properties:manage"));
+  const rows = await listProperties(
+    prisma,
+    permittedProperties(actor, "properties:read"),
     archived,
-    canCreate: permittedProperties(actor, "properties:manage").length > 0,
+  );
+  return {
+    rows: rows.map((row) => ({
+      ...row,
+      canEdit: !row.archived && editable.has(row.id),
+      canArchive: managed.has(row.id),
+    })),
+    archived,
+    canCreate: managed.size > 0,
     sample: false,
   };
 }
@@ -95,7 +104,7 @@ export async function getPropertyExportRecords(
 }
 
 // A property outside the user's own is reported as absent.
-async function resolveProperty(
+export async function resolveProperty(
   id: string,
   query: PropertyRoomsQuery,
   actor: Principal | null,

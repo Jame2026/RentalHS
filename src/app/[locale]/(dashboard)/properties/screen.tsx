@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { readApi } from "@/frontend/lib/server-api";
 import type {
   PropertyList,
@@ -8,12 +10,24 @@ import { PropertiesPage } from "@/frontend/features/properties/PropertiesPage";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ archived?: string }>;
+  searchParams: Promise<{ archived?: string; settings?: string }>;
 }) {
-  const archived = (await searchParams).archived === "1";
+  const params = await searchParams;
+  const archived = params.archived === "1";
+  if (params.settings === "1")
+    redirect(
+      `/${await getLocale()}/settings/properties${archived ? "?archived=1" : ""}`,
+    );
   const { list, exportRecords } = await readApi<{
     list: PropertyList;
     exportRecords: PropertyExportRecord[];
   }>("property-list", { archived: archived ? "1" : undefined });
-  return <PropertiesPage list={list} exportRecords={exportRecords} />;
+  return (
+    <PropertiesPage
+      key={String(archived)}
+      settings={false}
+      list={list}
+      exportRecords={exportRecords}
+    />
+  );
 }

@@ -30,6 +30,8 @@ All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a tas
   - [x] G07 acceptance check — an archived property kept its contracts and refused new ones, also when both happened at once. See the [property](../tests/integration/database/properties.test.mjs) and [app](../tests/integration/database/properties-app.test.mjs) suites, run on a temporary PostgreSQL 19 server.
   - [x] Property specification: address, contacts, rates, fees, late fee, payment details, rules and files.
   - [ ] Rerun the PostgreSQL suites in Docker.
+  - [x] Verify property settings, workbook upserts, soft deletion and unchanged invoice snapshots on isolated PostgreSQL 19. See [G07 settings](CHANGELOG.md#g07--property-settings).
+  - [ ] Compare the generated v4 template with the original workbook when available.
   - [ ] Assign other owners and staff to a property from the app.
 - [ ] **G08 · Rooms** — Add room types, rates, deposits, amenities, photos and availability filters.
   - [x] [Room creation and filtering](../tests/e2e/rooms.spec.ts) verified on English desktop and Khmer mobile. [Property tests](../tests/integration/database/properties.test.mjs) cover reserved move-ins, property-scoped serials and opening readings.

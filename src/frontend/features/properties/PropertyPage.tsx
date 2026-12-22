@@ -41,11 +41,13 @@ type Dialog = "room" | "edit" | "archive" | "delete" | null;
 
 export function PropertyPage({
   property,
+  settings,
   options,
   q,
   status,
 }: {
   property: PropertyDetail;
+  settings: boolean;
   options: RoomFormOptions;
   q: string;
   status: string;
@@ -91,7 +93,13 @@ export function PropertyPage({
   ];
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <BackLink href={`/${locale}/properties`} label="properties" />
+      <BackLink
+        href={
+          `/${locale}/${settings ? "settings/properties" : "properties"}` +
+          (archived ? "?archived=1" : "")
+        }
+        label={settings ? "propSettings" : "properties"}
+      />
       <PageHeader
         title={property.name}
         subtitle={[property.code, type, property.address]
@@ -197,6 +205,7 @@ export function PropertyPage({
           )}
         </section>
         <RoomsCard
+          settings={settings}
           property={property}
           q={q}
           status={status}
@@ -240,7 +249,9 @@ export function PropertyPage({
               return;
             }
             client.removeQueries({ queryKey: rentalsKey });
-            router.push(`/${locale}/properties?archived=1`);
+            router.push(
+              `/${locale}/${settings ? "settings/properties" : "properties"}?archived=1`,
+            );
             router.refresh();
           }}
         />

@@ -3,13 +3,20 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { rentalsKey } from "../tenants/hooks/useTenants";
+import { PropertyActions } from "./components/PropertyActions";
 import { useLocale, useTranslations } from "next-intl";
 import type {
   PropertyExportRecord,
   PropertyList,
 } from "@/shared/types/property.types";
-import type { PropertyInput } from "@/shared/schemas/property.schema";
+import {
+  propertyStatuses,
+  type PropertyInput,
+} from "@/shared/schemas/property.schema";
 import { ExcelActions } from "./excel/ExcelActions";
+import { SettingsWorkbook } from "./components/SettingsWorkbook";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
@@ -17,36 +24,56 @@ import { DataTable } from "@/frontend/components/ui/DataTable";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
 import { SearchBar } from "@/frontend/components/common/SearchBar";
 import { PlusIcon } from "@/frontend/lib/icons";
+import { Select } from "@/frontend/components/ui/Select";
+import { BackLink } from "./components/BackLink";
 import { PropertyStatusBadge } from "./components/PropertyStatusBadge";
 
 const PropertyForm = dynamic(() =>
   import("./components/PropertyForm").then((m) => m.PropertyForm),
+);
+const PropertySettingsForm = dynamic(() =>
+  import("./components/PropertySettingsForm").then(
+    (m) => m.PropertySettingsForm,
+  ),
 );
 
 let detailWarmed = false;
 
 export function PropertiesPage({
   list,
+  settings,
   exportRecords,
 }: {
   list: PropertyList;
+  settings: boolean;
   exportRecords?: PropertyExportRecord[];
 }) {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
+  const Editor = settings ? PropertySettingsForm : PropertyForm;
+  const client = useQueryClient();
   const [adding, setAdding] = useState<PropertyInput | true | false>(false);
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
   const term = query.trim().toLowerCase();
-  const rows = term
-    ? list.rows.filter((row) =>
+  const rows = list.rows.filter(
+    (row) =>
+      (!status || row.status === status) &&
+      (!term ||
         [row.code, row.name, row.address, t("propType_" + row.type)].some(
           (value) => value.toLowerCase().includes(term),
-        ),
-      )
-    : list.rows;
+        )),
+  );
   const base = `/${locale}/properties`;
+  const listPath = settings ? `/${locale}/settings/properties` : base;
+  function saved(message: string, sample: boolean) {
+    setNotice(t(sample ? "propDemoSaved" : message));
+    if (sample) return;
+    client.removeQueries({ queryKey: rentalsKey });
+    router.refresh();
+  }
   useEffect(() => {
     if (
       process.env.NODE_ENV !== "development" ||
@@ -65,28 +92,37 @@ export function PropertiesPage({
     });
   }, [base, list.rows.length]);
   const tabs = [
-    { label: "propActive", href: base, current: !list.archived },
+    {
+      label: settings ? "propRecords" : "propActive",
+      href: listPath,
+      current: !list.archived,
+    },
     {
       label: "propArchived",
-      href: base + "?archived=1",
+      href: listPath + "?archived=1",
       current: list.archived,
     },
   ];
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      {settings && <BackLink href={`/${locale}/settings`} label="settings" />}
       <PageHeader
-        title={t("properties")}
-        subtitle={t("propSubtitle")}
+        title={t(settings ? "propSettings" : "properties")}
+        subtitle={t(settings ? "propSettingsHint" : "propSubtitle")}
         actions={
           <>
-            <ExcelActions
-              list={list}
-              exportRecords={exportRecords}
-              apply={(data) => {
-                if (list.canCreate && data.sheet === "Property")
-                  setAdding(data.values);
-              }}
-            />
+            {settings ? (
+              <SettingsWorkbook canCreate={list.canCreate} onSaved={saved} />
+            ) : (
+              <ExcelActions
+                list={list}
+                exportRecords={exportRecords}
+                apply={(data) => {
+                  if (list.canCreate && data.sheet === "Property")
+                    setAdding(data.values);
+                }}
+              />
+            )}
             {list.canCreate && (
               <Button className="btn-neutral" onClick={() => setAdding(true)}>
                 <PlusIcon aria-hidden="true" className="size-4" />
@@ -100,7 +136,7 @@ export function PropertiesPage({
       {notice && <Alert tone="success">{notice}</Alert>}
       <section className="panel min-w-0 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <nav aria-label={t("status")} className="flex gap-2">
+          <nav aria-label={t("status")} className="flex flex-wrap gap-2">
             {tabs.map(({ label, href, current }) => (
               <Link
                 key={label}
@@ -112,12 +148,69 @@ export function PropertiesPage({
               </Link>
             ))}
           </nav>
+          {settings && !list.archived && (
+            <Select
+              className="w-full sm:ml-auto sm:w-56"
+              aria-label={t("propStatus")}
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+            >
+              <option value="">{t("allStatuses")}</option>
+              {propertyStatuses.map((value) => (
+                <option key={value} value={value}>
+                  {t("propStatus_" + value)}
+                </option>
+              ))}
+            </Select>
+          )}
           <div className="w-full sm:w-64">
             <SearchBar value={query} onChange={setQuery} />
           </div>
         </div>
         <div className="border-t border-base-300">
-          {rows.length ? (
+          {!rows.length ? (
+            <EmptyState>
+              {t(
+                term || status
+                  ? "propNoMatch"
+                  : list.archived
+                    ? "propNoneArchived"
+                    : "propNone",
+              )}
+            </EmptyState>
+          ) : settings ? (
+            <ul className="divide-y divide-base-300">
+              {rows.map((row) => {
+                const href =
+                  base + "/" + encodeURIComponent(row.id) + "?settings=1";
+                return (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-center gap-3 p-4"
+                  >
+                    <div className="min-w-0 flex-auto basis-64 break-words">
+                      <Link
+                        className="font-semibold text-primary-text hover:underline khmer-safe"
+                        href={href}
+                      >
+                        {row.name}
+                      </Link>
+                      <p className="text-sm text-secondary-text khmer-safe">
+                        {[row.code, t("propType_" + row.type), row.address]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                    <PropertyStatusBadge
+                      status={row.status}
+                      archived={row.archived}
+                    />
+                    <PropertyActions row={row} onSaved={saved} />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
             <DataTable
               className="min-w-[720px] text-sm"
               columns={[
@@ -162,20 +255,16 @@ export function PropertiesPage({
                 </tr>
               ))}
             </DataTable>
-          ) : (
-            <EmptyState>
-              {t(list.archived ? "propNoneArchived" : "propNone")}
-            </EmptyState>
           )}
         </div>
       </section>
       {adding && (
-        <PropertyForm
+        <Editor
           initial={adding === true ? undefined : adding}
           onClose={() => setAdding(false)}
           onSaved={(result) => {
             setAdding(false);
-            if (result.sample) setNotice(t("propDemoSaved"));
+            if (settings || result.sample) saved("propSaved", result.sample);
             else router.push(`${base}/${encodeURIComponent(result.id)}`);
           }}
         />

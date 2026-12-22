@@ -318,7 +318,7 @@ model Property {
   district    String?
   province    String?
   postalCode  String?        @map("postal_code")
-  country     String?
+  country     String? @default("Cambodia")
   latitude    Decimal?       @db.Decimal(9, 6)
   longitude   Decimal?       @db.Decimal(9, 6)
   mapsUrl     String?        @map("maps_url")
@@ -344,7 +344,7 @@ model Property {
   // Null follows the rule in settings; none charges no late fee.
   lateFeeType   LateFeeType? @map("late_fee_type")
   lateFeeValue  Decimal?     @map("late_fee_value") @db.Decimal(10, 2)
-  depositMonths Decimal?     @map("deposit_months") @db.Decimal(4, 2)
+  depositMonths Decimal?     @default(1) @map("deposit_months") @db.Decimal(4, 2)
   bankName      String?      @map("bank_name")
   accountName   String?      @map("account_name")
   accountNumber String?      @map("account_number")
@@ -362,6 +362,7 @@ model Property {
   files       PropertyFile[]
   // Hidden from lists and room selection. Its records stay.
   archivedAt  DateTime?           @map("archived_at")
+  deletedAt   DateTime?           @map("deleted_at")
   floors      Floor[]
   rates       UtilityRate[]
   expenses    Expense[]

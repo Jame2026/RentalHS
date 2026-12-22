@@ -27,7 +27,7 @@ export type PropertyRow = RoomSummary & {
   archived: boolean;
 };
 export type PropertyList = {
-  rows: PropertyRow[];
+  rows: (PropertyRow & { canEdit: boolean; canArchive: boolean })[];
   archived: boolean;
   canCreate: boolean;
   sample: boolean;

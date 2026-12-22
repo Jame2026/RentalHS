@@ -20,7 +20,7 @@ export async function readApi<T>(
   path: string,
   query: Record<string, string | number | undefined> = {},
 ): Promise<T> {
-  const origin = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(
+  const origin = (process.env.API_URL ?? "http://127.0.0.1:5000").replace(
     /\/+$/,
     "",
   );

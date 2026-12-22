@@ -151,7 +151,9 @@ export async function openPropertyFile(
   fileId: string,
 ) {
   const file = scope.readable.includes(id)
-    ? await db.propertyFile.findFirst({ where: { id: fileId, propertyId: id } })
+    ? await db.propertyFile.findFirst({
+        where: { id: fileId, propertyId: id, property: { deletedAt: null } },
+      })
     : null;
   if (!file || (isPrivate(file.kind) && !scope.editable.includes(id)))
     throw new AppError("NOT_FOUND");

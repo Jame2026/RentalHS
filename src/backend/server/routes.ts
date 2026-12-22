@@ -1,4 +1,9 @@
 import { Router } from "express";
+import {
+  downloadWorkbook,
+  readSettings,
+  saveSettings,
+} from "../modules/properties/property.settings";
 import { registerViewRoutes } from "./view-routes";
 import { handleRequest } from "../errors/error-handler";
 import { handlers as authHandlers } from "../modules/auth";
@@ -231,6 +236,23 @@ export function createApiRouter(): Router {
   router.post("/v1/payments", adapt(postPayment));
 
   // v1: Properties
+  router.get("/properties", adapt(readProperties));
+  router.post(
+    "/properties",
+    adapt((req: Request) => saveSettings(req)),
+  );
+  router.post(
+    "/properties/import",
+    adapt((req: Request) => saveSettings(req)),
+  );
+  router.get(
+    "/properties/template",
+    adapt((req: Request) => downloadWorkbook(req)),
+  );
+  router.get("/properties/:id/export", adapt(downloadWorkbook));
+  router.get("/properties/:id", adapt(readSettings));
+  router.patch("/properties/:id", adapt(saveSettings));
+  router.delete("/properties/:id", adapt(removeProperty));
   router.get("/v1/properties", adapt(readProperties));
   router.post("/v1/properties", adapt(postProperty));
   router.get("/v1/properties/:id", adapt(readProperty));

@@ -2,7 +2,7 @@
 
 [Index](../AGENTS.md#document-index) · Related: [Rules](RULES.md) · [Database](DATABASE.md) · [API](API.md) · [Security](SECURITY.md) · [Design](DESIGN.md)
 
-Next.js serves pages on port 5173 and Express 5 listens on `127.0.0.1:4000` by default. Only Express runs the domain services and reads PostgreSQL for web requests. See [Setup](setup.md) for startup and deployment.
+Next.js serves pages on port 5173 and Express 5 listens on `127.0.0.1:5000` by default. Only Express runs the domain services and reads PostgreSQL for web requests. See [Setup](setup.md) for startup and deployment.
 
 | Location | Responsibility |
 |---|---|

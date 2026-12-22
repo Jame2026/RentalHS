@@ -30,6 +30,7 @@ export async function listProperties(
   const rows = await db.property.findMany({
     where: {
       id: { in: [...propertyIds] },
+      deletedAt: null,
       archivedAt: archived ? { not: null } : null,
     },
     orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -82,6 +83,7 @@ export async function listPropertyExportRecords(
     db.property.findMany({
       where: {
         id: { in: [...readableIds] },
+        deletedAt: null,
         archivedAt: archived ? { not: null } : null,
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -144,7 +146,7 @@ export async function propertyDetail(
   if (!scope.readable.includes(id)) return null;
   const [property, rates] = await Promise.all([
     db.property.findUnique({
-      where: { id },
+      where: { id, deletedAt: null },
       include: {
         createdBy: { select: { name: true } },
         files: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
@@ -191,8 +193,8 @@ export async function propertyDetail(
       .map(({ roomId, unit }) => ({ roomId, unit })),
     can: {
       addRoom: !archived && scope.roomManaged.includes(id),
-      edit: scope.editable.includes(id),
-      billing: scope.billing.includes(id),
+      edit: !archived && scope.editable.includes(id),
+      billing: !archived && scope.billing.includes(id),
       archive: scope.managed.includes(id),
     },
   };

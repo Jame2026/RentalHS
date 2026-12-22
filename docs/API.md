@@ -4,6 +4,23 @@
 
 Express 5 serves the API. Next.js forwards requests from the application origin. Register routes in `src/backend/server/routes.ts` relative to the `/api` mount. For example, `router.get("/v1/tenants", adapt(listTenants))` serves `GET /api/v1/tenants`. The unversioned `GET /api/health` returns `{"status":"ok"}` without checking the database.
 
+## Property settings
+
+The settings endpoints use the unversioned paths below. The existing `/api/v1/properties` routes continue to accept the full legacy profile.
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | `/api/properties` | List readable properties. Use `?archived=1` for the archive. |
+| POST | `/api/properties` | Create from the 42 settings fields. Omit the code for automatic numbering. |
+| GET | `/api/properties/:id` | Read the settings, ID and version. Access controls apply to owner and billing fields. |
+| PATCH | `/api/properties/:id` | Send the complete settings and version, excluding the ID. Preserve unrelated profile fields. |
+| DELETE | `/api/properties/:id` | Soft-delete an archived property with no rooms or meters. |
+| GET | `/api/properties/template` | Download the [three-sheet workbook](templates/RHMS-Property-v4.xlsx). |
+| GET | `/api/properties/:id/export` | Stream one property workbook with contact and billing read permission. |
+| POST | `/api/properties/import` | Send an XLSX file in multipart field `file` (2 MB maximum). Match by code within the owner's scope. Return 201 for creation, 200 for an update, 409 for reserved codes or concurrent edits, or 422 with `errors[]` containing Mapping row, cell, key and message. |
+
+Use nested `billing` and boolean `amenities` objects. Send phone and bank identifiers as strings. Prefer decimal strings for fees and rates. Form options and required fields are defined in [property-settings.ts](../src/shared/schemas/property-settings.ts). Workbook options are checked against the server's enums. Uploaded lists cannot introduce new values.
+
 ## Dashboard reads
 
 The following GET endpoints use `/api/v1` and return private, non-cacheable responses. Express checks authentication before parsing protected queries outside demo mode. The viewer endpoint returns a null session and profile for signed-out visitors outside demo mode.
@@ -17,7 +34,7 @@ The following GET endpoints use `/api/v1` and return private, non-cacheable resp
 | `/tenant-profile` | Readable profile or null for the supplied `roomId` |
 | `/unassigned-tenants` | Tenants without a contract in permitted properties |
 | `/tenant-registration` | Registration options and optional unassigned `tenant` |
-| `/property-list` | Scoped list and form export records, optionally `archived=1` |
+| `/property-list` | Scoped list and form export records, optionally `archived=1`. Each list row includes `canEdit` and `canArchive` for the current membership, as in GET `/properties`. |
 | `/inventory-view` | Inventory filters, stock, assets and room options |
 | `/billing-view` | Billing data for `period` and optional `propertyId` |
 

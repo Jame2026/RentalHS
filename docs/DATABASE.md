@@ -4,6 +4,8 @@
 
 ## Core records
 
+Property settings use the existing PropertyType, PropertyStatus, Currency and RateBasis enums. The nested billing fields map to Decimal columns and dated UtilityRate rows. The amenities boolean map stores the selected keys in the existing string array. The [settings migration](../prisma/migrations/20261222000100_property_settings/migration.sql) defaults new records to Cambodia and one deposit month without rewriting existing values. Deleting an archived property records `deleted_at`, revokes its memberships and keeps its code, floors, files, rates and audit history.
+
 Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each property-scoped table carries property_id. Use composite references such as (property_id, room_id) to prevent cross-property links. Add a matching unique key on each referenced parent.
 
 | Records | Key fields and relationships |

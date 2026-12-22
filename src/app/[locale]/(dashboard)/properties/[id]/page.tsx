@@ -39,9 +39,11 @@ export default async function Page({
   // Rendered here because notFound() can leave a page that is already
   // streaming unfinished. The status is 200 either way.
   if (!property) return <NotFound />;
+  const settings = pick("settings") === "1";
   return (
     <PropertyPage
       key={id}
+      settings={settings}
       property={property}
       options={options}
       q={query.q}

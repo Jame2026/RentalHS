@@ -21,14 +21,14 @@ In a second terminal, start Next.js from the same directory.
 pnpm dev
 ```
 
-Check [Express directly](http://127.0.0.1:4000/api/health) and [through Next.js](http://localhost:5173/api/health). Both should return `{"status":"ok"}`. If only the direct check works, check the Next.js rewrite target. Open [Khmer](http://localhost:5173/km/dashboard) or [English](http://localhost:5173/en/dashboard). Demo edits reset on reload. Use the owner setup below for persistent records.
+Check [Express directly](http://127.0.0.1:5000/api/health) and [through Next.js](http://localhost:5173/api/health). Both should return `{"status":"ok"}`. If only the direct check works, check the Next.js rewrite target. Open [Khmer](http://localhost:5173/km/dashboard) or [English](http://localhost:5173/en/dashboard). Demo edits reset on reload. Use the owner setup below for persistent records.
 
 ## Server configuration and deployment
 
 | Setting | Used by | Local default or example |
 |---|---|---|
-| `API_HOST` and `API_PORT` | Express listener | `127.0.0.1` and `4000` |
-| `API_URL` | Next.js rewrite destination, without an `/api` suffix | `http://127.0.0.1:4000` |
+| `API_HOST` and `API_PORT` | Express listener | `127.0.0.1` and `5000` |
+| `API_URL` | Next.js rewrite destination, without an `/api` suffix | `http://127.0.0.1:5000` |
 | `AUTH_URL` | Public application origin for authentication and origin checks | `http://localhost:5173` |
 
 Set `API_URL` before `pnpm build` and at Next.js runtime to the same trusted Express address. Rebuild when the rewrite destination changes. Server-rendered pages forward cookies to this address. Keep Express behind a trusted proxy on a private network. Configure the database, `AUTH_SECRET`, public HTTPS `AUTH_URL` and `DEMO_MODE=false` on Express. Start Express before opening the frontend, including for the local demo.

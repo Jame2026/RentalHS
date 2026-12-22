@@ -8,6 +8,7 @@ import { withTestDatabase } from "../../setup/database.mjs";
 import { createRentalStore } from "../../../src/backend/database/rentals.ts";
 import {
   archiveProperty,
+  deleteProperty,
   createProperty,
   restoreProperty,
   updateProperty,
@@ -359,6 +360,21 @@ const registration = (roomId) =>
     reference: "",
   });
 
+async function softDeletion(db) {
+  const { id, actor } = await block(db);
+  await rejects(deleteProperty(db, actor, id), "CONFLICT");
+  await archiveProperty(db, actor, id);
+  await deleteProperty(db, actor, id);
+  const record = await db.property.findUniqueOrThrow({
+    where: { id },
+    include: { floors: true },
+  });
+  assert.ok(record.deletedAt);
+  assert.ok(record.floors.length);
+  assert.deepEqual(await listProperties(db, [id], true), []);
+  await rejects(restoreProperty(db, actor, id), "NOT_FOUND");
+}
+
 async function archiving(db) {
   const { id, actor, room } = await block(db);
   const owner = { ...actor, moneyPropertyIds: [id] };
@@ -585,7 +601,12 @@ async function billing(db) {
       mayBill,
       "2026-12-15",
     );
-  const next = { ...terms, electricityRate: "0.30", waterBasis: "room" };
+  const next = {
+    ...terms,
+    electricityRate: "0.30",
+    waterBasis: "room",
+    trashFee: "2",
+  };
   await rejects(edit({ billing: next }, false), "FORBIDDEN");
   await edit({ billing: next }, true);
   assert.deepEqual(await invoice(), before);
@@ -600,6 +621,7 @@ async function billing(db) {
   assert.deepEqual(audit.metadata.changed.sort(), [
     "code",
     "electricityRate",
+    "trashFee",
     "waterBasis",
   ]);
 
@@ -709,6 +731,7 @@ test("property totals, room statuses, edits and archiving", async (t) => {
         rooms,
         edits,
         archiving,
+        softDeletion,
         billing,
         files,
       ])

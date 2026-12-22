@@ -2,6 +2,12 @@
 
 [Index](../AGENTS.md#document-index) · Related: [Tasks](TASKS.md) · [Database](DATABASE.md) · [Design](DESIGN.md) · [Testing](TESTING.md) · [Changelog](CHANGELOG.md)
 
+## Property settings
+
+Open **Settings → Property settings**. Owners can add or edit records in the bilingual form. Fill all 15 required fields and correct any highlighted values before saving. The payment day moves to the last day of a shorter month when necessary. Changed rates and fees apply to future invoices. Issued invoices retain their snapshots.
+
+Use **Download template** here for the [v4 workbook](templates/RHMS-Property-v4.xlsx). Fill the Property sheet, retain Mapping and Lists, and keep phone and account numbers as text. **Import XLSX** asks for confirmation before saving. An existing code updates its property. A blank or unused code creates one. Correct any reported cells before retrying. Restore archived properties before updating them.
+
 ## Property and room Excel forms
 
 On Properties, **Export XLSX** downloads the current Active or Archived list and a blank Property sheet. Fill in that sheet and choose **Import XLSX** beside **Add property** to review a new property. Changes to the list sheet are ignored.

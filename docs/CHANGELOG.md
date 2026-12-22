@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### G07 · Property settings
+
+- Added the [two-panel bilingual form](../src/frontend/features/properties/components/PropertySettingsForm.tsx), status filters and [workbook endpoints](API.md#property-settings). The [template](templates/RHMS-Property-v4.xlsx) follows the supplied field list. Comparison with the original workbook remains pending.
+- Added [soft deletion](../prisma/migrations/20261222000100_property_settings/migration.sql) and protected archived records against edits. Dated rates and invoice snapshots remain in place.
+- Added [mapping tests](../tests/unit/property-settings.test.ts), [browser checks](../tests/e2e/properties.spec.ts) and [authenticated import checks](../tests/integration/database/properties-app.test.mjs).
+
 ### G04 · Dashboard navigation
 
 - Sidebar screens now share one Next.js route. Dashboard, record and session reads go through the [Express API](API.md#dashboard-reads). Local development reuses recently visited pages for five seconds.
