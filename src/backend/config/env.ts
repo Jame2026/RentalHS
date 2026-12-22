@@ -1,4 +1,10 @@
 import { databaseUrl } from "./database-url";
+// A provider works only with both halves of its credentials.
+export const configuredProviders = () => ({
+  google: !!(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET),
+  apple: !!(process.env.AUTH_APPLE_ID && process.env.AUTH_APPLE_SECRET),
+  github: !!(process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET),
+});
 export const env = {
   demo:
     process.env.DEMO_MODE === "true" ||

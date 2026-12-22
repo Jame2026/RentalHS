@@ -102,6 +102,7 @@ const signIn = (role: "owner" | "manager" | "staff") => {
   state.actor = {
     userId: "u",
     organizationId: "org",
+    ownsOrganization: false,
     memberships: new Map([["property-a", role]]),
   };
 };

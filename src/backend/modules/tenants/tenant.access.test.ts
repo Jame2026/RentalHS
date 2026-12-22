@@ -67,6 +67,7 @@ const { generateInvoice } = await import("../invoices");
 const managerA: Principal = {
   userId: "manager-a",
   organizationId: "org",
+  ownsOrganization: false,
   memberships: new Map([["property-a", "manager"]]),
 };
 const json = (body: unknown, method = "POST") =>
@@ -141,6 +142,7 @@ describe("G03 · denied and signed-out callers", () => {
     state.actor = {
       userId: "staff-a",
       organizationId: "org",
+      ownsOrganization: false,
       memberships: new Map([["property-a", "staff"]]),
     };
     expect((await generateInvoice(json({ id: "a1" }))).status).toBe(403);
@@ -150,6 +152,7 @@ describe("G03 · denied and signed-out callers", () => {
     state.actor = {
       userId: "nobody",
       organizationId: null,
+      ownsOrganization: false,
       memberships: new Map(),
     };
     expect((await listTenants()).status).toBe(403);

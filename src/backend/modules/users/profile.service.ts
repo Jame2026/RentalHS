@@ -1,5 +1,6 @@
 import type { AccountProfile } from "@/shared/types/dashboard.types";
 import { loadMemberships } from "../../auth/memberships";
+import { loadOrganization } from "../organizations/organization.repository";
 import { prisma } from "../../database/prisma";
 import { sampleNotifications } from "../dashboard/dashboard.sample";
 
@@ -13,7 +14,7 @@ const roleKeys = {
 export async function getAccountProfile(
   userId: string,
 ): Promise<AccountProfile> {
-  const [user, memberships] = await Promise.all([
+  const [user, memberships, organization] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -23,6 +24,7 @@ export async function getAccountProfile(
       },
     }),
     loadMemberships(prisma, userId),
+    loadOrganization(prisma, userId),
   ]);
   const properties = await prisma.property.findMany({
     where: { id: { in: [...memberships.keys()] } },
@@ -37,11 +39,13 @@ export async function getAccountProfile(
   let roleKey: AccountProfile["roleKey"] = "roleMember";
   if (admin) roleKey = "roleAdmin";
   else if (strongest) roleKey = roleKeys[strongest];
+  else if (organization?.role === "owner") roleKey = "roleOwner";
   return {
     name: user?.name ?? "",
     email: user?.email ?? "",
     properties: properties.map(({ name }) => name),
     roleKey,
+    workspace: !!admin || !!organization || memberships.size > 0,
     demo: false,
   };
 }
@@ -51,6 +55,7 @@ export const demoProfile: AccountProfile = {
   email: "",
   properties: ["ផ្ទះជួល A"],
   roleKey: "roleOwner",
+  workspace: true,
   demo: true,
 };
 

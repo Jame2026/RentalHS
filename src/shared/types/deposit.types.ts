@@ -5,13 +5,11 @@ import type {
   OutstandingInvoice,
 } from "./tenant-ledger.types.ts";
 
-// Minor units (cents or riel) as a decimal string; never a float.
 type Minor = string;
 
 export type DepositTransactionType =
   "applied" | "refunded" | "forfeited" | "voided";
 
-// voided: recorded by mistake and cancelled in full before any settlement.
 export const depositStatuses = [
   "held",
   "partially_settled",
@@ -38,7 +36,6 @@ export type DepositRow = {
   status: DepositStatus;
 };
 
-// Voided deposits count in none of these.
 export type DepositSummary = {
   held: MoneyByCurrency;
   applied: MoneyByCurrency;
@@ -67,7 +64,6 @@ export type DepositTransactionRow = {
   reference: string | null;
   reason: string | null;
   recordedBy: string | null;
-  // Set on a correction: it undoes this earlier transaction.
   reversalOf: string | null;
   reversed: boolean;
 };
@@ -78,7 +74,6 @@ export type DepositDetail = DepositRow & {
   notes: string | null;
   recordedBy: string | null;
   transactions: DepositTransactionRow[];
-  // Unpaid invoices of the same contract and currency.
   invoices: OutstandingInvoice[];
   canManage: boolean;
   sample: boolean;
@@ -96,7 +91,6 @@ export type DepositContract = {
 export type DepositActionResult = {
   depositId: string;
   transactionId: string | null;
-  // The same form was sent before; this is the first result.
   duplicate: boolean;
   sample: boolean;
 };

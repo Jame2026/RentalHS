@@ -7,7 +7,11 @@ import {
   validateSettings,
 } from "@/shared/schemas/property-settings";
 import { propertyUpdateSchema } from "@/shared/schemas/property.schema";
-import { authorize, permittedProperties } from "../../auth/authorize";
+import {
+  authorize,
+  mayCreateProperty,
+  permittedProperties,
+} from "../../auth/authorize";
 import { application } from "../../config/application";
 import { requireAuth } from "../../guards/require-auth";
 import { prisma } from "../../database/prisma";
@@ -80,7 +84,7 @@ export const saveSettings = (request: Request, context?: Context) =>
     const actor = await current();
     const importing = new URL(request.url).pathname.endsWith("/import");
     let id = context ? (await context.params).id : "";
-    if (actor && !id && !permittedProperties(actor, "properties:manage").length)
+    if (actor && !id && !mayCreateProperty(actor))
       throw new AppError("FORBIDDEN");
     const workbook = importing ? await upload(request) : undefined;
     if (workbook?.errors.length) return invalid(workbook.errors);

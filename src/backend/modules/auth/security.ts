@@ -6,6 +6,8 @@ export const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 export const secret = () => randomBytes(32).toString("base64url");
 export const sessionSeconds = 8 * 60 * 60;
+// With "Remember me". The session row holds the real expiry of either kind.
+export const rememberedSeconds = 30 * 24 * 60 * 60;
 
 // All session creation, reset and disabling paths lock the same user first.
 export async function lockUser(tx: Prisma.TransactionClient, userId: string) {
@@ -42,7 +44,9 @@ export async function revokeAll(tx: Prisma.TransactionClient, userId: string) {
   await tx.session.deleteMany({ where: { userId } });
   await tx.verificationToken.deleteMany({
     where: {
-      identifier: { in: ["reset:", "invite:", "email:"].map((k) => k + userId) },
+      identifier: {
+        in: ["reset:", "invite:", "email:"].map((k) => k + userId),
+      },
     },
   });
 }

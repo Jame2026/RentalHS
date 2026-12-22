@@ -17,6 +17,7 @@ export type AccountLink = {
 
 const pages: Record<AccountMailKind, string> = {
   invite: "invite",
+  signup: "invite",
   email: "verify-email",
   reset: "reset-password",
 };

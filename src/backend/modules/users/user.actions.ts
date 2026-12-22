@@ -49,7 +49,7 @@ async function limitMail(actor: AdminActor, userId: string) {
 }
 
 // Replaces any earlier link of the same kind. Only the hash is stored.
-async function issueToken(tx: Tx, kind: TokenKind, userId: string) {
+export async function issueToken(tx: Tx, kind: TokenKind, userId: string) {
   const token = secret();
   const identifier = kind + ":" + userId;
   const expires = new Date(Date.now() + lifetime[kind]);

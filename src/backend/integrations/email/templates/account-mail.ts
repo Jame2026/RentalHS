@@ -1,6 +1,6 @@
 import { formatDateTime } from "@/shared/utils/date";
 
-export type AccountMailKind = "invite" | "email" | "reset";
+export type AccountMailKind = "invite" | "signup" | "email" | "reset";
 
 type Content = { name: string; link: string; expires: Date };
 
@@ -14,6 +14,11 @@ const templates: Record<
     subject: "You are invited to RHMS / ការអញ្ជើញចូលប្រើ RHMS",
     en: `Hello ${name},\n\nAn administrator added you to RHMS. Open the link below to set your password and sign in.`,
     km: `សួស្តី ${name}\n\nអ្នកគ្រប់គ្រងបានបន្ថែមអ្នកទៅក្នុង RHMS។ សូមបើកតំណខាងក្រោម ដើម្បីកំណត់ពាក្យសម្ងាត់ និងចូលប្រើ។`,
+  }),
+  signup: ({ name }) => ({
+    subject: "Finish your RHMS sign-up / បញ្ចប់ការចុះឈ្មោះ RHMS",
+    en: `Hello ${name},\n\nOpen the link below to set your password and start using RHMS. If you did not sign up, you can ignore this email.`,
+    km: `សួស្តី ${name}\n\nសូមបើកតំណខាងក្រោម ដើម្បីកំណត់ពាក្យសម្ងាត់ និងចាប់ផ្តើមប្រើ RHMS។ បើអ្នកមិនបានចុះឈ្មោះ សូមមិនអើពើអ៊ីមែលនេះ។`,
   }),
   email: ({ name }) => ({
     subject: "Confirm your new email address / បញ្ជាក់អ៊ីមែលថ្មី",

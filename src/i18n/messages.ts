@@ -16,6 +16,7 @@ export const sections = [
   "deposits",
   "inventory",
   "users",
+  "login-page",
   "validation",
 ] as const;
 

@@ -1,7 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { signIn } from "next-auth/react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Button } from "../../components/ui/Button";
 import { FormField } from "../../components/ui/FormField";
 import { Input } from "../../components/ui/Input";
@@ -10,10 +9,9 @@ export function PasswordForm({
   mode,
 }: {
   // invite: an invited user sets their first password.
-  mode: "signIn" | "sendLink" | "reset" | "invite";
+  mode: "sendLink" | "reset" | "invite";
 }) {
   const t = useTranslations();
-  const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [invalid, setInvalid] = useState<string[]>([]);
@@ -37,20 +35,6 @@ export function PasswordForm({
     setBusy(true);
     setMessage("");
     try {
-      if (mode === "signIn") {
-        const result = await signIn("credentials", {
-          email,
-          password,
-          redirect: false,
-        });
-        if (!result?.ok || result.error) setMessage("loginFailed");
-        else {
-          // Start with a fresh router cache after the authenticated identity changes.
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.assign("/" + locale + "/dashboard");
-        }
-        return;
-      }
       const invite = mode === "invite";
       const reset = mode === "reset" || invite;
       const token = new URLSearchParams(location.hash.slice(1)).get("token");
@@ -86,7 +70,7 @@ export function PasswordForm({
     <form className="grid gap-4" noValidate onSubmit={submit}>
       {!done && (
         <>
-          {mode !== "reset" && mode !== "invite" && (
+          {mode === "sendLink" && (
             <FormField
               label={t("authEmail")}
               error={invalid.includes("email") && t("fieldEmail")}
@@ -105,16 +89,14 @@ export function PasswordForm({
           )}
           {mode !== "sendLink" && (
             <FormField
-              label={t(mode === "signIn" ? "authPassword" : "newPassword")}
+              label={t("newPassword")}
               error={invalid.includes("password") && t("fieldPassword")}
             >
               {(control) => (
                 <Input
                   type="password"
                   name="password"
-                  autoComplete={
-                    mode === "signIn" ? "current-password" : "new-password"
-                  }
+                  autoComplete="new-password"
                   required
                   minLength={6}
                   maxLength={128}

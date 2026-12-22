@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Permission } from "@/shared/constants/permissions";
 import {
   formsSchema,
   initialForms,
@@ -11,7 +10,8 @@ import {
   roomFormsSchema,
 } from "@/shared/schemas/room-forms";
 import type { FormCatalog } from "@/shared/schemas/form-templates";
-import { permittedProperties } from "../../auth/authorize";
+import { mayCreateProperty, permittedProperties } from "../../auth/authorize";
+import type { Principal } from "../../auth/roles";
 import { application } from "../../config/application";
 import { requireAuth } from "../../guards/require-auth";
 import { prisma } from "../../database/prisma";
@@ -24,17 +24,16 @@ const headers = { "Cache-Control": "private, no-store" };
 /** GET and PATCH handlers for one record type's personal form templates. */
 function templateRoutes(options: {
   kind: "property" | "room";
-  permission: Permission;
+  allowed: (actor: Principal) => boolean;
   schema: z.ZodType<FormCatalog>;
   initial: FormCatalog;
   read: (value: unknown) => FormCatalog;
 }) {
-  const { kind, permission, schema, initial, read } = options;
+  const { kind, allowed, schema, initial, read } = options;
   async function owner() {
     if (application.demo) return null;
     const actor = await requireAuth();
-    if (!permittedProperties(actor, permission).length)
-      throw new AppError("FORBIDDEN");
+    if (!allowed(actor)) throw new AppError("FORBIDDEN");
     return { userId: actor.userId, key: kind + "-forms:" + actor.userId };
   }
   const get = () =>
@@ -85,7 +84,7 @@ function templateRoutes(options: {
 
 const propertyForms = templateRoutes({
   kind: "property",
-  permission: "properties:manage",
+  allowed: mayCreateProperty,
   schema: formsSchema,
   initial: initialForms,
   read: readCatalog,
@@ -95,7 +94,7 @@ export const updateForms = propertyForms.update;
 
 const roomForms = templateRoutes({
   kind: "room",
-  permission: "rooms:create",
+  allowed: (actor) => permittedProperties(actor, "rooms:create").length > 0,
   schema: roomFormsSchema,
   initial: initialRoomForms,
   read: readRoomCatalog,

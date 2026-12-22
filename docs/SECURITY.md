@@ -32,6 +32,18 @@ Phase 1 adds PostgreSQL policies scoped by property. See [Database](DATABASE.md#
 
 Only Super Admins and organization owners open Administration > Users. The server enforces every rule. Users cannot deactivate themselves or change their own role. Only a Super Admin manages another Super Admin or the organization's account holder. The last active Super Admin cannot be removed, and the check runs under a lock on all Super Admins. Administrators never set passwords: users set their own from a 48-hour invitation. A changed email takes effect only after the new address confirms it. Links are stored as hashes, work once and appear only in email, or once on screen when SMTP is not set up. Deactivation ends sessions and voids links but keeps all records; there is no delete. Every change is written to the activity log.
 
+## Sign-up
+
+Signing up never asks for a password: the emailed link sets it, so nobody can prepare an account with another person's address. The response is the same for every address. Limits are 3 emails an hour per address, 10 requests an hour per IP address and 60 a minute in total. A new account belongs to no organization and holds no permissions. Becoming an owner creates a separate, empty organization and gives no access to any other.
+
+## Login page
+
+One sign-in page serves every organization, so only a Super Admin or the installation's owner may change it; other property owners get 403. Uploads are stored in STORAGE_DIR under random names, and their type is read from the content. SVG is refused because it can hold scripts. A picture is public only while an enabled slide or logo uses it. An external picture address must be https, and that site sees each visitor's IP address. Changes are written to the activity log.
+
+Google and Apple sign-in never create accounts; people sign up or are invited first. The first sign-in connects an active, verified user with the same email address, and later ones use the provider's account ID. A Google address counts only for Gmail and Workspace domains, where Google confirms who owns it.
+
+Sessions last 8 hours, or 30 days with Remember me. The session row in the database holds the expiry, so sign-out, password resets and deactivation end both kinds at once.
+
 ## Incident checklist
 
 Restrict affected access, preserve audit evidence, identify impacted properties, rotate exposed credentials and reconcile affected records. Document the timeline, recovery checks and follow-up owner. Confirm retention and deletion policies before collecting live identity documents.

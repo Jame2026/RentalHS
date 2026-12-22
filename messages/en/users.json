@@ -101,7 +101,7 @@
   "usrInviteTitle": "Set your password",
   "usrSetPassword": "Set password",
   "usrInviteDone": "Your password is set. You can sign in now.",
-  "usrInviteInvalid": "This invitation link is invalid or has expired. Ask your administrator to send a new one.",
+  "usrInviteInvalid": "This link is invalid or has expired. Ask your administrator for a new one, or sign up again.",
   "usrVerifyTitle": "Confirm your email",
   "usrVerifyIntro": "Confirm that this address belongs to you.",
   "usrVerifyButton": "Confirm email",

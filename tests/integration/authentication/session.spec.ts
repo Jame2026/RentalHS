@@ -6,6 +6,10 @@ test("signed-out API callers cannot read or change owner data", async ({
   const session = await request.get("/api/auth/session");
   expect(await session.json()).toBeNull();
   for (const [method, path] of [
+    ["POST", "organizations"],
+    ["GET", "login-page/settings"],
+    ["PUT", "login-page/settings"],
+    ["POST", "login-page/images"],
     ["GET", "dashboard"],
     ["GET", "rentals"],
     ["GET", "room-options"],

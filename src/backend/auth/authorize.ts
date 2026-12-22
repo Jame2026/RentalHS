@@ -16,3 +16,9 @@ export function permittedProperties(actor: Principal, permission: Permission) {
     .filter((propertyId) => authorize(actor, permission, propertyId))
     .sort((a, b) => a.localeCompare(b));
 }
+
+// An organization's owner can add its first property, before any membership
+// exists. After that the owner role on a property grants the same.
+export const mayCreateProperty = (actor: Principal) =>
+  actor.ownsOrganization ||
+  permittedProperties(actor, "properties:manage").length > 0;

@@ -69,7 +69,14 @@ Signed agreements are saved in STORAGE_DIR, by default `storage/`, which Git ign
 
 To email agreements set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM in .env, then restart. Connections other than localhost must use TLS. Until then the Email button is disabled.
 
-The same SMTP settings send user invitations, email-change confirmations and administrator password-reset links. Their links use AUTH_URL. Without SMTP, the Users page shows each link once for the administrator to copy and pass on.
+The same SMTP settings send user invitations, email-change confirmations and administrator password-reset links. Their links use AUTH_URL. Public sign-up needs SMTP as well, and stays closed without it. To try it locally, run a mail catcher such as Mailpit (`docker run -d -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit`), set SMTP_HOST=localhost, SMTP_PORT=1025 and SMTP_FROM, restart the API, and read the mail at http://localhost:8025. Without SMTP, the Users page shows each link once for the administrator to copy and pass on.
+
+## Google and Apple sign-in
+
+Both are optional. Without credentials the buttons say that the option is not set up; hide them in Settings → Login Page Customization. Restart the API after changing these values.
+
+- Google: create an OAuth client with callback `<AUTH_URL>/api/auth/callback/google`. Set AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET.
+- Apple: create a Services ID with callback `<AUTH_URL>/api/auth/callback/apple`. Set AUTH_APPLE_ID, and AUTH_APPLE_SECRET to the signed client secret, which expires after at most six months. Apple needs a public https address, not localhost.
 
 ## Client address
 

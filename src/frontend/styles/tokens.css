@@ -33,3 +33,12 @@
   --color-chart-trend: #4f46e5;
   --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
 }
+/* Sign-in carousel. The duration comes from the page settings. */
+@theme {
+  --animate-login-fade: login-fade 800ms ease-in-out both;
+  @keyframes login-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

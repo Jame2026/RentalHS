@@ -28,6 +28,24 @@ Super Admins and organization owners manage users under Administration > Users. 
 
 `delivery` is `{sent: "email"}`, `{sent: "link", link}` when SMTP is not set up, or `{sent: "failed"}`. Edits that send nothing return `delivery: null`. Server rules: nobody deactivates themselves or changes their own role. Only a Super Admin creates, edits or deactivates a Super Admin or the organization's account holder. The last active Super Admin cannot be deactivated or demoted (409). Each user gets 3 emails an hour, and each administrator 30 (429).
 
+## Sign-up
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /v1/auth/register | Public. `{name, email, phone}`. Always returns 202 for valid input, whether or not the address has an account. The emailed link lasts 48 hours and is accepted by /v1/auth/accept-invitation. 403 without SMTP, 429 over the limits |
+| POST | /v1/organizations | Signed in. `{name}` opens the caller's own organization and makes them its owner. 409 if they already own one |
+
+## Login page
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /v1/login-page | Public. The published settings with enabled slides only, and `providers`, which tells whether Google, Apple and GitHub have credentials. Returns the defaults when nothing is stored or the database is unavailable |
+| GET, PUT | /v1/login-page/settings | Administrators. The full settings. PUT publishes them and needs the current `version`; an outdated one returns 409 |
+| POST | /v1/login-page/images | Administrators. The body is one JPG, PNG or WebP picture up to 5 MB. Returns `{image}`, the address to put in the settings. Other content returns 415 |
+| GET | /v1/login-page/images/{id} | Public for pictures on the published page. Others return 404, except to administrators |
+
+Fields and limits are in [login-page.schema.ts](../src/shared/schemas/login-page.schema.ts). Each save deletes uploads that are unused and older than a day.
+
 ## Property settings
 
 The settings endpoints use the unversioned paths below. The existing `/api/v1/properties` routes continue to accept the full legacy profile.

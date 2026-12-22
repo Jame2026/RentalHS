@@ -1,11 +1,11 @@
 import type { Currency } from "./currency.types.ts";
 
 export type MonthPoint = {
-  month: string; // YYYY-MM in Asia/Phnom_Penh
+  month: string;
   collected: number;
   billed: number;
   outstanding: number;
-  occupancy: number; // percent
+  occupancy: number;
 };
 export type FinancialSummary = {
   currency: Currency;
@@ -21,7 +21,7 @@ export type PaymentRow = {
   unit: string;
   amount: number;
   currency: Currency;
-  date: string; // YYYY-MM-DD
+  date: string;
   method: "cash" | "bank" | "khqr";
   status: "paid" | "partial";
 };
@@ -49,7 +49,7 @@ export type ActivityRow = {
   kind: "payment" | "invoice" | "contract" | "reading" | "maintenance";
   unit: string;
   user: string;
-  time: string; // ISO timestamp
+  time: string;
 };
 export type MaintenanceRow = {
   id: string;
@@ -67,7 +67,6 @@ export type NotificationItem = {
   unread: boolean;
 };
 
-// Figures that need invoices and payments (G13, G14). Sample until then.
 export type FinanceOverview = {
   financial: FinancialSummary;
   months: MonthPoint[];
@@ -79,7 +78,7 @@ export type FinanceOverview = {
 };
 
 export type DashboardOverview = {
-  today: string; // ISO timestamp from the server
+  today: string;
   propertyCount: number;
   newTenants: number;
   reservedRooms: number;
@@ -91,8 +90,9 @@ export type DashboardOverview = {
 export type AccountProfile = {
   name: string;
   email: string;
-  properties: string[]; // names the account may open
+  properties: string[];
   roleKey:
     "roleAdmin" | "roleOwner" | "roleManager" | "roleStaff" | "roleMember";
+  workspace: boolean;
   demo: boolean;
 };

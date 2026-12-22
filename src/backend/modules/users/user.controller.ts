@@ -10,6 +10,7 @@ import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
 import { requireAuth } from "../../guards/require-auth";
+import { requestLocale } from "../../lib/request-locale";
 import { noContent, readWithPhoto } from "../../lib/response";
 import {
   createUser,
@@ -50,12 +51,6 @@ function parse<T>(schema: z.ZodType<T>, data: unknown) {
 
 const idOf = async ({ params }: Context) => parse(idSchema, (await params).id);
 
-// The language of links in emails: the administrator's current one.
-const localeOf = (request: Request) =>
-  /(?:^|;\s*)locale=(en|km)(?:;|$)/.exec(
-    request.headers.get("cookie") ?? "",
-  )?.[1] ?? "en";
-
 export function getUsers(request: Request) {
   return handleRequest(async () => {
     const actor = await administrator();
@@ -72,7 +67,7 @@ export function postUser(request: Request) {
     const { data, photo } = await readWithPhoto(request, maxUserPhotoBytes);
     const input = parse(userInputSchema, data);
     const result = await createUser(prisma, actor, input, {
-      locale: localeOf(request),
+      locale: requestLocale(request),
       photo,
     });
     return json(result, 201);
@@ -94,7 +89,7 @@ export function patchUser(request: Request, context: Context) {
     const input = parse(userUpdateSchema, data);
     return json(
       await updateUser(prisma, actor, id, input, {
-        locale: localeOf(request),
+        locale: requestLocale(request),
         photo,
       }),
     );
@@ -115,7 +110,12 @@ export function postInvitation(request: Request, context: Context) {
     const actor = await administrator();
     const id = await idOf(context);
     return json({
-      delivery: await resendInvitation(prisma, actor, id, localeOf(request)),
+      delivery: await resendInvitation(
+        prisma,
+        actor,
+        id,
+        requestLocale(request),
+      ),
     });
   });
 }
@@ -125,7 +125,12 @@ export function postPasswordReset(request: Request, context: Context) {
     const actor = await administrator();
     const id = await idOf(context);
     return json({
-      delivery: await sendPasswordReset(prisma, actor, id, localeOf(request)),
+      delivery: await sendPasswordReset(
+        prisma,
+        actor,
+        id,
+        requestLocale(request),
+      ),
     });
   });
 }

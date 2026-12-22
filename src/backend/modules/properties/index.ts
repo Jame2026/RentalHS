@@ -15,7 +15,7 @@ import type {
   PropertyExportRecord,
   PropertyList,
 } from "@/shared/types/property.types";
-import { permittedProperties } from "../../auth/authorize";
+import { mayCreateProperty, permittedProperties } from "../../auth/authorize";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
@@ -79,7 +79,7 @@ export async function getProperties(archived: boolean): Promise<PropertyList> {
       canArchive: managed.has(row.id),
     })),
     archived,
-    canCreate: managed.size > 0,
+    canCreate: mayCreateProperty(actor),
     sample: false,
   };
 }
@@ -189,7 +189,9 @@ async function change(
   if (application.demo) return json({ id, sample: true });
   const actor = await requireAuth();
   const propertyIds = permittedProperties(actor, permission);
-  if (!propertyIds.length) throw new AppError("FORBIDDEN");
+  // Without an ID the change is a new property.
+  const allowed = id ? propertyIds.length > 0 : mayCreateProperty(actor);
+  if (!allowed) throw new AppError("FORBIDDEN");
   // In reach but not permitted here is a refusal, not an absence.
   if (
     id &&

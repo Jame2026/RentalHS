@@ -2,10 +2,15 @@ import { z } from "zod";
 import { getAccountSession } from "../../auth/session";
 import { application } from "../../config/application";
 import { recoverySchema, resetSchema } from "@/shared/schemas/auth.schema";
+import { signUpSchema } from "@/shared/schemas/user-admin.schema";
 import { idSchema } from "@/shared/utils/validation";
 import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
+import { mailSender } from "../../integrations/email/smtp";
+import { requestLocale } from "../../lib/request-locale";
 import { readJson, noContent } from "../../lib/response";
+import { clientAddress } from "../../server/request-context";
+import { signUp } from "../users/user.signup";
 import { requestRecovery, resetPassword } from "./recovery.service";
 import { disableAccount } from "./account.service";
 import { prisma } from "../../database/prisma";
@@ -39,6 +44,32 @@ export function forgotPassword(request: Request) {
         logger.error("Recovery delivery failed", error);
       }
     });
+    return new Response(null, {
+      status: 202,
+      headers: { "Cache-Control": "no-store" },
+    });
+  });
+}
+
+export function register(request: Request) {
+  return handleRequest(async () => {
+    checkOrigin(request);
+    // Without email nobody could finish; the page says so instead of a form.
+    if (!mailSender()) throw new AppError("FORBIDDEN");
+    const input = signUpSchema.safeParse(await readJson(request));
+    if (!input.success) throw new AppError("INVALID_INPUT");
+    if (
+      !(await throttle("sign-up", "global", 60, 60)) ||
+      !(await throttle("sign-up-ip", clientAddress() ?? "unknown", 10, 3600))
+    )
+      throw new AppError("TOO_MANY_REQUESTS");
+    const locale = requestLocale(request);
+    // As for recovery: every address gets the same response, equally fast.
+    setImmediate(() =>
+      signUp(prisma, input.data, locale).catch((error) =>
+        logger.error("Sign-up failed", error),
+      ),
+    );
     return new Response(null, {
       status: 202,
       headers: { "Cache-Control": "no-store" },

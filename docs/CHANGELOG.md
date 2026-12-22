@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+### Accounts · Sign-up and becoming an owner
+
+- **Sign Up** at `/register` takes a name, email and phone, then emails a link to set the password. It needs SMTP; without it the page says so. A new account has no role and sees only its personal home page.
+- **Become a property owner** on that page opens the account's own organization, now or later. Its owner can then add a first property. The same account can still rent.
+- Not included: listing homes publicly and booking them online. See the [API](API.md#sign-up) and [Security](SECURITY.md#sign-up).
+
+### G25 · Login page and its settings
+
+- The sign-in page has a new two-column design with a slideshow, Google and Apple buttons, a show-password button and **Remember me** (30 days; otherwise 8 hours). GitHub sign-in appears when it is configured.
+- **Settings → Login Page Customization** edits slides, timing, logo, colors and texts in English and Khmer, with a live desktop and mobile preview. Saving publishes at once, without a rebuild. Only a Super Admin or the installation's owner can use it. See the [API](API.md#login-page), [Security](SECURITY.md#login-page) and [Setup](setup.md#google-and-apple-sign-in).
+- Google and Apple sign-in need credentials and have not been tried against the real providers. No migration: the settings are one row in `settings`.
+
 ### G07 · Property form templates
 
 - Owners can create, edit, enable, disable and delete personal templates in Settings. The property editor and record dialogs offer enabled templates and preserve required fields. See the [API](API.md#property-form-templates) and [workflow](WORKFLOW.md#property-settings).

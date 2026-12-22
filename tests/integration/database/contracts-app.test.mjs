@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
-import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { chromium, expect } from "playwright/test";
 import { login, startApp } from "../../setup/app.mjs";
+import { mailServer } from "../../setup/mail.mjs";
 import { withTestDatabase } from "../../setup/database.mjs";
 import { hashPassword } from "../../../src/backend/auth/password.ts";
 
@@ -21,38 +21,6 @@ const shift = (days) =>
 
 let keys = 0;
 const key = () => `00000000-0000-4000-9000-${String(++keys).padStart(12, "0")}`;
-
-// Accepts mail on this computer only and keeps what it is sent.
-async function mailServer() {
-  const messages = [];
-  const server = net.createServer((socket) => {
-    let data = null;
-    let buffer = "";
-    socket.on("error", () => {});
-    socket.write("220 test\r\n");
-    socket.on("data", (chunk) => {
-      buffer += chunk;
-      let end;
-      while ((end = buffer.indexOf("\r\n")) >= 0) {
-        const line = buffer.slice(0, end);
-        buffer = buffer.slice(end + 2);
-        if (data !== null) {
-          if (line === ".") {
-            messages.push(data);
-            data = null;
-            socket.write("250 ok\r\n");
-          } else data += line + "\n";
-        } else if (/^DATA/i.test(line)) {
-          data = "";
-          socket.write("354 go\r\n");
-        } else if (/^QUIT/i.test(line)) socket.end("221 bye\r\n");
-        else socket.write("250 ok\r\n");
-      }
-    });
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { server, messages, port: server.address().port };
-}
 
 async function seed(db) {
   const passwordHash = await hashPassword(password);

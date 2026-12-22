@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
+import { ApiReadError, readApi } from "@/frontend/lib/server-api";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import {
   BuildingOutlineIcon,
   BuildingStorefrontIcon,
+  PaintBrushIcon,
 } from "@/frontend/lib/icons";
 
 const cards = [
@@ -21,15 +23,39 @@ const cards = [
     title: "roomSettings",
     hint: "roomSettingsHint",
   },
+  {
+    id: "login-page-settings",
+    path: "login-page",
+    icon: PaintBrushIcon,
+    title: "lpTitle",
+    hint: "lpHint",
+  },
 ] as const;
 
+// The API decides who may change the sign-in page; others do not see its card.
+const mayEditLoginPage = () =>
+  readApi("login-page/settings").then(
+    () => true,
+    (error: unknown) => {
+      if (error instanceof ApiReadError) return false;
+      throw error;
+    },
+  );
+
 export default async function Settings() {
-  const [locale, t] = await Promise.all([getLocale(), getTranslations()]);
+  const [locale, t, loginPage] = await Promise.all([
+    getLocale(),
+    getTranslations(),
+    mayEditLoginPage(),
+  ]);
+  const visible = cards.filter(
+    ({ path }) => path !== "login-page" || loginPage,
+  );
   return (
     <div className="grid gap-5">
       <PageHeader title={t("settings")} />
       <div className="grid gap-4 md:grid-cols-2 xl:max-w-5xl">
-        {cards.map(({ id, path, icon: Icon, title, hint }) => (
+        {visible.map(({ id, path, icon: Icon, title, hint }) => (
           <Link
             key={id}
             href={`/${locale}/settings/${path}`}

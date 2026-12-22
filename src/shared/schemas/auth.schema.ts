@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// Validate only the account fields needed for GitHub owner sign-in.
 export const authSchema = z.object({
   provider: z.literal("github"),
   providerAccountId: z.string().min(1),
@@ -16,6 +15,10 @@ export const passwordSchema = z.string().min(6).max(128);
 export const credentialsSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
+  remember: z
+    .union([z.boolean(), z.enum(["true", "false"])])
+    .default(false)
+    .transform((value) => value === true || value === "true"),
 });
 export const recoverySchema = z.strictObject({ email: emailSchema });
 export const resetSchema = z.strictObject({

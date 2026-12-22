@@ -81,6 +81,7 @@ describe("users routes", () => {
     state.principal = {
       userId: "me",
       organizationId: "org",
+      ownsOrganization: false,
       memberships: new Map(),
     };
   });

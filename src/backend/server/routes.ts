@@ -21,6 +21,14 @@ import {
   readSettings,
   saveSettings,
 } from "../modules/properties/property.settings";
+import {
+  getLoginImage,
+  getLoginPage,
+  getLoginPageSettings,
+  postLoginImage,
+  putLoginPageSettings,
+} from "../modules/login-page/login-page.controller";
+import { postOrganization } from "../modules/organizations/organization.controller";
 import { registerViewRoutes } from "./view-routes";
 import { handleRequest } from "../errors/error-handler";
 import { handlers as authHandlers } from "../modules/auth";
@@ -28,6 +36,7 @@ import {
   acceptInvite,
   disable,
   forgotPassword,
+  register,
   verifyEmail,
   reset,
 } from "../modules/auth/auth.controller";
@@ -161,11 +170,21 @@ export function createApiRouter(): Router {
   router.patch("/rentals/:id", adapt(patchTenant));
 
   // v1: Auth & Users
+  router.post("/v1/auth/register", adapt(register));
   router.post("/v1/auth/forgot-password", adapt(forgotPassword));
   router.post("/v1/auth/reset-password", adapt(reset));
   router.post("/v1/auth/accept-invitation", adapt(acceptInvite));
   router.post("/v1/auth/confirm-email", adapt(verifyEmail));
   router.post("/v1/users/:id/disable", adapt(disable));
+
+  // Sign-in page: public settings and pictures, and their administration.
+  router.get("/v1/login-page", adapt(getLoginPage));
+  router.get("/v1/login-page/settings", adapt(getLoginPageSettings));
+  router.put("/v1/login-page/settings", adapt(putLoginPageSettings));
+  router.post("/v1/login-page/images", adapt(postLoginImage));
+  router.get("/v1/login-page/images/:id", adapt(getLoginImage));
+
+  router.post("/v1/organizations", adapt(postOrganization));
 
   // User administration: Super Admins and organization owners.
   router.get("/v1/users", adapt(getUsers));

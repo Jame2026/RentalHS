@@ -10,6 +10,7 @@ import {
 const actor = (entries: [string, PropertyRole][]): Principal => ({
   userId: "user",
   organizationId: "org",
+  ownsOrganization: false,
   memberships: new Map(entries),
 });
 

@@ -4,9 +4,20 @@ import { matchesPassword } from "../../auth/password";
 import { prisma } from "../../database/prisma";
 import { normalizeIp } from "../../lib/client-ip";
 import { clientAddress } from "../../server/request-context";
-import { digest, lockUser, secret, sessionSeconds, throttle } from "./security";
+import {
+  digest,
+  lockUser,
+  rememberedSeconds,
+  secret,
+  sessionSeconds,
+  throttle,
+} from "./security";
 
-export async function startSession(userId: string, expectedHash?: string) {
+export async function startSession(
+  userId: string,
+  expectedHash?: string,
+  remember = false,
+) {
   return prisma.$transaction(async (tx) => {
     if (!(await lockUser(tx, userId))) return null;
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
@@ -17,7 +28,8 @@ export async function startSession(userId: string, expectedHash?: string) {
     )
       return null;
     const sid = secret();
-    const expires = new Date(Date.now() + sessionSeconds * 1000);
+    const seconds = remember ? rememberedSeconds : sessionSeconds;
+    const expires = new Date(Date.now() + seconds * 1000);
     await tx.session.deleteMany({
       where: { userId, expires: { lte: new Date() } },
     });
@@ -39,7 +51,7 @@ export async function startSession(userId: string, expectedHash?: string) {
 export async function passwordSignIn(input: unknown) {
   const parsed = credentialsSchema.safeParse(input);
   if (!parsed.success || application.demo) return null;
-  const { email, password } = parsed.data;
+  const { email, password, remember } = parsed.data;
   if (
     !(await throttle("login", "global", 100, 60)) ||
     !(await throttle("password", email, 10, 600))
@@ -51,7 +63,7 @@ export async function passwordSignIn(input: unknown) {
   });
   const valid = await matchesPassword(password, user?.passwordHash ?? null);
   if (!valid || !user?.passwordHash) return null;
-  return startSession(user.id, user.passwordHash);
+  return startSession(user.id, user.passwordHash, remember);
 }
 
 export async function activeSession(sid: string, userId: string) {

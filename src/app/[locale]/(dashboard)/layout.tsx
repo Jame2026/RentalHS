@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { getLocale } from "next-intl/server";
 import { getViewer } from "@/frontend/lib/server-api";
 import { DashboardLayout } from "@/frontend/components/layouts/DashboardLayout";
-import { AuthButton } from "@/frontend/features/auth/AuthButton";
+import { SignOutButton } from "@/frontend/features/auth/SignOutButton";
 import { RecordPaymentButton } from "@/frontend/features/payments/components/RecordPaymentButton";
 import { SessionProvider } from "@/frontend/providers/SessionProvider";
 import { QueryProvider } from "@/frontend/providers/QueryProvider";
@@ -17,6 +17,7 @@ export default async function OwnerLayout({
   const locale = await getLocale();
   const { session, demo, profile, notifications } = await getViewer();
   if (!profile) redirect(`/${locale}/login`);
+  if (!profile.workspace) redirect(`/${locale}/portal/dashboard`);
   const collapsed = (await cookies()).get("sidebar")?.value === "collapsed";
   return (
     <SessionProvider demo={demo} session={session}>
@@ -28,10 +29,7 @@ export default async function OwnerLayout({
           actions={<RecordPaymentButton />}
           logout={
             session && (
-              <AuthButton
-                signedIn
-                className={dropdownItem + " text-error-text"}
-              />
+              <SignOutButton className={dropdownItem + " text-error-text"} />
             )
           }
         >

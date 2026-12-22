@@ -1,6 +1,6 @@
 import { getAccountSession } from "../auth/session";
 import { loadMemberships } from "../auth/memberships";
-import { loadOrganizationId } from "../modules/organizations/organization.repository";
+import { loadOrganization } from "../modules/organizations/organization.repository";
 import type { Principal } from "../auth/roles";
 import { application } from "../config/application";
 import { prisma } from "../database/prisma";
@@ -13,9 +13,14 @@ export const requireAuth = oncePerRequest(async (): Promise<Principal> => {
   const session = await getAccountSession();
   const userId = session?.user?.id;
   if (!userId) throw new AppError("UNAUTHENTICATED");
-  const [organizationId, memberships] = await Promise.all([
-    loadOrganizationId(prisma, userId),
+  const [organization, memberships] = await Promise.all([
+    loadOrganization(prisma, userId),
     loadMemberships(prisma, userId),
   ]);
-  return { userId, organizationId, memberships };
+  return {
+    userId,
+    organizationId: organization?.id ?? null,
+    ownsOrganization: organization?.role === "owner",
+    memberships,
+  };
 });

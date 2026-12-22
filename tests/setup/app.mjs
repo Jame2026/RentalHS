@@ -46,6 +46,6 @@ export async function login(page, address, password, locale = "en") {
   await page
     .locator("form")
     .filter({ has: page.locator("input[type=password]") })
-    .getByRole("button")
+    .locator("button[type=submit]")
     .click();
 }
