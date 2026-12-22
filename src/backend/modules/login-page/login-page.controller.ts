@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   loginPageDefaults,
   loginPageSchema,
@@ -5,7 +6,6 @@ import {
   type LoginPageAdmin,
   type PublicLoginPage,
 } from "@/shared/schemas/login-page.schema";
-import { idSchema } from "@/shared/utils/validation";
 import { configuredProviders } from "../../config/env";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
@@ -20,10 +20,10 @@ import {
   canEditLoginPage,
   loadLoginPage,
   published,
-  publishedImage,
-  readImage,
+  readLoginImage,
   saveLoginPage,
   storeLoginImage,
+  withPublicImages,
 } from "./login-page.service";
 
 type Context = { params: Promise<{ id: string }> };
@@ -35,17 +35,18 @@ async function administrator() {
   return actor;
 }
 
-// Public. A database problem must not take the sign-in page down with it.
 export function getLoginPage() {
   return handleRequest(async () => {
     const settings = application.demo
       ? loginPageDefaults
-      : await loadLoginPage(prisma).catch((error) => {
+      : await loadLoginPage(prisma)
+        .then((stored) => withPublicImages(prisma, published(stored)))
+        .catch((error) => {
           logger.error("Login page settings unavailable", error);
           return loginPageDefaults;
         });
     const body: PublicLoginPage = {
-      ...published(settings),
+      ...settings,
       providers: configuredProviders(),
       signUp: !application.demo && mailSender() !== null,
     };
@@ -77,46 +78,32 @@ export function putLoginPageSettings(request: Request) {
   });
 }
 
-// The body is the picture itself.
 export function postLoginImage(request: Request) {
   return handleRequest(async () => {
     if (application.demo) throw new AppError("FORBIDDEN");
     const actor = await administrator();
     const length = Number(request.headers.get("content-length"));
     if (!length || length > maxLoginImageBytes) {
-      // Discard it unread in memory; a body left waiting blocks the connection.
       await request.body?.pipeTo(new WritableStream());
       throw new AppError("INVALID_INPUT");
     }
     const bytes = new Uint8Array(await request.arrayBuffer());
-    const image = await storeLoginImage(actor, bytes);
+    const image = await storeLoginImage(prisma, actor, bytes);
     return Response.json({ image }, { status: 201, headers });
   });
 }
 
-// Public for pictures on the published page. An administrator also sees those
-// of disabled slides, for the editor.
+
 export function getLoginImage(_request: Request, { params }: Context) {
   return handleRequest(async () => {
-    const id = idSchema.safeParse((await params).id);
-    if (!id.success || application.demo) throw new AppError("NOT_FOUND");
-    let shared = true;
-    const { bytes, type } = await publishedImage(prisma, id.data).catch(
-      async (error) => {
-        if (!(error instanceof AppError)) throw error;
-        shared = false;
-        await administrator().catch(() => {
-          throw new AppError("NOT_FOUND");
-        });
-        return readImage(id.data);
-      },
-    );
+    if (application.demo) throw new AppError("NOT_FOUND");
+    await administrator();
+    const id = z.uuid().safeParse((await params).id);
+    if (!id.success) throw new AppError("NOT_FOUND");
+    const { bytes, type } = await readLoginImage(prisma, id.data);
     return new Response(new Uint8Array(bytes), {
       headers: {
-        // Each upload has its own ID, so its content never changes.
-        "Cache-Control": shared
-          ? "public, max-age=86400, immutable"
-          : "private, no-store",
+        ...headers,
         "Content-Type": type,
         "X-Content-Type-Options": "nosniff",
       },

@@ -16,6 +16,7 @@ export default async function Register() {
     <main className="grid min-h-dvh">
       <LoginScreen
         settings={settings}
+        page="signup"
         locale={locale}
         heading={t("suTitle")}
         subtitle={t("suSubtitle")}

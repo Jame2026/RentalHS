@@ -16,6 +16,7 @@ Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each p
 | tenants, tenant_documents | Full name, phone text, email, gender, birth date, emergency contact, private photo key, optional portal user. property_id places a tenant who has no contract yet |
 | contracts, contract_tenants | Room, start, exclusive end, monthly rent, currency, due day, status and occupants |
 | contract_occupants | Everyone living under a contract, with stay dates. A trigger adds a row for each contract_tenants insert. Rows are closed, not deleted |
+| files | One row per file in object storage: private key, public key while published, type, size, organization and uploader. `pending` until the bytes are stored; `deleted` files are removed after 30 days. Used by login page pictures so far |
 | contract_documents, email_logs | Signed copies by random storage key, with replaced versions kept, and every agreement email with its result |
 | contract_fees, tenant_charges | Recurring monthly fees per contract, and one-off charges or discounts per period. Only approved charges bill; a billed charge links to its invoice |
 | deposits, deposit_transactions | Money received per contract, and append-only rows that apply, refund, forfeit or void it in minor units. An applied row links its invoice and security_deposit payment. A correction links through reversal_of_id |

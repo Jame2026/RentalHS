@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm, utimes } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import test from "node:test";
 import { chromium, expect } from "playwright/test";
 import { register as registerCommonJs } from "tsx/cjs/api";
 import { register } from "tsx/esm/api";
 import { login, startApp } from "../../setup/app.mjs";
 import { withTestDatabase } from "../../setup/database.mjs";
+import { objectStore } from "../../setup/object-store.mjs";
 
 // Login page administration and account matching against a throwaway
-// PostgreSQL and storage folder. Every record is synthetic.
+// PostgreSQL and object store. Every record is synthetic.
 register();
 registerCommonJs();
 
@@ -44,10 +42,8 @@ async function seedUsers(db) {
   });
 }
 
-async function verifyEditing(t, db, url, storage) {
-  const { origin, server } = await startApp(url, 3161, {
-    STORAGE_DIR: storage,
-  });
+async function verifyEditing(t, db, url, store) {
+  const { origin, server } = await startApp(url, 3161, store.env);
   const browser = await chromium.launch();
   try {
     const signIn = async (address) => {
@@ -115,10 +111,10 @@ async function verifyEditing(t, db, url, storage) {
       );
       const image = visitor.locator("section img").first();
       const src = await image.getAttribute("src");
-      assert.match(src, /^\/api\/v1\/login-page\/images\/[0-9a-f-]{36}$/);
-      const picture = await visitor.request.get(src);
-      assert.equal(picture.status(), 200);
-      assert.equal(picture.headers()["content-type"], "image/png");
+      assert.ok(src.startsWith(store.env.MINIO_PUBLIC_URL + "/public/login/"));
+      const picture = await fetch(src);
+      assert.equal(picture.status, 200);
+      assert.equal(picture.headers.get("content-type"), "image/png");
       assert.equal(
         await db.auditLog.count({ where: { action: "login-page.update" } }),
         1,
@@ -139,38 +135,79 @@ async function verifyEditing(t, db, url, storage) {
 
     await t.test("unpublished pictures stay private and expire", async () => {
       const { image } = await (await upload(owner)).json();
+      const id = image.split("/").pop();
+      const draft = `private/platform/drafts/${id}.png`;
+      const copy = `public/login/${id}.png`;
       const seen = async (page) => (await page.request.get(image)).status();
       assert.equal(await seen(owner), 200);
-      assert.equal(await seen(coOwner), 404);
-      assert.equal(await seen(visitor), 404);
-      const save = async (change) => {
+      assert.equal(await seen(coOwner), 403);
+      assert.equal(await seen(visitor), 401);
+      const change = async (edit) => {
         const { sample, ...current } = await (
           await owner.request.get(settingsPath)
         ).json();
         assert.equal(sample, false);
-        change(current);
-        const saved = await owner.request.put(settingsPath, { data: current });
-        assert.equal(saved.status(), 200);
+        edit(current);
+        return owner.request.put(settingsPath, { data: current });
       };
-      // Hidden slides are absent for visitors, pictures included.
+      const save = async (edit) =>
+        assert.equal((await change(edit)).status(), 200);
+      const published = async () =>
+        (await visitor.request.get("/api/v1/login-page")).json();
+
       await save((value) => {
         value.slides[1].image = image;
         value.slides[1].enabled = false;
       });
-      assert.equal(await seen(visitor), 404);
-      const shown = await (
-        await visitor.request.get("/api/v1/login-page")
-      ).json();
-      assert.equal(shown.slides.length, 2);
+      assert.ok(store.objects.has(draft));
+      assert.ok(!store.objects.has(copy));
+      assert.equal((await published()).slides.length, 2);
 
-      const file = path.join(storage, "login", image.split("/").pop());
-      const files = async () => (await readdir(path.dirname(file))).length;
+      await save((value) => (value.slides[1].enabled = true));
+      assert.ok(store.objects.has(copy));
+      const url = (await published()).slides[1].image;
+      assert.equal(url, `${store.env.MINIO_PUBLIC_URL}/${copy}`);
+      assert.equal((await fetch(url)).status, 200);
+      assert.equal((await fetch(url.replace(copy, draft))).status, 403);
+
+      // A refused save must not remove or add copies.
+      const stale = await change((value) => {
+        value.version -= 1;
+        value.slides[1].enabled = false;
+      });
+      assert.equal(stale.status(), 409);
+      assert.ok(store.objects.has(copy));
+
       await save((value) => value.slides.splice(1, 1));
-      assert.equal(await files(), 2, "a recent upload is kept");
-      const old = new Date(Date.now() - 2 * day);
-      await utimes(file, old, old);
+      assert.equal((await fetch(url)).status, 404);
+      const row = () => db.storedFile.findUnique({ where: { id } });
+      assert.equal((await row()).status, "ready", "a recent upload is kept");
+      const age = (field, days) =>
+        db.storedFile.update({
+          where: { id },
+          data: { [field]: new Date(Date.now() - days * day) },
+        });
+      await age("createdAt", 2);
       await save(() => {});
-      assert.equal(await files(), 1, "an old unused upload is deleted");
+      assert.equal((await row()).status, "deleted");
+      assert.ok(store.objects.has(draft), "it can still be recovered");
+      assert.equal(await seen(owner), 404);
+      assert.equal(
+        (await change((value) => (value.slides[0].image = image))).status(),
+        400,
+      );
+      await age("deletedAt", 31);
+      await save(() => {});
+      assert.equal(await row(), null);
+      assert.ok(!store.objects.has(draft));
+    });
+
+    await t.test("each page shows its own slides", async () => {
+      await visitor.goto("/en/register");
+      await expect(
+        visitor.getByRole("heading", { name: "Fresh Paint" }),
+      ).toHaveCount(0);
+      await expect(visitor.locator("section img")).toHaveCount(1);
     });
 
     await t.test("remember me keeps the session for 30 days", async () => {
@@ -255,17 +292,17 @@ async function verifySocial(t, db, url) {
 }
 
 test("login page settings and sign-in", { timeout: 300_000 }, async (t) => {
-  const storage = await mkdtemp(path.join(tmpdir(), "rhms-login-"));
+  const store = await objectStore();
   try {
     await withTestDatabase(
       async (db, url) => {
         await seedUsers(db);
-        await verifyEditing(t, db, url, storage);
+        await verifyEditing(t, db, url, store);
         await verifySocial(t, db, url);
       },
       async () => {},
     );
   } finally {
-    await rm(storage, { recursive: true, force: true });
+    store.server.close();
   }
 });

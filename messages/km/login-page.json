@@ -44,7 +44,7 @@
   "lpSlideTitle": "ចំណងជើង",
   "lpSlideDescription": "ការពិពណ៌នា",
   "lpTextRequired": "សូមបញ្ចូលអត្ថបទអង់គ្លេស។",
-  "lpNeedSlide": "សូមបើកស្លាយយ៉ាងតិចមួយ។",
+  "lpNeedSlide": "សូមបើកស្លាយយ៉ាងតិចមួយសម្រាប់ទំព័រចូល និងមួយសម្រាប់ទំព័រចុះឈ្មោះ។",
   "lpMotion": "ពេលវេលាបញ្ចាំងស្លាយ",
   "lpAutoplay": "វិនាទីក្នុងមួយស្លាយ",
   "lpAutoplayBad": "សូមបញ្ចូលពី 2 ដល់ 60 វិនាទី។",
@@ -65,5 +65,9 @@
   "lpHeading": "ចំណងជើងធំ",
   "lpSubtitle": "ចំណងជើងរង",
   "lpShowButton": "បង្ហាញ “{label}”",
-  "lpUntitled": "ស្លាយគ្មានចំណងជើង"
+  "lpUntitled": "ស្លាយគ្មានចំណងជើង",
+  "lpShowOn": "បង្ហាញនៅ",
+  "lpShowBoth": "ចូល និងចុះឈ្មោះ",
+  "lpPageSignIn": "ចូល",
+  "lpPageSignUp": "ចុះឈ្មោះ"
 }

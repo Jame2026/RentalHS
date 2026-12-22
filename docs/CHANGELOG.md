@@ -10,6 +10,17 @@
 - **Become a property owner** on that page opens the account's own organization, now or later. Its owner can then add a first property. The same account can still rent.
 - Not included: listing homes publicly and booking them online. See the [API](API.md#sign-up) and [Security](SECURITY.md#sign-up).
 
+### Brand · Summit Rentals
+
+- The system is named **Summit Rentals** and uses its own logo in the sidebar, on the sign-in and sign-up pages and as the browser icon. Account emails use the new name. An uploaded login logo still replaces it on those pages.
+- Excel files keep their RHMS names, so existing templates still import.
+
+### Storage · MinIO and separate slides
+
+- Login page pictures are stored in MinIO, with a new `files` table. Uploads stay private; publishing makes a public copy and unpublishing removes it. Other files remain in STORAGE_DIR. See [Setup](setup.md#files-and-email) and [Security](SECURITY.md#object-storage).
+- Each slide has **Show on**: Sign in, Sign up or both. The editor previews either page.
+- A migration now creates the asset tables, so `prisma migrate deploy` works on an empty database. Databases that already have them are unchanged.
+
 ### G25 · Login page and its settings
 
 - The sign-in page has a new two-column design with a slideshow, Google and Apple buttons, a show-password button and **Remember me** (30 days; otherwise 8 hours). GitHub sign-in appears when it is configured.

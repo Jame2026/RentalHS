@@ -9,6 +9,7 @@ import {
 } from "@/shared/schemas/login-page.schema";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField } from "@/frontend/components/ui/FormField";
+import { Select } from "@/frontend/components/ui/Select";
 import { Input } from "@/frontend/components/ui/Input";
 import {
   Bars3Icon,
@@ -27,6 +28,7 @@ const newSlide = (image: string): LoginSlide => ({
   title: { en: "", km: "" },
   description: { en: "", km: "" },
   enabled: true,
+  showOn: "both",
 });
 
 export function moveSlide(slides: LoginSlide[], from: number, to: number) {
@@ -194,6 +196,24 @@ export function SlideList({
                         }
                         {...control}
                       />
+                    )}
+                  </FormField>
+                  <FormField label={t("lpShowOn")}>
+                    {(control) => (
+                      <Select
+                        className="w-full sm:w-60"
+                        value={slide.showOn}
+                        onChange={(event) =>
+                          update({
+                            showOn: event.target.value as LoginSlide["showOn"],
+                          })
+                        }
+                        {...control}
+                      >
+                        <option value="both">{t("lpShowBoth")}</option>
+                        <option value="signin">{t("lpPageSignIn")}</option>
+                        <option value="signup">{t("lpPageSignUp")}</option>
+                      </Select>
                     )}
                   </FormField>
                   <LocalizedField

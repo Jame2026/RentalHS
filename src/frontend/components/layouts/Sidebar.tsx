@@ -1,6 +1,7 @@
 "use client";
+import { BrandMark } from "@/frontend/components/ui/BrandMark";
+import { systemName } from "@/shared/constants/brand";
 import { useTranslations } from "next-intl";
-import { BuildingOffice2Icon } from "../../lib/icons";
 import { navigation } from "../../lib/navigation";
 import { SidebarGroup } from "./SidebarGroup";
 
@@ -20,11 +21,11 @@ export function Sidebar({
         }`}
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-white">
-          <BuildingOffice2Icon aria-hidden="true" className="size-5" />
+          <BrandMark className="w-6" />
         </span>
         <span className={collapsed ? "sr-only" : "min-w-0"}>
           <span className="block text-sm font-semibold text-white">
-            {t("appName")}
+            {systemName}
           </span>
           <span className="block truncate text-xs text-sidebar-text">
             {t("appSubtitle")}

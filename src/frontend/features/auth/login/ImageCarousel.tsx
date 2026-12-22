@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  enabledSlides,
   localized,
+  slidesFor,
+  type AuthPage,
   type LoginPageSettings,
 } from "@/shared/schemas/login-page.schema";
 import { BrandLogo } from "./BrandLogo";
@@ -13,13 +14,15 @@ const swipeDistance = 50;
 
 export function ImageCarousel({
   settings,
+  page,
   locale,
 }: {
   settings: LoginPageSettings;
+  page: AuthPage;
   locale: string;
 }) {
   const t = useTranslations();
-  const slides = enabledSlides(settings);
+  const slides = slidesFor(settings, page);
   const count = slides.length;
   const [position, setPosition] = useState({ index: 0, previous: -1 });
   const [paused, setPaused] = useState(false);
@@ -36,7 +39,8 @@ export function ImageCarousel({
   const { autoplaySeconds } = settings;
   useEffect(() => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (paused || still || count < 2) return;
+    // The editor passes NaN while its seconds box is empty.
+    if (paused || still || count < 2 || !autoplaySeconds) return;
     const timer = setTimeout(
       () => setPosition({ index: next, previous: index }),
       autoplaySeconds * 1000,
@@ -53,11 +57,12 @@ export function ImageCarousel({
     <section
       aria-roledescription="carousel"
       aria-label={t("lpCarousel")}
-      className="relative isolate h-72 touch-pan-y overflow-hidden bg-stone-900 text-white select-none @3xl:h-auto"
+      className="relative isolate h-80 touch-pan-y overflow-hidden bg-stone-900 text-white select-none @3xl:h-auto"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      // Pressing on the pictures takes the focus while the pointer is there.
+      onBlur={(event) => setPaused(event.currentTarget.matches(":hover"))}
       onPointerDown={(event) => {
         swipeStart.current = event.clientX;
       }}

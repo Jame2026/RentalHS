@@ -8,10 +8,11 @@ import {
   loginPageDefaults,
   loginPageSchema,
   readLoginPage,
+  slidesFor,
   uploadedImageId,
 } from "../../src/shared/schemas/login-page.schema";
 import { vouchedEmail } from "../../src/backend/modules/auth/social.service";
-import { imageType } from "../../src/backend/modules/login-page/login-page.service";
+import { imageType } from "../../src/backend/modules/files/file.service";
 import { moveSlide } from "../../src/frontend/features/settings/login-page/SlideList";
 import { findProblems } from "../../src/frontend/features/settings/login-page/saveLoginPage";
 
@@ -28,6 +29,19 @@ describe("login page settings", () => {
     assert.ok(loginPageSchema.safeParse(settings()).success);
     assert.equal(readLoginPage(undefined), loginPageDefaults);
     assert.equal(readLoginPage({ version: 3 }), loginPageDefaults);
+  });
+  test("each page needs a slide, and older settings show on both", () => {
+    const value = settings();
+    assert.equal(slidesFor(value, "signin").length, 3);
+    assert.equal(slidesFor(value, "signup").length, 2);
+    for (const slide of value.slides) slide.showOn = "signin";
+    assert.ok(!loginPageSchema.safeParse(value).success);
+    const old = settings().slides.map((slide) => ({
+      ...slide,
+      showOn: undefined,
+    }));
+    const parsed = loginPageSchema.parse({ ...settings(), slides: old });
+    assert.ok(parsed.slides.every((slide) => slide.showOn === "both"));
   });
   test("accepts built-in, uploaded and https pictures only", () => {
     const upload = "/api/v1/login-page/images/" + uuid;

@@ -10,29 +10,31 @@ import {
 import { application } from "../../config/application";
 import { AppError } from "../../errors/app-error";
 import {
-  readStoredFile,
-  saveFile,
-  storedFileExists,
-  sweepFiles,
-} from "../../integrations/storage/private-files";
+  copyObject,
+  publicUrl,
+  removeObject,
+} from "../../integrations/storage/object-store";
 import { logger } from "../../lib/logger";
+import {
+  purgeFiles,
+  readFileIn,
+  storeImage,
+  unusedAfterMs,
+} from "../files/file.service";
 import type { AdminActor } from "../users/user.policy";
 
-const key = "login-page";
-const folder = "login";
-const day = 24 * 60 * 60 * 1000;
+const settingKey = "login-page";
+const draftFolder = "private/platform/drafts";
+const publicFolder = "public/login";
 
-// One sign-in page serves every organization, so an organization's owner is
-// not enough: only a Super Admin or this installation's owner may change it.
 export const canEditLoginPage = (actor: AdminActor) =>
   actor.role === "super_admin" || actor.userId === application.ownerId;
 
 export async function loadLoginPage(db: Pick<PrismaClient, "setting">) {
-  const row = await db.setting.findUnique({ where: { key } });
+  const row = await db.setting.findUnique({ where: { key: settingKey } });
   return readLoginPage(row?.value);
 }
 
-/** The settings a signed-out visitor may see. */
 export function published(settings: LoginPageSettings): LoginPageSettings {
   return { ...settings, slides: enabledSlides(settings) };
 }
@@ -46,38 +48,47 @@ const imageIds = (settings: LoginPageSettings) =>
     .map(uploadedImageId)
     .filter((id) => id !== null);
 
-/** The real type, read from the first bytes. SVG can hold scripts: refused. */
-export function imageType(bytes: Uint8Array) {
-  const head = Buffer.from(bytes.subarray(0, 12)).toString("latin1");
-  if (head.startsWith("\xff\xd8\xff")) return "image/jpeg";
-  if (head.startsWith("\x89PNG\r\n\x1a\n")) return "image/png";
-  if (head.startsWith("RIFF") && head.slice(8) === "WEBP") return "image/webp";
-  return null;
-}
+const publicKeyOf = (key: string) => key.replace(draftFolder, publicFolder);
 
 /** Stores a picture. Visitors cannot open it until it is published. */
-export async function storeLoginImage(actor: AdminActor, bytes: Uint8Array) {
+export async function storeLoginImage(
+  db: PrismaClient,
+  actor: AdminActor,
+  bytes: Uint8Array,
+) {
   if (!canEditLoginPage(actor)) throw new AppError("FORBIDDEN");
   if (bytes.length > maxLoginImageBytes) throw new AppError("INVALID_INPUT");
-  if (!imageType(bytes)) throw new AppError("UNSUPPORTED_MEDIA");
-  const stored = await saveFile(folder, bytes);
-  return loginImagePath + stored.slice(folder.length + 1);
+  const id = await storeImage(db, bytes, {
+    folder: draftFolder,
+    uploadedById: actor.userId,
+    organizationId: null,
+  });
+  return loginImagePath + id;
 }
 
-export async function publishedImage(
-  db: Pick<PrismaClient, "setting">,
-  id: string,
-) {
-  if (!imageIds(published(await loadLoginPage(db))).includes(id))
-    throw new AppError("NOT_FOUND");
-  return readImage(id);
-}
+export const readLoginImage = (db: PrismaClient, id: string) =>
+  readFileIn(db, draftFolder, id);
 
-export async function readImage(id: string) {
-  const bytes = await readStoredFile(`${folder}/${id}`).catch(() => null);
-  const type = bytes && imageType(bytes);
-  if (!type) throw new AppError("NOT_FOUND");
-  return { bytes, type };
+export async function withPublicImages(
+  db: Pick<PrismaClient, "storedFile">,
+  settings: LoginPageSettings,
+): Promise<LoginPageSettings> {
+  const files = await db.storedFile.findMany({
+    where: { id: { in: imageIds(settings) }, publicKey: { not: null } },
+    select: { id: true, publicKey: true },
+  });
+  const urls = new Map(files.map((f) => [f.id, publicUrl(f.publicKey!)]));
+  const address = <T extends string | null>(image: T): T | string =>
+    urls.get(uploadedImageId(image) ?? "") ?? image;
+  return {
+    ...settings,
+    slides: settings.slides.map((slide) => ({
+      ...slide,
+      image: address(slide.image),
+    })),
+    logo: address(settings.logo),
+    logoLight: address(settings.logoLight),
+  };
 }
 
 export async function saveLoginPage(
@@ -86,40 +97,87 @@ export async function saveLoginPage(
   input: LoginPageSettings,
 ): Promise<LoginPageSettings> {
   if (!canEditLoginPage(actor)) throw new AppError("FORBIDDEN");
-  const ids = imageIds(input);
-  for (const id of ids)
-    if (!(await storedFileExists(`${folder}/${id}`)))
-      throw new AppError("INVALID_INPUT");
+  const used = [...new Set(imageIds(input))];
+  const visible = imageIds(published(input));
+  const inDrafts = { key: { startsWith: draftFolder + "/" } };
+  const files = await db.storedFile.findMany({
+    where: { ...inDrafts, id: { in: used }, status: "ready" },
+  });
+  if (files.length !== used.length) throw new AppError("INVALID_INPUT");
+
+  // Copies exist before the page refers to them, and go after it stops.
+  const added = files.filter((f) => !f.publicKey && visible.includes(f.id));
+  for (const { key } of added) await copyObject(key, publicKeyOf(key));
   const value = { ...input, version: input.version + 1 };
-  await db.$transaction(async (tx) => {
-    const result =
-      input.version === 0
-        ? await tx.setting.createMany({
-            data: [{ key, value }],
+  try {
+    const hidden = await db.$transaction(async (tx) => {
+      const result =
+        input.version === 0
+          ? await tx.setting.createMany({
+            data: [{ key: settingKey, value }],
             skipDuplicates: true,
           })
-        : await tx.setting.updateMany({
+          : await tx.setting.updateMany({
             where: {
-              key,
+              key: settingKey,
               value: { path: ["version"], equals: input.version },
             },
             data: { value },
           });
-    if (!result.count) throw new AppError("CONFLICT");
-    await tx.auditLog.create({
-      data: {
-        userId: actor.userId,
-        action: "login-page.update",
-        entity: "setting",
-        entityId: key,
-        metadata: { version: value.version, slides: value.slides.length },
-      },
+      if (!result.count) throw new AppError("CONFLICT");
+      for (const { id, key } of added)
+        await tx.storedFile.update({
+          where: { id },
+          data: { publicKey: publicKeyOf(key) },
+        });
+      const gone = {
+        ...inDrafts,
+        id: { notIn: visible },
+        publicKey: { not: null },
+      };
+      const rows = await tx.storedFile.findMany({ where: gone });
+      await tx.storedFile.updateMany({
+        where: gone,
+        data: { publicKey: null },
+      });
+      // A day's grace keeps another administrator's unsaved uploads.
+      await tx.storedFile.updateMany({
+        where: {
+          ...inDrafts,
+          id: { notIn: used },
+          status: "ready",
+          createdAt: { lt: new Date(Date.now() - unusedAfterMs) },
+        },
+        data: { status: "deleted", deletedAt: new Date() },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: actor.userId,
+          action: "login-page.update",
+          entity: "setting",
+          entityId: settingKey,
+          metadata: { version: value.version, slides: value.slides.length },
+        },
+      });
+      return rows;
     });
-  });
-  // Replaced pictures and uploads that were never saved. A day's grace keeps
-  // another administrator's unsaved uploads.
-  await sweepFiles(folder, new Set(ids), day).catch((error) =>
-    logger.error("Login image cleanup failed", error),
-  );
+    await tidy(async () => {
+      for (const { key } of hidden) await removeObject(publicKeyOf(key));
+      await purgeFiles(db);
+    });
+  } catch (error) {
+    await tidy(async () => {
+      // Another administrator may have published the same picture meanwhile.
+      const unused = await db.storedFile.findMany({
+        where: { id: { in: added.map((f) => f.id) }, publicKey: null },
+      });
+      for (const { key } of unused) await removeObject(publicKeyOf(key));
+    });
+    throw error;
+  }
   return value;
 }
+
+// A leftover object is harmless; it must not fail a save that succeeded.
+const tidy = (run: () => Promise<void>) =>
+  run().catch((error) => logger.error("Login image cleanup failed", error));

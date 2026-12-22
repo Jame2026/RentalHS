@@ -1,6 +1,8 @@
+import { BrandMark } from "@/frontend/components/ui/BrandMark";
+import { systemName } from "@/shared/constants/brand";
 import type { LoginPageSettings } from "@/shared/schemas/login-page.schema";
 
-/** The brand mark: dark on the form, light on the pictures. */
+/** The logo and name, or the uploaded logo: dark on the form, light on the pictures. */
 export function BrandLogo({
   settings,
   light = false,
@@ -11,17 +13,14 @@ export function BrandLogo({
   const image = light ? (settings.logoLight ?? settings.logo) : settings.logo;
   if (!image)
     return (
-      <svg
-        viewBox="0 0 64 34"
-        aria-hidden="true"
-        className={`h-8 w-auto self-start justify-self-center ${light ? "text-white" : "text-black"}`}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="6"
-        strokeLinejoin="bevel"
+      <span
+        className={`grid justify-items-center gap-2 self-start justify-self-center ${light ? "text-white" : "text-black"}`}
       >
-        <path d="M4 32 24 5l15 21M27 32l14-18 14 18M36 32h22" />
-      </svg>
+        <BrandMark className="h-9 w-auto" />
+        <span className="text-sm font-bold tracking-wide whitespace-nowrap uppercase">
+          {systemName}
+        </span>
+      </span>
     );
   // A dark logo turns white on the pictures unless a light one is set.
   const whiten = light && !settings.logoLight;

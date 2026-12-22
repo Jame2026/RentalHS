@@ -29,7 +29,7 @@ export const openApiDocument = {
   openapi: "3.1.0",
   info: {
     title:
-      "RHMS API · authentication, properties, tenants, billing and tenant ledger",
+      "Summit Rentals API · authentication, properties, tenants, billing and tenant ledger",
     version: "0.1.0",
     description:
       "Password recovery, reset, session and account disabling. Use Swagger UI from the same origin as AUTH_URL so the Origin check passes and Auth.js cookies are sent. To call the disable endpoint, first get a CSRF token, then sign in through the credentials callback.",

@@ -58,8 +58,9 @@ test("slides change by themselves, by indicator and by swipe", async ({
   // The pointer rests on the carousel, so it waits.
   await page.clock.runFor(20_000);
   await expect(title).toHaveText("Billing Made Simple");
+  // Scrolls there first: the pointer cannot press outside the window.
+  await carousel.hover({ position: { x: 60, y: 60 } });
   const box = (await carousel.boundingBox())!;
-  await page.mouse.move(box.x + 60, box.y + 60);
   await page.mouse.down();
   await page.mouse.move(box.x + 200, box.y + 60);
   await page.mouse.up();
@@ -118,6 +119,24 @@ test("the editor previews changes before saving", async ({ page }) => {
     "background-color",
     "rgb(20, 83, 45)",
   );
+  // Numbers are typed; a box can be emptied first.
+  const transition = page.getByLabel("Transition (milliseconds)");
+  await transition.fill("");
+  await expect(transition).toHaveValue("");
+  await transition.pressSequentially("1a200");
+  await expect(transition).toHaveValue("1200");
+  const seconds = page.getByLabel("Seconds per slide");
+  await seconds.fill("12");
+  await expect(seconds).not.toHaveAttribute("type", "number");
+  // The first slide belongs to Sign in only.
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
+  await expect(preview).toContainText("Create your account");
+  await expect(preview).not.toContainText("Hello Tenants");
+  await page.getByLabel("Show on").first().selectOption("signup");
+  await expect(preview).toContainText("Hello Tenants");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(preview).not.toContainText("Hello Tenants");
+  await page.getByLabel("Show on").first().selectOption("both");
   const slides = page.getByRole("listitem", { name: /^Slide \d$/ });
   await expect(slides).toHaveCount(3);
   await page.getByRole("button", { name: "Move slide 1 down" }).click();

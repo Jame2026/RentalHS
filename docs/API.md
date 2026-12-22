@@ -39,12 +39,12 @@ Super Admins and organization owners manage users under Administration > Users. 
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | /v1/login-page | Public. The published settings with enabled slides only, and `providers`, which tells whether Google, Apple and GitHub have credentials. Returns the defaults when nothing is stored or the database is unavailable |
+| GET | /v1/login-page | Public. The published settings with enabled slides only, uploaded pictures as object storage addresses, and `providers`, which tells whether Google, Apple and GitHub have credentials. Returns the defaults when nothing is stored or the database is unavailable |
 | GET, PUT | /v1/login-page/settings | Administrators. The full settings. PUT publishes them and needs the current `version`; an outdated one returns 409 |
 | POST | /v1/login-page/images | Administrators. The body is one JPG, PNG or WebP picture up to 5 MB. Returns `{image}`, the address to put in the settings. Other content returns 415 |
-| GET | /v1/login-page/images/{id} | Public for pictures on the published page. Others return 404, except to administrators |
+| GET | /v1/login-page/images/{id} | Administrators. The original picture, for the editor. Visitors get the address of the published copy from /v1/login-page |
 
-Fields and limits are in [login-page.schema.ts](../src/shared/schemas/login-page.schema.ts). Each save deletes uploads that are unused and older than a day.
+Fields and limits are in [login-page.schema.ts](../src/shared/schemas/login-page.schema.ts). `showOn` puts a slide on Sign in, Sign up or both; each page needs at least one. Each save removes uploads that are unused and older than a day; they can be recovered for 30 days.
 
 ## Property settings
 

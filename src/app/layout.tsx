@@ -4,9 +4,10 @@ import { cookies } from "next/headers";
 import { aptosStyles } from "@/frontend/fonts/aptos";
 import { PreloadFonts } from "@/frontend/fonts/PreloadFonts";
 import "@/frontend/styles/globals.css";
+import { systemName } from "@/shared/constants/brand";
 import { ThemeProvider } from "@/frontend/providers/ThemeProvider";
 
-export const metadata = { title: "Rental House" };
+export const metadata = { title: systemName };
 
 export default async function Layout({
   children,

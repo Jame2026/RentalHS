@@ -9,7 +9,6 @@ import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField } from "@/frontend/components/ui/FormField";
-import { Input } from "@/frontend/components/ui/Input";
 import { BackLink } from "../../properties/components/BackLink";
 import { ImagePicker } from "./ImagePicker";
 import { LocalizedField } from "./LocalizedField";
@@ -20,6 +19,7 @@ import {
   uploadPending,
   withoutSample,
 } from "./saveLoginPage";
+import { WholeNumberInput } from "./WholeNumberInput";
 import { SlideList } from "./SlideList";
 
 const colorFields = [
@@ -142,14 +142,9 @@ export function LoginPageEditor({ initial }: { initial: LoginPageAdmin }) {
                 error={invalid("autoplaySeconds") && t("lpAutoplayBad")}
               >
                 {(control) => (
-                  <Input
-                    type="number"
-                    min={2}
-                    max={60}
-                    value={draft.autoplaySeconds || ""}
-                    onChange={(event) =>
-                      update({ autoplaySeconds: Number(event.target.value) })
-                    }
+                  <WholeNumberInput
+                    value={draft.autoplaySeconds}
+                    onChange={(autoplaySeconds) => update({ autoplaySeconds })}
                     {...control}
                   />
                 )}
@@ -159,15 +154,9 @@ export function LoginPageEditor({ initial }: { initial: LoginPageAdmin }) {
                 error={invalid("transitionMs") && t("lpTransitionBad")}
               >
                 {(control) => (
-                  <Input
-                    type="number"
-                    min={0}
-                    max={3000}
-                    step={100}
+                  <WholeNumberInput
                     value={draft.transitionMs}
-                    onChange={(event) =>
-                      update({ transitionMs: Number(event.target.value) })
-                    }
+                    onChange={(transitionMs) => update({ transitionMs })}
                     {...control}
                   />
                 )}

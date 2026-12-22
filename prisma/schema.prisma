@@ -164,6 +164,7 @@ model User {
   emails            EmailLog[]
   createdProperties Property[]           @relation("PropertyCreator")
   propertyFiles     PropertyFile[]
+  files             StoredFile[]
   createdAt         DateTime             @default(now()) @map("created_at")
   updatedAt         DateTime             @default(now()) @updatedAt @map("updated_at")
   createdItems      InventoryItem[]
@@ -319,6 +320,7 @@ model Organization {
   name       String
   members    OrganizationMember[]
   properties Property[]
+  files      StoredFile[]
   createdAt  DateTime             @default(now()) @map("created_at")
   updatedAt  DateTime             @default(now()) @updatedAt @map("updated_at")
 
@@ -327,6 +329,45 @@ model Organization {
 
 // The account-level role. Property access still comes from memberships; a
 // property membership always implies organization membership.
+enum FileCategory {
+  photo
+  document
+  data
+  audio
+  video
+}
+
+// A row is pending until its bytes are stored. Deleted files are kept 30 days.
+enum FileStatus {
+  pending
+  ready
+  deleted
+}
+
+model StoredFile {
+  id             String        @id @db.Uuid
+  // The original, always under private/. A published copy has a public key.
+  key            String        @unique
+  publicKey      String?       @unique @map("public_key")
+  originalName   String?       @map("original_name")
+  category       FileCategory
+  mimeType       String        @map("mime_type")
+  sizeBytes      Int           @map("size_bytes")
+  status         FileStatus    @default(pending)
+  // Null for the platform's own files, such as login pictures.
+  organizationId String?       @map("organization_id")
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  uploadedById   String?       @map("uploaded_by")
+  uploadedBy     User?         @relation(fields: [uploadedById], references: [id])
+  createdAt      DateTime      @default(now()) @map("created_at")
+  deletedAt      DateTime?     @map("deleted_at")
+
+  @@index([organizationId, category])
+  @@index([uploadedById])
+  @@index([status, createdAt])
+  @@map("files")
+}
+
 enum OrganizationRole {
   owner
   admin

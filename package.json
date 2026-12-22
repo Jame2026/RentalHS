@@ -26,6 +26,7 @@
     "db:sample": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prisma/sample.ts",
     "owner:setup": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prisma/owner-setup.ts",
     "test:db": "node --test --test-concurrency=1 \"tests/integration/database/*.test.mjs\"",
+    "storage:setup": "tsx --env-file=.env scripts/storage-setup.ts",
     "db:push": "prisma db push",
     "pdf:install": "playwright install chromium"
   },
@@ -36,6 +37,7 @@
     "@tanstack/react-query": "^5.108.7",
     "exceljs": "4.4.0",
     "express": "^5.3.0",
+    "minio": "8.0.7",
     "next": "16.5.3",
     "next-auth": "5.0.0-beta.32",
     "next-intl": "4.17.4",

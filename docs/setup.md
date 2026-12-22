@@ -65,6 +65,8 @@ Set AUTH_URL to the exact application origin. Configure RECOVERY_DELIVERY_URL wi
 
 ## Files and email
 
+Login page pictures are stored in MinIO. Set MINIO_ENDPOINT, MINIO_BUCKET, MINIO_ACCESS_KEY and MINIO_SECRET_KEY in .env, then run `pnpm storage:setup` once to let visitors read `public/` in that bucket. MINIO_PUBLIC_URL is the address visitors use, ending in the bucket name; a website on HTTPS needs an HTTPS address here. Without these settings the page works with its built-in pictures, but uploads fail.
+
 Signed agreements are saved in STORAGE_DIR, by default `storage/`, which Git ignores. Back it up together with the database: neither is complete alone. Use a persistent folder on a deployed host.
 
 To email agreements set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM in .env, then restart. Connections other than localhost must use TLS. Until then the Email button is disabled.

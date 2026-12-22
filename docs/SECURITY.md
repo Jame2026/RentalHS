@@ -38,11 +38,17 @@ Signing up never asks for a password: the emailed link sets it, so nobody can pr
 
 ## Login page
 
-One sign-in page serves every organization, so only a Super Admin or the installation's owner may change it; other property owners get 403. Uploads are stored in STORAGE_DIR under random names, and their type is read from the content. SVG is refused because it can hold scripts. A picture is public only while an enabled slide or logo uses it. An external picture address must be https, and that site sees each visitor's IP address. Changes are written to the activity log.
+One sign-in page serves every organization, so only a Super Admin or the installation's owner may change it; other property owners get 403. Uploads go to object storage under random names, and their type is read from the content. SVG is refused because it can hold scripts. The original stays under private/. A copy is under public/ only while an enabled slide or logo uses it, though browsers may keep showing one they saved. An external picture address must be https, and that site sees each visitor's IP address. Changes are written to the activity log.
 
 Google and Apple sign-in never create accounts; people sign up or are invited first. The first sign-in connects an active, verified user with the same email address, and later ones use the provider's account ID. A Google address counts only for Gmail and Workspace domains, where Google confirms who owns it.
 
 Sessions last 8 hours, or 30 days with Remember me. The session row in the database holds the expiry, so sign-out, password resets and deactivation end both kinds at once.
+
+## Object storage
+
+One MinIO bucket holds two folders. Anyone can read `public/` by exact address but cannot list it. `private/` is reached only through the API, after a permission check. The `files` table, not the folder, decides who may open a file.
+
+Do not move agreements or tenant photos there until MinIO has HTTPS and an access key limited to this one bucket. They remain in STORAGE_DIR.
 
 ## Incident checklist
 

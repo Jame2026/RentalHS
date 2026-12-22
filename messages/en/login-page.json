@@ -44,7 +44,7 @@
   "lpSlideTitle": "Title",
   "lpSlideDescription": "Description",
   "lpTextRequired": "Enter the English text.",
-  "lpNeedSlide": "Enable at least one slide.",
+  "lpNeedSlide": "Enable at least one slide for Sign in and one for Sign up.",
   "lpMotion": "Slideshow timing",
   "lpAutoplay": "Seconds per slide",
   "lpAutoplayBad": "Enter 2 to 60 seconds.",
@@ -65,5 +65,9 @@
   "lpHeading": "Heading",
   "lpSubtitle": "Subtitle",
   "lpShowButton": "Show “{label}”",
-  "lpUntitled": "Untitled slide"
+  "lpUntitled": "Untitled slide",
+  "lpShowOn": "Show on",
+  "lpShowBoth": "Sign in and Sign up",
+  "lpPageSignIn": "Sign in",
+  "lpPageSignUp": "Sign up"
 }

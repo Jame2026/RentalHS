@@ -53,12 +53,17 @@ export function contrast(a: string, b: string) {
 
 export const loginTextColor = "#1c1917";
 
+export const authPages = ["signin", "signup"] as const;
+export type AuthPage = (typeof authPages)[number];
+
 export const slideSchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/),
   image: imageSchema,
   title: text(60),
   description: text(160),
   enabled: z.boolean(),
+  // Settings saved before this choice existed show every slide on both.
+  showOn: z.enum(["both", ...authPages]).default("both"),
 });
 export type LoginSlide = z.infer<typeof slideSchema>;
 
@@ -83,7 +88,8 @@ export const loginPageSchema = z
   .superRefine((value, context) => {
     const issue = (path: (string | number)[]) =>
       context.addIssue({ code: "custom", path, message: "invalid" });
-    if (!value.slides.some((slide) => slide.enabled)) issue(["slides"]);
+    if (authPages.some((page) => !slidesFor(value, page).length))
+      issue(["slides"]);
     if (new Set(value.slides.map((s) => s.id)).size !== value.slides.length)
       issue(["slides"]);
     const { primary, panel } = value.colors;
@@ -104,8 +110,15 @@ export type LoginPageAdmin = LoginPageSettings & { sample: boolean };
 export const localized = (value: LocalizedText, locale: string) =>
   (locale === "km" && value.km) || value.en;
 
-export const enabledSlides = (settings: LoginPageSettings) =>
-  settings.slides.filter((slide) => slide.enabled);
+export const enabledSlides = ({ slides }: { slides: LoginSlide[] }) =>
+  slides.filter((slide) => slide.enabled);
+
+/** The slides a visitor sees on this page. */
+export function slidesFor(settings: { slides: LoginSlide[] }, page: AuthPage) {
+  return enabledSlides(settings).filter(
+    ({ showOn }) => showOn === "both" || showOn === page,
+  );
+}
 
 export function readLoginPage(value: unknown): LoginPageSettings {
   const parsed = loginPageSchema.safeParse(value);
@@ -124,6 +137,7 @@ export const loginPageDefaults: LoginPageSettings = {
         km: "ចូលគណនីរបស់អ្នក ហើយបន្តការងារពីកន្លែងដែលអ្នកបានឈប់។",
       },
       enabled: true,
+      showOn: "signin",
     },
     {
       id: "organized",
@@ -134,6 +148,7 @@ export const loginPageDefaults: LoginPageSettings = {
         km: "មើលបន្ទប់ អ្នកជួល និងកិច្ចសន្យានៅកន្លែងតែមួយ។",
       },
       enabled: true,
+      showOn: "both",
     },
     {
       id: "billing",
@@ -144,6 +159,7 @@ export const loginPageDefaults: LoginPageSettings = {
         km: "រៀបចំវិក្កយបត្រប្រចាំខែ និងតាមដានការទូទាត់នីមួយៗ។",
       },
       enabled: true,
+      showOn: "both",
     },
   ],
   autoplaySeconds: 5,

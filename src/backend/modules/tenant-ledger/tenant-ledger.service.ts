@@ -1,3 +1,4 @@
+import { systemName } from "@/shared/constants/brand";
 import type { Currency } from "@/shared/types/currency.types";
 import type {
   LedgerEntryDetail,
@@ -311,7 +312,7 @@ export async function getLedgerStatement(
     totals: toTotals(currency, values),
     rows: toRows(records, values.opening),
     business: {
-      name: property?.name ?? tenant.property ?? "RHMS",
+      name: property?.name ?? tenant.property ?? systemName,
       address: property?.address ?? null,
     },
     preparedBy: user?.name ?? null,
