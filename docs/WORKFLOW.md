@@ -4,9 +4,17 @@
 
 ## Property settings
 
-Open **Settings → Property settings**. Owners can add or edit records in the bilingual form. Fill all 15 required fields and correct any highlighted values before saving. The payment day moves to the last day of a shorter month when necessary. Changed rates and fees apply to future invoices. Issued invoices retain their snapshots.
+Open **Settings → Property settings**. Use **Create form** or **Edit form** to name a template and choose optional fields. Enable or disable a form to control its availability in Settings. Deleting a form keeps all property data. Templates are personal to the signed-in owner. Demo templates last for the browser tab.
 
-Use **Download template** here for the [v4 workbook](templates/RHMS-Property-v4.xlsx). Fill the Property sheet, retain Mapping and Lists, and keep phone and account numbers as text. **Import XLSX** asks for confirmation before saving. An existing code updates its property. A blank or unused code creates one. Correct any reported cells before retrying. Restore archived properties before updating them.
+Choose **Use form** to start a blank property with that template; fields show placeholders until filled. Use the property selector to edit an existing one. The form selector lists enabled templates. Fill all 15 required fields and correct any highlighted values before saving. The payment day moves to the last day of a shorter month when necessary. Changed rates and fees apply to future invoices. Issued invoices retain their snapshots.
+
+Choose a property from the selector or use **Add property**. **Reset** restores the last loaded values.
+
+Open **Property records** for search, archive controls and Excel actions. Choose **Download template** for the [v4 workbook](templates/RHMS-Property-v4.xlsx). Fill the Property sheet, retain Mapping and Lists, and keep phone and account numbers as text. **Import XLSX** asks for confirmation before saving. An existing code updates its property. A blank or unused code creates one. Correct any reported cells before retrying. Restore archived properties before updating them.
+
+## Room settings
+
+Open **Settings → Room settings** to create, edit, enable, disable or delete room forms. **Use form** opens a full-page Add room editor with that form's optional fields hidden. Switch forms with the **Room form** selector, check the required counter, and use **Reset** or **Save**. After saving, the form clears for the next room. At least one property must exist first. **Room records** opens the rooms list. Deleting a form keeps all rooms.
 
 ## Property and room Excel forms
 

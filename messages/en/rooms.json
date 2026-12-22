@@ -70,5 +70,15 @@
   "roomKind2": "Studio",
   "roomKind3": "Family",
   "roomKind4": "VIP",
-  "roomKind5": "Shophouse"
+  "roomKind5": "Shophouse",
+  "roomSettings": "Room settings",
+  "roomSettingsHint": "Choose which room forms are available and add rooms with them.",
+  "roomFormTitle": "Room Settings",
+  "roomFormHelp": "Choose which forms are available when adding rooms in Settings.",
+  "roomFieldHelp": "Choose the fields to show. The 9 required fields always stay visible.",
+  "roomConfirmForm": "Delete “{name}”? Existing rooms and their data will be kept.",
+  "roomRecords": "Room records",
+  "roomRequiredInfo": "Required info",
+  "roomNeedProperty": "Add a property before adding rooms.",
+  "roomFormPicker": "Room form"
 }

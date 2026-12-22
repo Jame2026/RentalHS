@@ -4,6 +4,19 @@
 
 ## Unreleased
 
+### G07 · Property form templates
+
+- Owners can create, edit, enable, disable and delete personal templates in Settings. The property editor and record dialogs offer enabled templates and preserve required fields. See the [API](API.md#property-form-templates) and [workflow](WORKFLOW.md#property-settings).
+
+### G08 · Room settings
+
+- Added **Settings → Room settings** with personal room form templates that match property forms. **Use form** opens a full-page Add room editor, like Property settings, without the hidden optional fields. See the [API](API.md#property-form-templates) and [workflow](WORKFLOW.md#room-settings).
+- Removed Excel import and export from the Add room form.
+
+### Setup · Backend port
+
+- Express now listens on `127.0.0.1:5000` by default, and the Next.js rewrite and server-side API calls point there. Set `API_PORT` and `API_URL` to override. See [Setup](setup.md#server-configuration-and-deployment).
+
 ### G07 · Property settings
 
 - Added the [two-panel bilingual form](../src/frontend/features/properties/components/PropertySettingsForm.tsx), status filters and [workbook endpoints](API.md#property-settings). The [template](templates/RHMS-Property-v4.xlsx) follows the supplied field list. Comparison with the original workbook remains pending.

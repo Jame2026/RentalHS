@@ -94,7 +94,7 @@ export function PropertiesPage({
   const tabs = [
     {
       label: settings ? "propRecords" : "propActive",
-      href: listPath,
+      href: settings ? listPath + "?records=1" : listPath,
       current: !list.archived,
     },
     {
@@ -105,9 +105,14 @@ export function PropertiesPage({
   ];
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      {settings && <BackLink href={`/${locale}/settings`} label="settings" />}
+      {settings && (
+        <BackLink
+          href={list.canCreate ? listPath : `/${locale}/settings`}
+          label={list.canCreate ? "propSettings" : "settings"}
+        />
+      )}
       <PageHeader
-        title={t(settings ? "propSettings" : "properties")}
+        title={t(settings ? "propRecords" : "properties")}
         subtitle={t(settings ? "propSettingsHint" : "propSubtitle")}
         actions={
           <>
@@ -124,7 +129,7 @@ export function PropertiesPage({
               />
             )}
             {list.canCreate && (
-              <Button className="btn-neutral" onClick={() => setAdding(true)}>
+              <Button className="btn-primary" onClick={() => setAdding(true)}>
                 <PlusIcon aria-hidden="true" className="size-4" />
                 {t("propAdd")}
               </Button>

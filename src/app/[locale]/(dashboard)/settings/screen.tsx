@@ -1,38 +1,63 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
-import { BuildingOutlineIcon } from "@/frontend/lib/icons";
+import {
+  BuildingOutlineIcon,
+  BuildingStorefrontIcon,
+} from "@/frontend/lib/icons";
+
+const cards = [
+  {
+    id: "property-settings",
+    path: "properties",
+    icon: BuildingOutlineIcon,
+    title: "propSettings",
+    hint: "propSettingsHint",
+  },
+  {
+    id: "room-settings",
+    path: "rooms",
+    icon: BuildingStorefrontIcon,
+    title: "roomSettings",
+    hint: "roomSettingsHint",
+  },
+] as const;
 
 export default async function Settings() {
   const [locale, t] = await Promise.all([getLocale(), getTranslations()]);
   return (
     <div className="grid gap-5">
       <PageHeader title={t("settings")} />
-      <Link
-        href={`/${locale}/settings/properties`}
-        aria-labelledby="property-settings-title"
-        aria-describedby="property-settings-description"
-        className="panel flex max-w-xl items-start gap-4 p-5 hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
-      >
-        <BuildingOutlineIcon
-          aria-hidden="true"
-          className="size-11 shrink-0 rounded-lg bg-[#EEF2F6] p-2 text-[#1E3A5F]"
-        />
-        <div>
-          <h2
-            id="property-settings-title"
-            className="text-lg font-semibold khmer-safe"
+      <div className="grid gap-4 md:grid-cols-2 xl:max-w-5xl">
+        {cards.map(({ id, path, icon: Icon, title, hint }) => (
+          <Link
+            key={id}
+            href={`/${locale}/settings/${path}`}
+            aria-labelledby={id + "-title"}
+            aria-describedby={id + "-description"}
+            className="panel flex items-start gap-4 p-5 hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
           >
-            {t("propSettings")}
-          </h2>
-          <p
-            id="property-settings-description"
-            className="mt-1 text-sm text-secondary-text khmer-safe"
-          >
-            {t("propSettingsHint")}
-          </p>
-        </div>
-      </Link>
+            <Icon
+              aria-hidden="true"
+              className="size-11 shrink-0 rounded-lg bg-tint-primary p-2 text-primary-text"
+            />
+            <div>
+              <h2
+                id={id + "-title"}
+                className="text-lg font-semibold khmer-safe"
+              >
+                {t(title)}
+              </h2>
+              <p
+                id={id + "-description"}
+                className="mt-1 text-sm text-secondary-text khmer-safe"
+              >
+                {t(hint)}
+              </p>
+            </div>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

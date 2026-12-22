@@ -222,6 +222,69 @@ async function importSettings({ owner, staff, manager }, db) {
   assert.equal(await db.property.count({ where: { code: "SR-01" } }), 1);
 }
 
+async function settingsUpdates({ owner: page, staff }, db) {
+  await page.goto("/en/settings/properties?new=1");
+  const form = page.locator("main form");
+  const field = (name) => form.locator(`[name="${name}"]`);
+  const save = form.getByRole("button", { name: "Save Settings" });
+  const submit = async (method, path, status) => {
+    const response = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === path && r.request().method() === method,
+    );
+    await save.click();
+    const result = await response;
+    assert.equal(result.status(), status);
+    return result.json();
+  };
+  for (const [name, value] of Object.entries({
+    name: "AAA Settings House",
+    address: "12 Test Street",
+    district: "Test District",
+    province: "Phnom Penh",
+    ownerName: "Test Owner",
+    ownerPhone: "012345678",
+    "billing.accountNumber": "000123",
+    "billing.waterRate": "0.1256",
+    "billing.electricityRate": "0.25",
+    "billing.dueDay": "31",
+  }))
+    await field(name).fill(value);
+  const { id, sample } = await submit("POST", "/api/properties", 201);
+  assert.equal(sample, false);
+  await page.waitForURL((url) => url.searchParams.get("id") === id);
+  const api = "/api/properties/" + id;
+  const read = async () => (await page.request.get(api)).json();
+  const { id: storedId, ...first } = await read();
+  assert.equal(storedId, id);
+  assert.equal(first.billing.accountNumber, "000123");
+  await page.goto("/en/settings/properties");
+  await expect(field("name")).toHaveValue("AAA Settings House");
+  await field("name").fill("ZZZ Settings House");
+  await field("billing.waterRate").fill("0.4321");
+  await submit("PATCH", api, 200);
+  await expect(save).toBeEnabled();
+  await expect(field("name")).toHaveValue("ZZZ Settings House");
+  await field("billing.trashFee").fill("2.75");
+  await form.getByRole("switch", { name: /Wi-Fi/ }).click();
+  await submit("PATCH", api, 200);
+  await expect(save).toBeEnabled();
+  assert.equal((await page.request.patch(api, { data: first })).status(), 409);
+  assert.equal((await staff.request.patch(api, { data: first })).status(), 404);
+  await page.reload();
+  await expect(field("billing.waterRate")).toHaveValue("0.4321");
+  await expect(field("billing.trashFee")).toHaveValue("2.75");
+  await expect(field("ownerPhone")).toHaveValue("012345678");
+  await expect(form.getByRole("switch", { name: /Wi-Fi/ })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  const saved = await db.property.findUniqueOrThrow({ where: { id } });
+  assert.equal(saved.name, "ZZZ Settings House");
+  assert.equal(saved.trashFee.toString(), "2.75");
+  assert.notEqual((await read()).version, first.version);
+}
+
 async function walkthrough({ owner: page, staff }, db) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog");
@@ -366,6 +429,9 @@ test("property pages and access by role", async (t) => {
           importSettings(pages, db),
         );
         await t.test("walkthrough", () => walkthrough(pages, db));
+        await t.test("settings create, repeat edits and stale writes", () =>
+          settingsUpdates(pages, db),
+        );
       } finally {
         await browser?.close();
         server?.kill();

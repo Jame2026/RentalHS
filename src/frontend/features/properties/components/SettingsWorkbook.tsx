@@ -21,6 +21,9 @@ export function SettingsWorkbook({
   onSaved: (message: string, sample: boolean) => void;
 }) {
   const t = useTranslations();
+  const fieldLabels = new Map(
+    settingsFields.map((f) => [f.key, t(f.labelKey)]),
+  );
   const ref = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
   const save = useMutation({
@@ -79,9 +82,7 @@ export function SettingsWorkbook({
                     {save.data.errors.map((e, i) => (
                       <li key={i}>
                         Mapping {e.row} · {e.cell} ·{" "}
-                        {settingsFields.find((f) => f.key === e.key)?.label ??
-                          e.key}{" "}
-                        —{" "}
+                        {fieldLabels.get(e.key) ?? e.key} —{" "}
                         {e.message === "Required"
                           ? t("fieldRequired")
                           : e.message.startsWith("Format as text")

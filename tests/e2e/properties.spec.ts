@@ -1,5 +1,32 @@
 import { test, expect } from "../setup/browser";
 
+test("owners manage property forms without removing records", async ({
+  page,
+}) => {
+  await page.goto("/en/settings/properties");
+  await page.getByRole("button", { name: "Create form" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Form name").fill("Villa intake");
+  await expect(dialog.getByLabel("Property Name")).toBeDisabled();
+  await dialog.getByLabel("Owner email").uncheck();
+  await dialog.getByRole("button", { name: "Save form" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "Villa intake" });
+  await row.getByRole("button", { name: "Disable" }).click();
+  await expect(row.getByRole("button", { name: "Enable" })).toBeVisible();
+  await row.getByRole("button", { name: "Enable" }).click();
+  await row.getByRole("button", { name: "Use form" }).click();
+  await expect(page.locator("main form").getByLabel("Owner email")).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Manage forms" }).click();
+  await row.getByRole("button", { name: "Delete form" }).click();
+  await dialog.getByRole("button", { name: "Delete form" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Property records" }),
+  ).toHaveCount(0);
+});
+
 test("property settings manage records, status and archive checks", async ({
   page,
 }) => {
@@ -10,8 +37,9 @@ test("property settings manage records, status and archive checks", async ({
   await page.locator('aside a[href="/en/settings"]').click();
   await page.getByRole("link", { name: "Property settings" }).click();
   await expect(
-    page.getByRole("heading", { name: "Property settings" }),
+    page.getByRole("heading", { name: /Properties Settings/ }),
   ).toBeVisible();
+  await page.goto("/en/settings/properties?records=1");
   await page.getByRole("button", { name: "Add property" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Property status")).toHaveValue("active");
@@ -23,7 +51,7 @@ test("property settings manage records, status and archive checks", async ({
     dialog.getByText("7 / 15 Required", { exact: false }),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByLabel("Street address")).toHaveAttribute(
+  await expect(dialog.getByLabel("Street Address")).toHaveAttribute(
     "aria-invalid",
     "true",
   );
@@ -37,7 +65,7 @@ test("property settings manage records, status and archive checks", async ({
   await expect(
     dialog.getByText("15 / 15 Required", { exact: false }),
   ).toBeVisible();
-  await expect(dialog.getByLabel("Account number")).toHaveValue("000 123 456");
+  await expect(dialog.getByLabel("Account Number")).toHaveValue("000 123 456");
   await dialog.getByLabel("Electricity rate").fill("0.12345");
   await expect(
     dialog.getByText("14 / 15 Required", { exact: false }),
@@ -51,7 +79,7 @@ test("property settings manage records, status and archive checks", async ({
   await expect(
     page.getByText("Demo: checked, but nothing was saved."),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/settings\/properties$/);
+  await expect(page).toHaveURL(/\/settings\/properties\?records=1$/);
   await expect(filter).toHaveValue("active");
   await expect(page.getByRole("searchbox").last()).toHaveValue("PROP-001");
   await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
@@ -68,26 +96,94 @@ test("property settings bookmarks and record links return to Settings", async ({
 }) => {
   await page.goto("/en/properties?settings=1");
   await expect(page).toHaveURL(/\/en\/settings\/properties$/);
+  await page.goto("/en/settings/properties?records=1");
   await page.getByRole("link", { name: "ផ្ទះជួល A" }).click();
   await page.getByRole("link", { name: "Property settings" }).click();
-  await expect(page).toHaveURL(/\/en\/settings\/properties$/);
+  await expect(page).toHaveURL(/\/en\/settings\/properties\?records=1$/);
   await page.goto("/km/properties?settings=1&archived=1");
   await expect(page).toHaveURL(/\/km\/settings\/properties\?archived=1$/);
 });
 
-test("bilingual property form fits mobile and desktop", async ({ page }) => {
-  for (const [locale, button] of [
-    ["km", "បន្ថែមអចលនទ្រព្យ"],
-    ["en", "Add property"],
-  ]) {
-    await page.goto("/" + locale + "/settings/properties");
-    await page.getByRole("button", { name: button, exact: true }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByLabel("ឈ្មោះ * / Property Name")).toBeVisible();
+test("property settings use current data, reset and save without JSON export", async ({
+  page,
+}) => {
+  await page.goto("/en/settings/properties?form=standard");
+  const form = page.locator("main form");
+  const rate = form.getByLabel("Water Rate");
+  await expect(rate).toHaveValue("0.5");
+  await rate.clear();
+  await expect(form.getByText(/14 \/ 15 Required Completed/)).toBeVisible();
+  await expect(form.getByText("4 / 5", { exact: true })).toBeVisible();
+  await form.getByRole("button", { name: "Reset" }).click();
+  await expect(rate).toHaveValue("0.5");
+  await form.getByRole("switch", { name: /WiFi/ }).click();
+  await expect(form.getByRole("button", { name: "Export JSON" })).toHaveCount(
+    0,
+  );
+  await form.getByRole("button", { name: "Save Settings" }).click();
+  await expect(
+    page.getByText("Demo: checked, but nothing was saved."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Add property" }).click();
+  await expect(form.getByLabel("Property Name")).toHaveValue("");
+});
+
+test("property settings follow the dashboard theme", async ({ page }) => {
+  await page.goto("/en/settings/properties?form=standard");
+  const form = page.locator("main form");
+  const save = form.getByRole("button", { name: "Save Settings" });
+  await expect(save).toHaveClass(/btn-primary/);
+  const card = form.locator("section").first();
+  const background = await card.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(card).not.toHaveCSS("background-color", background);
+});
+
+test("property settings switch languages and fit mobile and desktop", async ({
+  page,
+}) => {
+  await page.goto("/km/settings/properties?form=standard");
+  for (const locale of ["km", "en"]) {
+    const km = locale === "km";
+    if (!km) {
+      await page.getByRole("button", { name: "English", exact: true }).click();
+      await page.waitForURL("**/en/settings/properties?form=standard");
+    }
+    const dialog = page.locator("main form");
+    await expect(
+      dialog.getByLabel(km ? "ឈ្មោះ *" : "Property Name *", { exact: true }),
+    ).toBeVisible();
+    await expect(dialog).not.toContainText(
+      km
+        ? /Property Name|Required Info|Room rental|Parking/
+        : /[\u1780-\u17ff]/,
+    );
+    await expect(
+      dialog.getByPlaceholder(km ? "លេខផ្ទះ និងផ្លូវ" : "House no. & street"),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("switch", { name: km ? "ចំណត" : "Parking", exact: true }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("option", {
+        name: km ? "កំពុងប្រើ" : "Active",
+        exact: true,
+      }),
+    ).toHaveCount(1);
     await expect(dialog.getByRole("switch")).toHaveCount(10);
+    await expect(dialog.locator("label").first()).toHaveCSS(
+      "font-family",
+      km ? /^"Kantumruy Pro"/ : /^RentalAptos/,
+    );
+    await expect(
+      dialog.getByLabel(km ? "អត្រាអគ្គិសនី" : "Electricity Rate"),
+    ).toHaveCSS("font-size", "16px");
     for (const width of [360, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      const box = dialog.locator(".modal-box");
+      const box = dialog;
       await expect
         .poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth))
         .toBeLessThanOrEqual(1);
@@ -97,7 +193,8 @@ test("bilingual property form fits mobile and desktop", async ({ page }) => {
           sections.map((section) => section.getBoundingClientRect().left),
         );
       expect(panels).toHaveLength(8);
-      expect(panels[3] > panels[0]).toBe(width >= 1024);
+      expect(panels[3]).toBe(panels[0]);
+      expect(panels[4] > panels[0]).toBe(width >= 1024);
     }
   }
 });

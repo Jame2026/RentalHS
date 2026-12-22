@@ -6,6 +6,7 @@ import {
   BoltIcon,
   BuildingOutlineIcon,
   BuildingStorefrontIcon,
+  CalculatorIcon,
   ChartBarIcon,
   ClipboardDocumentListIcon,
   Cog6ToothIcon,
@@ -49,7 +50,7 @@ export const navigation: NavGroup[] = [
     label: "navFinance",
     items: [
       { label: "meterReadings", href: "/meter-readings", icon: BoltIcon },
-      { label: "generateBilling", href: "/billing", icon: BoltIcon },
+      { label: "generateBilling", href: "/billing", icon: CalculatorIcon },
       { label: "invoices", href: "/invoices", icon: DocumentDuplicateIcon },
       { label: "payments", href: "/payments", icon: BanknotesIcon },
       { label: "securityDeposits", href: "/deposits", icon: ShieldCheckIcon },

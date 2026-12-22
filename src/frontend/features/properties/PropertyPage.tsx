@@ -96,7 +96,7 @@ export function PropertyPage({
       <BackLink
         href={
           `/${locale}/${settings ? "settings/properties" : "properties"}` +
-          (archived ? "?archived=1" : "")
+          (archived ? "?archived=1" : settings ? "?records=1" : "")
         }
         label={settings ? "propSettings" : "properties"}
       />

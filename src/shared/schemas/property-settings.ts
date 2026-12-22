@@ -47,6 +47,7 @@ function field(
     initial: flag ? "No" : initial,
     flag,
     choices: flag ? lists.flag : lists[key],
+    labelKey: key === "name" ? "propFormName" : label,
     label:
       km[label] +
       (required ? " *" : "") +
@@ -96,7 +97,8 @@ export type FieldError = { key: string; message: string };
 export function settingsValues(profile?: PropertyInput): SettingsValues {
   return Object.fromEntries(
     settingsFields.map(({ key, initial, flag }) => {
-      if (!profile) return [key, initial];
+      // A new property starts blank so every field shows its placeholder.
+      if (!profile) return [key, flag ? initial : ""];
       const [part, sub] = key.split(".");
       const value =
         part === "amenities"

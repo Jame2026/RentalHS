@@ -1,12 +1,17 @@
+:root {
+  --rhms-font-en: RentalAptos, system-ui, Arial, "Kantumruy Pro", sans-serif;
+  --rhms-font-km: "Kantumruy Pro", RentalAptos, system-ui, sans-serif;
+}
+
 body {
-  font-family: RentalAptos, system-ui, Arial, "Kantumruy Pro", sans-serif;
+  font-family: var(--rhms-font-en);
   font-weight: 400;
   font-size: 14px;
   line-height: 1.5;
 }
 /* Khmer marks sit above and below the line, so give them extra room. */
 html:lang(km) body {
-  font-family: "Kantumruy Pro", RentalAptos, system-ui, sans-serif;
+  font-family: var(--rhms-font-km);
   line-height: 1.7;
 }
 html:lang(km) .khmer-safe,

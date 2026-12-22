@@ -4,6 +4,12 @@
 
 Express 5 serves the API. Next.js forwards requests from the application origin. Register routes in `src/backend/server/routes.ts` relative to the `/api` mount. For example, `router.get("/v1/tenants", adapt(listTenants))` serves `GET /api/v1/tenants`. The unversioned `GET /api/health` returns `{"status":"ok"}` without checking the database.
 
+## Property form templates
+
+`GET /api/property-forms` returns the current owner's `{version, forms, sample}`. Each template has an ID (UUID or `standard`), name, enabled flag and list of hidden optional workbook keys. `PATCH /api/property-forms` replaces the collection with `{version, forms}`. Only users with properties:manage may access their own collection. A stale version returns 409. Invalid or required hidden fields return 400. Template changes have no effect on property data, Excel mappings or access permissions.
+
+`GET` and `PATCH /api/room-forms` work the same way for room form templates. They require rooms:create. Hidden keys must be optional Add room fields; the nine core fields always show.
+
 ## Property settings
 
 The settings endpoints use the unversioned paths below. The existing `/api/v1/properties` routes continue to accept the full legacy profile.

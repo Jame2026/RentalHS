@@ -1,3 +1,9 @@
+import {
+  getForms,
+  getRoomForms,
+  updateForms,
+  updateRoomForms,
+} from "../modules/properties/property.forms";
 import { Router } from "express";
 import {
   downloadWorkbook,
@@ -169,7 +175,10 @@ export function createApiRouter(): Router {
   router.post("/v1/contracts/:id/checkout", adapt(postCheckout));
   router.post("/v1/contracts/:id/deposit", adapt(postSettlement));
   router.post("/v1/contracts/:id/documents", adapt(postDocument));
-  router.get("/v1/contracts/:id/documents/:documentId", adapt(readDocumentFile));
+  router.get(
+    "/v1/contracts/:id/documents/:documentId",
+    adapt(readDocumentFile),
+  );
   router.post("/v1/contracts/:id/email", adapt(postEmail));
   router.get("/v1/contracts/:id/invoices", adapt(readInvoicePreview));
   router.post("/v1/contracts/:id/invoices", adapt(postContractInvoice));
@@ -236,6 +245,10 @@ export function createApiRouter(): Router {
   router.post("/v1/payments", adapt(postPayment));
 
   // v1: Properties
+  router.get("/property-forms", adapt(getForms));
+  router.patch("/property-forms", adapt(updateForms));
+  router.get("/room-forms", adapt(getRoomForms));
+  router.patch("/room-forms", adapt(updateRoomForms));
   router.get("/properties", adapt(readProperties));
   router.post(
     "/properties",
@@ -297,14 +310,8 @@ export function createApiRouter(): Router {
   router.patch("/v1/tenants/:id/profile", adapt(patchTenantProfile));
   router.get("/v1/tenants/:id/ledger", adapt(getTenantLedger));
   router.get("/v1/tenants/:id/ledger/summary", adapt(getTenantLedgerSummary));
-  router.get(
-    "/v1/tenants/:id/ledger/export/csv",
-    adapt(exportTenantLedgerCsv),
-  );
-  router.get(
-    "/v1/tenants/:id/ledger/export/pdf",
-    adapt(exportTenantLedgerPdf),
-  );
+  router.get("/v1/tenants/:id/ledger/export/csv", adapt(exportTenantLedgerCsv));
+  router.get("/v1/tenants/:id/ledger/export/pdf", adapt(exportTenantLedgerPdf));
   router.get("/v1/tenants/:id/ledger/:entryId", adapt(getTenantLedgerEntry));
 
   return router;
