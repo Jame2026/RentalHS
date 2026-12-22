@@ -69,6 +69,12 @@ Signed agreements are saved in STORAGE_DIR, by default `storage/`, which Git ign
 
 To email agreements set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM in .env, then restart. Connections other than localhost must use TLS. Until then the Email button is disabled.
 
+The same SMTP settings send user invitations, email-change confirmations and administrator password-reset links. Their links use AUTH_URL. Without SMTP, the Users page shows each link once for the administrator to copy and pass on.
+
+## Client address
+
+Express records the address of each successful sign-in. It trusts the X-Forwarded-For header only from the proxy named in TRUST_PROXY. The default, `loopback`, trusts only the Next.js server on the same machine, which forwards browser requests. Behind a load balancer, set TRUST_PROXY to its hop count (for example `2`) or its address range. Never set it to `true`, because any client could then choose its own address.
+
 ## API docs
 
 Outside production, open [Swagger UI](http://localhost:5173/api/v1/docs) for the G02 authentication endpoints. The raw OpenAPI 3.1 document is at `/api/v1/docs/openapi.json`. Production returns 404 for these routes unless `API_DOCS=true`. Set `API_DOCS=false` to turn them off everywhere.

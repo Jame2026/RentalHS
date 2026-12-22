@@ -4,7 +4,7 @@ export type Mail = {
   to: string;
   subject: string;
   text: string;
-  attachment: { filename: string; content: Uint8Array };
+  attachment?: { filename: string; content: Uint8Array };
 };
 
 // Null until the mail server is set in the environment.
@@ -19,7 +19,7 @@ export function mailSender() {
       host: SMTP_HOST,
       port,
       secure: port === 465,
-      // The agreement holds personal data, so never send it unencrypted.
+      // Agreements and account links are private, so never send them unencrypted.
       requireTLS: port !== 465 && !local,
       auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASSWORD } : undefined,
       connectionTimeout: 10_000,
@@ -31,13 +31,15 @@ export function mailSender() {
       to,
       subject,
       text,
-      attachments: [
-        {
-          filename: attachment.filename,
-          content: Buffer.from(attachment.content),
-          contentType: "application/pdf",
-        },
-      ],
+      attachments: attachment
+        ? [
+            {
+              filename: attachment.filename,
+              content: Buffer.from(attachment.content),
+              contentType: "application/pdf",
+            },
+          ]
+        : [],
     });
   };
 }

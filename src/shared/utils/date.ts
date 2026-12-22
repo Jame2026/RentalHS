@@ -40,6 +40,20 @@ export function formatDayMonthYear(value: Date | string) {
   return `${day}/${month}/${year}`;
 }
 
+// DD/MM/YYYY HH:mm (24-hour) in Phnom Penh time: the one date-time format
+// shown across the system.
+export function formatDateTime(value: Date | string) {
+  const { day, month, year, hour, minute } = partsOf(new Date(value), {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  return `${day}/${month}/${year} ${hour}:${minute}`;
+}
+
 export function formatWeekday(date: Date, locale: string) {
   return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone }).format(
     date,

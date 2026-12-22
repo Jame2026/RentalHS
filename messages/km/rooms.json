@@ -80,5 +80,8 @@
   "roomRecords": "កំណត់ត្រាបន្ទប់",
   "roomRequiredInfo": "ព័ត៌មានចាំបាច់",
   "roomNeedProperty": "បន្ថែមអចលនទ្រព្យជាមុនសិន មុនពេលបន្ថែមបន្ទប់។",
-  "roomFormPicker": "ទម្រង់បន្ទប់"
+  "roomFormPicker": "ទម្រង់បន្ទប់",
+  "roomAssetsTitle": "ឧបករណ៍ក្នុងបន្ទប់នេះ",
+  "roomAssetsManage": "គ្រប់គ្រងក្នុងសារពើភ័ណ្ឌ",
+  "roomAssetsEmpty": "មិនទាន់មានឧបករណ៍កត់ត្រាសម្រាប់បន្ទប់នេះទេ។"
 }

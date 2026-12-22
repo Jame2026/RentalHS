@@ -53,6 +53,7 @@ const day = (value) => new Date(value + "T00:00:00Z");
 const rejects = (promise, code) =>
   assert.rejects(promise, (error) => error.code === code, code);
 const userId = "default-owner";
+const creator = { userId, organizationId: "org-default-owner" };
 const query = (values = {}) => propertyRoomsSchema.parse(values);
 
 const all = (id) => ({
@@ -96,7 +97,7 @@ const lease = (db, roomId, startDate, extra = {}) =>
     },
   });
 async function block(db, extra) {
-  const id = await createProperty(db, userId, fields(extra));
+  const id = await createProperty(db, creator, fields(extra));
   const actor = { userId, propertyIds: [id] };
   return {
     id,
@@ -300,7 +301,7 @@ async function rooms(db) {
 async function edits(db) {
   const { id, actor, room } = await block(db, { code: "EDIT-1" });
   await rejects(
-    createProperty(db, userId, fields({ code: "EDIT-1" })),
+    createProperty(db, creator, fields({ code: "EDIT-1" })),
     "CONFLICT",
   );
   await room("1", { floor: "2" });
@@ -472,7 +473,7 @@ async function billing(db) {
   });
   const id = await createProperty(
     db,
-    userId,
+    creator,
     fields({ billing: terms }),
     today,
   );

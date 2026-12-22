@@ -218,5 +218,7 @@
   "assetAccessoriesPlaceholder": "ឧទាហរណ៍៖ តេឡេ + ជើងទម្រ + សៀវភៅណែនាំ",
   "assetFieldWarrantyMonths": "រយៈពេលធានា (ខែ)",
   "assetFieldVendorContact": "ទំនាក់ទំនងអ្នកផ្គត់ផ្គង់ (ទូរសព្ទ / Telegram)",
-  "assetVendorContactPlaceholder": "ឧទាហរណ៍៖ 012 345 678 / @supplier"
+  "assetVendorContactPlaceholder": "ឧទាហរណ៍៖ 012 345 678 / @supplier",
+  "invTabStock": "ស្តុក",
+  "invTabAssets": "ទ្រព្យសម្បត្តិ"
 }

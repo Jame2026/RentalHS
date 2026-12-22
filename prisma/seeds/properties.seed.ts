@@ -1,14 +1,31 @@
 import type { Prisma } from "@prisma/client";
 
+// The owner's organization, with the same ID the organizations migration
+// gives an existing owner, so seeding an upgraded database changes nothing.
+async function seedOrganization(db: Prisma.TransactionClient, ownerId: string) {
+  const id = "org-" + ownerId;
+  await db.organization.upsert({
+    where: { id },
+    update: {},
+    create: {
+      id,
+      name: "My organization",
+      members: { create: { userId: ownerId, role: "owner" } },
+    },
+  });
+  return id;
+}
+
 export async function seedProperties(
   db: Prisma.TransactionClient,
   ownerId: string,
   ownerRoleId: string,
 ) {
+  const organizationId = await seedOrganization(db, ownerId);
   const property = await db.property.upsert({
     where: { id: "default" },
     update: {},
-    create: { id: "default", name: "Rental House", ownerId },
+    create: { id: "default", name: "Rental House", ownerId, organizationId },
   });
   if (property.ownerId !== ownerId)
     throw new Error("Default property belongs to another owner");

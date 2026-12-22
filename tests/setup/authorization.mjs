@@ -27,11 +27,20 @@ async function seedProperties(db) {
       },
     });
   await db.user.create({ data: { id: "owner-b", name: "Owner B" } });
+  // Owner B runs a separate business, so a separate organization.
+  await db.organization.create({
+    data: {
+      id: "org-owner-b",
+      name: "Owner B",
+      members: { create: { userId: "owner-b", role: "owner" } },
+    },
+  });
   await db.property.create({
     data: {
       id: "property-b",
       name: "Property B",
       ownerId: "owner-b",
+      organizationId: "org-owner-b",
       floors: { create: { id: "floor-b", number: 1 } },
       memberships: {
         create: { userId: "owner-b", roleId: (await role("owner")).id },

@@ -237,6 +237,7 @@ describe("contract input", () => {
 test("staff cannot see contracts, and only owners see full ID numbers", () => {
   const as = (role: PropertyRole): Principal => ({
     userId: "user",
+    organizationId: "org",
     memberships: new Map([["property-a", role]]),
   });
   const allowed = (role: PropertyRole) =>

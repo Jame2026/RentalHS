@@ -36,9 +36,13 @@ export async function throttle(
   return row.hits <= limit;
 }
 
+// Ends every session and voids every one-time link: reset, invitation and
+// email change.
 export async function revokeAll(tx: Prisma.TransactionClient, userId: string) {
   await tx.session.deleteMany({ where: { userId } });
   await tx.verificationToken.deleteMany({
-    where: { identifier: "reset:" + userId },
+    where: {
+      identifier: { in: ["reset:", "invite:", "email:"].map((k) => k + userId) },
+    },
   });
 }

@@ -10,6 +10,24 @@ Express 5 serves the API. Next.js forwards requests from the application origin.
 
 `GET` and `PATCH /api/room-forms` work the same way for room form templates. They require rooms:create. Hidden keys must be optional Add room fields; the nine core fields always show.
 
+## User administration
+
+Super Admins and organization owners manage users under Administration > Users. Every other caller gets 403, and a signed-out caller gets 401. Responses never contain password hashes or tokens. The only link a response carries is the one-time link returned when email is not set up.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /v1/users | One page of visible users. Query: `q` (name or email), `role` (super_admin, owner, manager, staff), `status` (active, inactive), `login` (today, 7d, 30d, never), `sort` (name, role, status, lastLogin), `dir`, `page`, `size` (10, 25, 50). Invalid values fall back to the defaults. Returns `{rows, total, page, size, empty, roles, me}` |
+| POST | /v1/users | Create a user and send a 48-hour invitation. Body `{name, email, role, phone}` as JSON, or multipart with that JSON in `data` and an optional `photo` (JPG or PNG, 2 MB). A used email returns 409. Returns `{id, delivery}` |
+| GET, PATCH | /v1/users/{id} | Details with the 15 latest activity entries, or edit. A changed email takes effect once the new address confirms it. `removePhoto: true` drops the photo |
+| GET | /v1/users/{id}/photo | The user's photo |
+| POST | /v1/users/{id}/deactivate, /v1/users/{id}/activate | Deactivating ends all sessions and voids all links; records are kept. 204 |
+| POST | /v1/users/{id}/invitation | Resend a pending invitation. An accepted one returns 409 |
+| POST | /v1/users/{id}/password-reset | Send a one-hour reset link to an active user who has a password |
+| POST | /v1/auth/accept-invitation | Public. `{token, password}` sets the invited user's password. An invalid, used or expired link returns 400 |
+| POST | /v1/auth/confirm-email | Public. `{token}` confirms a changed email |
+
+`delivery` is `{sent: "email"}`, `{sent: "link", link}` when SMTP is not set up, or `{sent: "failed"}`. Edits that send nothing return `delivery: null`. Server rules: nobody deactivates themselves or changes their own role. Only a Super Admin creates, edits or deactivates a Super Admin or the organization's account holder. The last active Super Admin cannot be deactivated or demoted (409). Each user gets 3 emails an hour, and each administrator 30 (429).
+
 ## Property settings
 
 The settings endpoints use the unversioned paths below. The existing `/api/v1/properties` routes continue to accept the full legacy profile.

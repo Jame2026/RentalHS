@@ -1,5 +1,6 @@
 // Heroicons used by the interface. Outline is the default style.
 export {
+  AdjustmentsHorizontalIcon,
   ArchiveBoxIcon,
   ArrowDownTrayIcon,
   ArrowLeftIcon,
@@ -33,6 +34,10 @@ export {
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronUpDownIcon,
+  ChevronUpIcon,
   ClipboardDocumentListIcon,
   Cog6ToothIcon,
   DocumentCurrencyDollarIcon,

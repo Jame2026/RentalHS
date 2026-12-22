@@ -6,6 +6,17 @@ import {
 } from "../modules/properties/property.forms";
 import { Router } from "express";
 import {
+  activateUser,
+  deactivateUser,
+  getUser,
+  getUserPhoto,
+  getUsers,
+  patchUser,
+  postInvitation,
+  postPasswordReset,
+  postUser,
+} from "../modules/users/user.controller";
+import {
   downloadWorkbook,
   readSettings,
   saveSettings,
@@ -14,8 +25,10 @@ import { registerViewRoutes } from "./view-routes";
 import { handleRequest } from "../errors/error-handler";
 import { handlers as authHandlers } from "../modules/auth";
 import {
+  acceptInvite,
   disable,
   forgotPassword,
+  verifyEmail,
   reset,
 } from "../modules/auth/auth.controller";
 import {
@@ -150,7 +163,20 @@ export function createApiRouter(): Router {
   // v1: Auth & Users
   router.post("/v1/auth/forgot-password", adapt(forgotPassword));
   router.post("/v1/auth/reset-password", adapt(reset));
+  router.post("/v1/auth/accept-invitation", adapt(acceptInvite));
+  router.post("/v1/auth/confirm-email", adapt(verifyEmail));
   router.post("/v1/users/:id/disable", adapt(disable));
+
+  // User administration: Super Admins and organization owners.
+  router.get("/v1/users", adapt(getUsers));
+  router.post("/v1/users", adapt(postUser));
+  router.get("/v1/users/:id", adapt(getUser));
+  router.patch("/v1/users/:id", adapt(patchUser));
+  router.get("/v1/users/:id/photo", adapt(getUserPhoto));
+  router.post("/v1/users/:id/activate", adapt(activateUser));
+  router.post("/v1/users/:id/deactivate", adapt(deactivateUser));
+  router.post("/v1/users/:id/invitation", adapt(postInvitation));
+  router.post("/v1/users/:id/password-reset", adapt(postPasswordReset));
 
   // v1: Billing
   router.get("/v1/billing/automation", adapt(getAutomationSettings));

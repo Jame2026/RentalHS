@@ -64,15 +64,18 @@ async function unique<T>(run: () => Promise<T>) {
   }
 }
 
-// The creator owns the property and gets the owner role in it.
+// The creator owns the property, gets the owner role in it, and files it
+// under their organization.
 export const createProperty = (
   db: PrismaClient,
-  userId: string,
+  { userId, organizationId }: { userId: string; organizationId: string | null },
   { billing, ...input }: PropertyInput,
   today = localDate(),
 ) =>
   unique(() =>
     db.$transaction(async (tx) => {
+      // Every property belongs to an organization.
+      if (!organizationId) throw new AppError("FORBIDDEN");
       // Rates and the due day are required for a new property.
       if (!billing) throw new AppError("INVALID_INPUT");
       const role = await tx.role.findUniqueOrThrow({
@@ -85,6 +88,7 @@ export const createProperty = (
           ...billingColumns(billing),
           code: input.code || undefined,
           ownerId: userId,
+          organizationId,
           createdById: userId,
           floors: { create: floorRows(1, Number(input.floors)) },
           memberships: { create: { userId, roleId: role.id } },

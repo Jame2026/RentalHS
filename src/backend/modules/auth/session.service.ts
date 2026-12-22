@@ -2,6 +2,8 @@ import { credentialsSchema } from "@/shared/schemas/auth.schema";
 import { application } from "../../config/application";
 import { matchesPassword } from "../../auth/password";
 import { prisma } from "../../database/prisma";
+import { normalizeIp } from "../../lib/client-ip";
+import { clientAddress } from "../../server/request-context";
 import { digest, lockUser, secret, sessionSeconds, throttle } from "./security";
 
 export async function startSession(userId: string, expectedHash?: string) {
@@ -21,6 +23,14 @@ export async function startSession(userId: string, expectedHash?: string) {
     });
     await tx.session.create({
       data: { userId, sessionToken: digest(sid), expires },
+    });
+    // Recorded on successful sign-in only; failures never reach this point.
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        lastLoginAt: new Date(),
+        lastLoginIp: normalizeIp(clientAddress()),
+      },
     });
     return { id: user.id, name: user.name, email: user.email, sid };
   });

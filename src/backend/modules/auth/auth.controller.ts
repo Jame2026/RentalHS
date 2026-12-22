@@ -8,6 +8,8 @@ import { handleRequest } from "../../errors/error-handler";
 import { readJson, noContent } from "../../lib/response";
 import { requestRecovery, resetPassword } from "./recovery.service";
 import { disableAccount } from "./account.service";
+import { prisma } from "../../database/prisma";
+import { acceptInvitation, confirmEmail } from "../users/user.actions";
 import { throttle } from "./security";
 import { logger } from "../../lib/logger";
 
@@ -52,6 +54,33 @@ export function reset(request: Request) {
     if (!(await throttle("reset", "global", 60, 60)))
       throw new AppError("TOO_MANY_REQUESTS");
     await resetPassword(input.data.token, input.data.password);
+    return noContent();
+  });
+}
+
+// The invited user sets their own password from the emailed link.
+export function acceptInvite(request: Request) {
+  return handleRequest(async () => {
+    checkOrigin(request);
+    const input = resetSchema.safeParse(await readJson(request));
+    if (!input.success) throw new AppError("INVALID_INPUT");
+    if (!(await throttle("invite", "global", 60, 60)))
+      throw new AppError("TOO_MANY_REQUESTS");
+    await acceptInvitation(prisma, input.data.token, input.data.password);
+    return noContent();
+  });
+}
+
+export function verifyEmail(request: Request) {
+  return handleRequest(async () => {
+    checkOrigin(request);
+    const input = resetSchema
+      .pick({ token: true })
+      .safeParse(await readJson(request));
+    if (!input.success) throw new AppError("INVALID_INPUT");
+    if (!(await throttle("verify-email", "global", 60, 60)))
+      throw new AppError("TOO_MANY_REQUESTS");
+    await confirmEmail(prisma, input.data.token);
     return noContent();
   });
 }

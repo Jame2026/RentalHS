@@ -9,14 +9,15 @@ import { Input } from "../../components/ui/Input";
 export function PasswordForm({
   mode,
 }: {
-  mode: "signIn" | "sendLink" | "reset";
+  // invite: an invited user sets their first password.
+  mode: "signIn" | "sendLink" | "reset" | "invite";
 }) {
   const t = useTranslations();
   const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [invalid, setInvalid] = useState<string[]>([]);
-  const done = message === "linkSent" || message === "changed";
+  const done = ["linkSent", "changed", "usrInviteDone"].includes(message);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -50,10 +51,13 @@ export function PasswordForm({
         }
         return;
       }
-      const reset = mode === "reset";
+      const invite = mode === "invite";
+      const reset = mode === "reset" || invite;
       const token = new URLSearchParams(location.hash.slice(1)).get("token");
       const response = await fetch(
-        "/api/v1/auth/" + (reset ? "reset" : "forgot") + "-password",
+        invite
+          ? "/api/v1/auth/accept-invitation"
+          : "/api/v1/auth/" + (reset ? "reset" : "forgot") + "-password",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -62,12 +66,16 @@ export function PasswordForm({
       );
       if (!response.ok) {
         setMessage(
-          reset && response.status === 400 ? "invalidLink" : "authFailed",
+          reset && response.status === 400
+            ? invite
+              ? "usrInviteInvalid"
+              : "invalidLink"
+            : "authFailed",
         );
         return;
       }
       if (reset) history.replaceState(null, "", location.pathname);
-      setMessage(reset ? "changed" : "linkSent");
+      setMessage(invite ? "usrInviteDone" : reset ? "changed" : "linkSent");
     } catch {
       setMessage("authFailed");
     } finally {
@@ -78,7 +86,7 @@ export function PasswordForm({
     <form className="grid gap-4" noValidate onSubmit={submit}>
       {!done && (
         <>
-          {mode !== "reset" && (
+          {mode !== "reset" && mode !== "invite" && (
             <FormField
               label={t("authEmail")}
               error={invalid.includes("email") && t("fieldEmail")}
@@ -97,7 +105,7 @@ export function PasswordForm({
           )}
           {mode !== "sendLink" && (
             <FormField
-              label={t(mode === "reset" ? "newPassword" : "authPassword")}
+              label={t(mode === "signIn" ? "authPassword" : "newPassword")}
               error={invalid.includes("password") && t("fieldPassword")}
             >
               {(control) => (
@@ -105,7 +113,7 @@ export function PasswordForm({
                   type="password"
                   name="password"
                   autoComplete={
-                    mode === "reset" ? "new-password" : "current-password"
+                    mode === "signIn" ? "current-password" : "new-password"
                   }
                   required
                   minLength={6}
@@ -116,7 +124,7 @@ export function PasswordForm({
             </FormField>
           )}
           <Button type="submit" disabled={busy} className="btn-primary">
-            {t(mode)}
+            {t(mode === "invite" ? "usrSetPassword" : mode)}
           </Button>
         </>
       )}

@@ -27,13 +27,10 @@ type Context = { params: Promise<{ id: string }> };
 const headers = { "Cache-Control": "private, no-store" };
 
 async function roomManager() {
-  const { userId, memberships } = await requireAuth();
-  const propertyIds = permittedProperties(
-    { userId, memberships },
-    "rooms:create",
-  );
+  const actor = await requireAuth();
+  const propertyIds = permittedProperties(actor, "rooms:create");
   if (!propertyIds.length) throw new AppError("FORBIDDEN");
-  return { userId, propertyIds };
+  return { userId: actor.userId, propertyIds };
 }
 
 export function postRoom(request: Request) {

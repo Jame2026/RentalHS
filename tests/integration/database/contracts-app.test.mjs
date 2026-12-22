@@ -74,6 +74,7 @@ async function seed(db) {
       id: "other",
       name: "Other",
       ownerId: "default-owner",
+      organizationId: "org-default-owner",
       floors: { create: { id: "other-floor", number: 1 } },
     },
   });

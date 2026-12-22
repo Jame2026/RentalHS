@@ -181,6 +181,7 @@ async function change(
   id: string,
   run: (actor: {
     userId: string;
+    organizationId: string | null;
     propertyIds: string[];
     billingPropertyIds: string[];
   }) => Promise<unknown>,
@@ -198,6 +199,7 @@ async function change(
     throw new AppError("FORBIDDEN");
   const created = await run({
     userId: actor.userId,
+    organizationId: actor.organizationId,
     propertyIds,
     billingPropertyIds: permittedProperties(actor, "billing:configure"),
   });
@@ -212,10 +214,10 @@ async function change(
 
 export const postProperty = (request: Request) =>
   handleRequest(() =>
-    change("properties:manage", "", async ({ userId }) =>
+    change("properties:manage", "", async (actor) =>
       createProperty(
         prisma,
-        userId,
+        actor,
         parse(propertySchema, await readJson(request)),
       ),
     ),

@@ -1,0 +1,49 @@
+import { formatDateTime } from "@/shared/utils/date";
+
+export type AccountMailKind = "invite" | "email" | "reset";
+
+type Content = { name: string; link: string; expires: Date };
+
+// Plain-text account emails in English and Khmer: the language a new user
+// reads is not known yet. Each holds a one-time link; never log the body.
+const templates: Record<
+  AccountMailKind,
+  (content: Content) => { subject: string; en: string; km: string }
+> = {
+  invite: ({ name }) => ({
+    subject: "You are invited to RHMS / ការអញ្ជើញចូលប្រើ RHMS",
+    en: `Hello ${name},\n\nAn administrator added you to RHMS. Open the link below to set your password and sign in.`,
+    km: `សួស្តី ${name}\n\nអ្នកគ្រប់គ្រងបានបន្ថែមអ្នកទៅក្នុង RHMS។ សូមបើកតំណខាងក្រោម ដើម្បីកំណត់ពាក្យសម្ងាត់ និងចូលប្រើ។`,
+  }),
+  email: ({ name }) => ({
+    subject: "Confirm your new email address / បញ្ជាក់អ៊ីមែលថ្មី",
+    en: `Hello ${name},\n\nYour RHMS email address is being changed to this one. Open the link below to confirm it. Until then, the old address stays in use.`,
+    km: `សួស្តី ${name}\n\nអ៊ីមែល RHMS របស់អ្នកកំពុងប្តូរមកអាសយដ្ឋាននេះ។ សូមបើកតំណខាងក្រោម ដើម្បីបញ្ជាក់។ មុនពេលបញ្ជាក់ អ៊ីមែលចាស់នៅតែប្រើបាន។`,
+  }),
+  reset: ({ name }) => ({
+    subject: "Reset your RHMS password / កំណត់ពាក្យសម្ងាត់ RHMS ឡើងវិញ",
+    en: `Hello ${name},\n\nAn administrator sent you a link to set a new password. If you did not expect it, you can ignore this email.`,
+    km: `សួស្តី ${name}\n\nអ្នកគ្រប់គ្រងបានផ្ញើតំណសម្រាប់កំណត់ពាក្យសម្ងាត់ថ្មី។ បើអ្នកមិនបានរំពឹងទុក សូមមិនអើពើអ៊ីមែលនេះ។`,
+  }),
+};
+
+export function accountMail(kind: AccountMailKind, content: Content) {
+  const { subject, en, km } = templates[kind](content);
+  const until = formatDateTime(content.expires);
+  const text = [
+    en,
+    "",
+    content.link,
+    "",
+    `This link works once and expires on ${until} (Phnom Penh time).`,
+    "",
+    "———",
+    "",
+    km,
+    "",
+    content.link,
+    "",
+    `តំណនេះប្រើបានតែម្តង និងផុតកំណត់នៅ ${until} (ម៉ោងភ្នំពេញ)។`,
+  ].join("\n");
+  return { subject, text };
+}

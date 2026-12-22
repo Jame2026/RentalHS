@@ -17,8 +17,17 @@ import {
 import { BackLink } from "../properties/components/BackLink";
 import { rentalsKey } from "../tenants";
 import { RoomStatusBadge } from "./RoomStatusBadge";
+import { RoomAssets } from "./RoomAssets";
+import type { AssetRow } from "@/shared/types/asset.types";
 
-export function RoomPage({ room }: { room: RoomDetail }) {
+export function RoomPage({
+  room,
+  assets,
+}: {
+  room: RoomDetail;
+  /** Equipment in this room, when the user may see it. */
+  assets?: AssetRow[];
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
@@ -197,6 +206,7 @@ export function RoomPage({ room }: { room: RoomDetail }) {
           </p>
         )}
       </section>
+      {assets && <RoomAssets assets={assets} />}
     </div>
   );
 }

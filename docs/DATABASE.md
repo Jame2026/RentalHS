@@ -35,6 +35,26 @@ Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each p
 - Store money in BIGINT minor units and serialize as strings. Use NUMERIC for quantities and rates. Proposed rounding is half-up per line to the invoice currency’s minor unit.
 - Index invoices by property, due date and status. Index readings by meter and time. Test migrations on seeded data, including an archived property.
 
+## Organizations
+
+An organization is one customer account. Every property belongs to exactly one organization through `properties.organization_id`. `organization_members` links users to organizations with an owner, admin or member role, and each organization has at most one owner. A property membership always implies organization membership; a trigger on `memberships` adds it.
+
+The [organizations migration](../prisma/migrations/20261222000300_organizations/migration.sql) gives each existing property owner an organization with the ID `org-<user id>`, moves their properties into it and adds their staff as members. Seeds use the same ID for the default owner. The signed-in user works in the organization they own, otherwise the first they joined. New properties join that organization.
+
+Settings, document numbers and RLS are still scoped by property or global. They move to the organization in later steps.
+
+## Users
+
+`users` records the last successful sign-in (`last_login_at`, and `last_login_ip` as `inet` for IPv4 or IPv6). It also holds `invited_at` (an invitation is pending while the password is empty), `pending_email` (waiting for confirmation) and an optional photo in private storage (`photo_key`, `photo_type`). One-time links reuse `verification_tokens` with `invite:`, `email:` and `reset:` identifiers, storing only a SHA-256 hash.
+
+Admin Type comes from the roles table: Super Admin from `user_roles`, and the others from memberships on the organization's properties. A user's role applies to every property of the organization. A property added later does not grant existing managers or staff access automatically.
+
+## Row-level security
+
+The [RLS migration](../prisma/migrations/20261222000200_row_level_security/migration.sql) enables policies on properties, memberships, property files, floors, rooms, utility rates, meters, expenses, ledger entries, inventory items, asset items, tenants, contracts, invoices, deposits and payments. A login that does not own the tables sees and writes only rows for properties the user owns, belongs to, or reaches as super_admin. The user comes from `set_config('rhms.user_id', <users.id>, true)` in the same transaction. Without it, such a login sees no rows.
+
+RLS is enabled but not forced. The table owner, which runs migrations and currently the application, still sees every row. Phase 2 moves the application to a non-owner login and sets `rhms.user_id` per request. Child tables such as invoice items, payment allocations, receipts and meter readings still rely on application checks.
+
 ## Balances
 
 Invoice due equals issued charges plus signed adjustments minus applied payments plus reversed allocations. Deposit held equals the amount received minus applied, refunded, forfeited and voided transactions, net of reversals. Its status is derived, never stored. A security_deposit payment settles an invoice but is not cash collected. Reconcile currencies separately. Preserve the original exchange rate, source and timestamp on converted lines.

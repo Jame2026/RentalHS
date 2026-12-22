@@ -99,7 +99,11 @@ const writes: [string, () => Promise<Response>][] = [
   ],
 ];
 const signIn = (role: "owner" | "manager" | "staff") => {
-  state.actor = { userId: "u", memberships: new Map([["property-a", role]]) };
+  state.actor = {
+    userId: "u",
+    organizationId: "org",
+    memberships: new Map([["property-a", role]]),
+  };
 };
 
 beforeEach(() => {

@@ -38,6 +38,7 @@ export default async function Page({
       list={list}
       assetRooms={assetRooms}
       assets={assets}
+      tab={pick("tab") === "assets" ? "assets" : "stock"}
       filters={{
         q: query.q,
         category: query.category ?? "",

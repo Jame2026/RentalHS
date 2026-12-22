@@ -1,7 +1,7 @@
 import { Readable } from "node:stream";
 import type { Request as ExpressRequest, RequestHandler } from "express";
 import { NextRequest } from "next/server";
-import { requestContext } from "./request-context";
+import { requestContext, setClientAddress } from "./request-context";
 
 type WebHandler =
   | (() => Promise<Response> | Response)
@@ -45,6 +45,7 @@ export function adapt(handler: WebHandler): RequestHandler {
   return async (req, res, next) => {
     try {
       const webReq = toWebRequest(req);
+      setClientAddress(webReq, req.ip);
       const params: Record<string, string> = {};
       for (const [key, value] of Object.entries(req.params)) {
         params[key] = Array.isArray(value) ? value.join("/") : String(value);

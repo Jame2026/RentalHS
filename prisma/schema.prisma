@@ -134,10 +134,20 @@ model User {
   passwordHash      String?              @map("password_hash")
   disabledAt        DateTime?            @map("disabled_at")
   image             String?
+  // Set on each successful sign-in only.
+  lastLoginAt       DateTime?            @map("last_login_at")
+  lastLoginIp       String?              @map("last_login_ip") @db.Inet
+  // Invited by an administrator; pending while no password is set.
+  invitedAt         DateTime?            @map("invited_at")
+  // A new address waiting for its owner to confirm it.
+  pendingEmail      String?              @map("pending_email")
+  photoKey          String?              @map("photo_key")
+  photoType         String?              @map("photo_type")
   accounts          Account[]
   sessions          Session[]
   roles             UserRole[]
   memberships       Membership[]
+  organizations     OrganizationMember[]
   properties        Property[]
   tenant            Tenant?
   notifications     Notification[]
@@ -302,8 +312,44 @@ enum PropertyFileKind {
   payment_qr
 }
 
+// A customer account: one business that runs its own properties. Every
+// property belongs to exactly one organization.
+model Organization {
+  id         String               @id @default(cuid())
+  name       String
+  members    OrganizationMember[]
+  properties Property[]
+  createdAt  DateTime             @default(now()) @map("created_at")
+  updatedAt  DateTime             @default(now()) @updatedAt @map("updated_at")
+
+  @@map("organizations")
+}
+
+// The account-level role. Property access still comes from memberships; a
+// property membership always implies organization membership.
+enum OrganizationRole {
+  owner
+  admin
+  member
+}
+
+model OrganizationMember {
+  organizationId String           @map("organization_id")
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String           @map("user_id")
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           OrganizationRole @default(member)
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  @@id([organizationId, userId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
 model Property {
   id          String         @id @default(cuid())
+  organizationId String       @map("organization_id")
+  organization Organization   @relation(fields: [organizationId], references: [id])
   ownerId     String         @map("owner_id")
   owner       User           @relation(fields: [ownerId], references: [id])
   name        String
@@ -374,6 +420,7 @@ model Property {
   inventory   InventoryItem[]
   assets      AssetItem[]
 
+  @@index([organizationId])
   @@index([ownerId])
   @@index([createdById])
   @@map("properties")

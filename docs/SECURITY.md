@@ -24,6 +24,14 @@ Owner, manager and staff apply per property through memberships. Owners hold eve
 - Confirm provider reference, beneficiary, currency, amount and final status through the approved provider before crediting KHQR. Reject replayed or mismatched events.
 - Encrypt daily backups and restrict restore access. Restore into an isolated environment with outgoing integrations disabled. Check row counts, balances, attachments and sample receipts before any cutover.
 
+## Database row-level security
+
+Phase 1 adds PostgreSQL policies scoped by property. See [Database](DATABASE.md#row-level-security). They take effect only for a login that does not own the tables and that sets `rhms.user_id`. Any session can set that value, so grant the restricted login only to the application. Until phase 2, application checks remain the enforced boundary.
+
+## User administration
+
+Only Super Admins and organization owners open Administration > Users. The server enforces every rule. Users cannot deactivate themselves or change their own role. Only a Super Admin manages another Super Admin or the organization's account holder. The last active Super Admin cannot be removed, and the check runs under a lock on all Super Admins. Administrators never set passwords: users set their own from a 48-hour invitation. A changed email takes effect only after the new address confirms it. Links are stored as hashes, work once and appear only in email, or once on screen when SMTP is not set up. Deactivation ends sessions and voids links but keeps all records; there is no delete. Every change is written to the activity log.
+
 ## Incident checklist
 
 Restrict affected access, preserve audit evidence, identify impacted properties, rotate exposed credentials and reconcile affected records. Document the timeline, recovery checks and follow-up owner. Confirm retention and deletion policies before collecting live identity documents.

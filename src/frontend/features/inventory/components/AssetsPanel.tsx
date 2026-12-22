@@ -24,7 +24,7 @@ type AssetDialog =
   | { kind: "delete"; asset: AssetRow }
   | null;
 
-const conditionTone: Record<AssetRow["condition"], "success" | "info" | "warning" | "error"> = {
+export const conditionTone: Record<AssetRow["condition"], "success" | "info" | "warning" | "error"> = {
   NEW: "success",
   GOOD: "success",
   FAIR: "info",

@@ -9,6 +9,7 @@ import Deposits from "../deposits/screen";
 import Expenses from "../expenses/screen";
 import Billing from "../billing/screen";
 import Inventory from "../inventory/screen";
+import Users from "../users/screen";
 import { notFound } from "next/navigation";
 import { SectionPlaceholder } from "@/frontend/components/common/SectionPlaceholder";
 import { plannedSections } from "@/frontend/lib/navigation";
@@ -45,6 +46,8 @@ export default async function Page({
       return <Billing searchParams={searchParams} />;
     case "inventory":
       return <Inventory searchParams={searchParams} />;
+    case "users":
+      return <Users searchParams={searchParams} />;
   }
   if (!Object.hasOwn(plannedSections, section)) notFound();
   return <SectionPlaceholder section={plannedSections[section]} />;

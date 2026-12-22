@@ -22,6 +22,9 @@ export async function createSample(tx: Prisma.TransactionClient) {
   const owner = await tx.user.findUniqueOrThrow({
     where: { id: "default-owner" },
   });
+  const { organizationId } = await tx.organizationMember.findFirstOrThrow({
+    where: { userId: owner.id, role: "owner" },
+  });
   const property = await tx.property.create({
     data: {
       code,
@@ -45,6 +48,7 @@ export async function createSample(tx: Prisma.TransactionClient) {
       },
       description: "Example property. Archive it when you no longer need it.",
       ownerId: owner.id,
+      organizationId,
       memberships: { create: { userId: owner.id, roleId: role.id } },
       floors: {
         create: [1, 2, 3].map((number) => ({

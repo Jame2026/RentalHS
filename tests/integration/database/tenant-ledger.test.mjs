@@ -371,6 +371,7 @@ async function verify(db) {
       id: "other",
       name: "Other",
       ownerId: owner,
+      organizationId: "org-" + owner,
       floors: { create: { id: "other-floor", number: 1 } },
     },
   });

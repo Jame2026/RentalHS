@@ -144,7 +144,7 @@ export const saveSettings = (request: Request, context?: Context) =>
         update.data,
         authorize(actor, "billing:configure", id),
       );
-    } else id = await createProperty(prisma, actor.userId, input);
+    } else id = await createProperty(prisma, actor, input);
     return Response.json(
       { id, sample: false },
       { headers, status: existing ? 200 : 201 },

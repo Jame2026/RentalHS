@@ -80,5 +80,8 @@
   "roomRecords": "Room records",
   "roomRequiredInfo": "Required info",
   "roomNeedProperty": "Add a property before adding rooms.",
-  "roomFormPicker": "Room form"
+  "roomFormPicker": "Room form",
+  "roomAssetsTitle": "Equipment in this room",
+  "roomAssetsManage": "Manage in Inventory",
+  "roomAssetsEmpty": "No equipment recorded for this room."
 }

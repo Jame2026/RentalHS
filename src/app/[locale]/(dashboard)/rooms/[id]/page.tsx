@@ -1,6 +1,7 @@
 import { readApi, ApiReadError } from "@/frontend/lib/server-api";
 import type { RoomDetail } from "@/shared/types/property.types";
 import { RoomPage } from "@/frontend/features/rooms/RoomPage";
+import type { AssetRow } from "@/shared/types/asset.types";
 import NotFound from "./not-found";
 
 export default async function Page({
@@ -23,5 +24,10 @@ export default async function Page({
   // Rendered here because notFound() can leave a page that is already
   // streaming unfinished. The status is 200 either way.
   if (!room) return <NotFound />;
-  return <RoomPage key={id} room={room} />;
+  // Equipment is optional on this page; leave it out if it cannot be read.
+  const assets = await readApi<AssetRow[]>(
+    `properties/${encodeURIComponent(room.propertyId)}/assets`,
+    { roomId: room.id },
+  ).catch(() => undefined);
+  return <RoomPage key={id} room={room} assets={assets} />;
 }

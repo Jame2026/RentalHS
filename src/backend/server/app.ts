@@ -3,10 +3,12 @@ import { printAgreement } from "../modules/contracts";
 import { printTenantLedger } from "../modules/tenant-ledger";
 import { createApiRouter } from "./routes";
 import { adapt } from "./web-adapter";
+import { trustProxySetting } from "../lib/client-ip";
 
 export const app = express();
 app.disable("x-powered-by");
-app.set("trust proxy", true);
+// Only a trusted proxy may report the client address; see TRUST_PROXY.
+app.set("trust proxy", trustProxySetting());
 
 app.use("/api", createApiRouter());
 

@@ -8,6 +8,26 @@
 
 - Owners can create, edit, enable, disable and delete personal templates in Settings. The property editor and record dialogs offer enabled templates and preserve required fields. See the [API](API.md#property-form-templates) and [workflow](WORKFLOW.md#property-settings).
 
+### Administration · Users List
+
+- Administration > Users lists the organization's users from the database. It has search, role, status and last-login filters kept in the URL, sorting, server-side pages of 10, 25 or 50, and empty states. Phones show cards, and tablets hide Login IP.
+- Add New Admin sends a 48-hour invitation, and the user sets their own password. Without SMTP the link is shown once to copy. Edit, view details with recent activity, resend the invitation, send a reset link, and deactivate or activate with confirmation. There is no permanent delete.
+- The server enforces self-protection, Super Admin and last-Super-Admin rules, rate limits and activity logging. Sign-in now records the time and client IP. Express trusts forwarded addresses only from the local proxy (TRUST_PROXY). See [API](API.md#user-administration), [Security](SECURITY.md#user-administration) and [Setup](setup.md#client-address).
+
+### Platform · Organizations, step 1
+
+- Added organizations and organization members as the account boundary above properties. Existing owners each get one organization that holds their properties and staff. New properties join the creator's organization. See [Database](DATABASE.md#organizations).
+- Next: per-organization settings, per-organization document numbering, then organization-level RLS.
+
+### G04 · Inventory stock and assets
+
+- Inventory now has **Stock** and **Assets** tabs (`?tab=assets`). The header button adds an item or an asset to match the tab.
+- Room pages list the equipment recorded in that room, with a link to manage it in Inventory.
+
+### Security · Row-level security, phase 1
+
+- Added PostgreSQL policies that scope property, room, tenant, contract, invoice, deposit and payment rows to the user in `rhms.user_id`. The table owner, which the application still uses, is unaffected. See [Database](DATABASE.md#row-level-security) and the [isolation test](../tests/integration/database/row-level-security.test.mjs).
+
 ### G08 · Room settings
 
 - Added **Settings → Room settings** with personal room form templates that match property forms. **Use form** opens a full-page Add room editor, like Property settings, without the hidden optional fields. See the [API](API.md#property-form-templates) and [workflow](WORKFLOW.md#room-settings).

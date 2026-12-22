@@ -66,6 +66,7 @@ const { generateInvoice } = await import("../invoices");
 
 const managerA: Principal = {
   userId: "manager-a",
+  organizationId: "org",
   memberships: new Map([["property-a", "manager"]]),
 };
 const json = (body: unknown, method = "POST") =>
@@ -139,13 +140,18 @@ describe("G03 · denied and signed-out callers", () => {
   it("denies staff invoice export with 403", async () => {
     state.actor = {
       userId: "staff-a",
+      organizationId: "org",
       memberships: new Map([["property-a", "staff"]]),
     };
     expect((await generateInvoice(json({ id: "a1" }))).status).toBe(403);
   });
 
   it("denies a user without memberships with 403", async () => {
-    state.actor = { userId: "nobody", memberships: new Map() };
+    state.actor = {
+      userId: "nobody",
+      organizationId: null,
+      memberships: new Map(),
+    };
     expect((await listTenants()).status).toBe(403);
     expect(
       (await getTenant(new Request("http://localhost/"), context("a1"))).status,

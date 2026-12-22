@@ -52,7 +52,10 @@ export function InventoryPage({
   filters,
   assetRooms = [],
   assets = [],
+  tab = "stock",
 }: {
+  /** Consumable stock, or equipment and furniture that stay in the property. */
+  tab?: "stock" | "assets";
   list: InventoryList;
   filters: InventoryFilterValues;
   assetRooms?: AssetRoomOption[];
@@ -140,28 +143,16 @@ export function InventoryPage({
               </Link>
             )}
             {canAdd && (
-              <>
-                <Button
-                  className="btn-outline"
-                  onClick={() => {
-                    setNotice("");
-                    setDialog({ kind: "createAsset" });
-                  }}
-                >
-                  <PlusIcon aria-hidden="true" className="size-4" />
-                  {t("assetAdd")}
-                </Button>
-                <Button
-                  className="btn-primary"
-                  onClick={() => {
-                    setNotice("");
-                    setDialog({ kind: "create" });
-                  }}
-                >
-                  <PlusIcon aria-hidden="true" className="size-4" />
-                  {t("invAddItem")}
-                </Button>
-              </>
+              <Button
+                className="btn-primary"
+                onClick={() => {
+                  setNotice("");
+                  setDialog({ kind: tab === "assets" ? "createAsset" : "create" });
+                }}
+              >
+                <PlusIcon aria-hidden="true" className="size-4" />
+                {t(tab === "assets" ? "assetAdd" : "invAddItem")}
+              </Button>
             )}
           </div>
         }
@@ -170,8 +161,25 @@ export function InventoryPage({
       {list.demo && <Alert tone="info">{t("invDemo")}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
 
-      <InventorySummaryCards summary={list.summary} />
+      <nav aria-label={t("inventory")} className="flex flex-wrap gap-2">
+        {(["stock", "assets"] as const).map((value) => (
+          <Link
+            key={value}
+            href={value === "assets" ? pathname + "?tab=assets" : pathname}
+            aria-current={tab === value ? "page" : undefined}
+            className={`btn btn-sm ${tab === value ? "btn-primary" : "border-base-300 bg-base-100"}`}
+          >
+            {t(value === "assets" ? "invTabAssets" : "invTabStock")}
+            <span className="tabular-nums opacity-75">
+              {value === "assets" ? assets.length : list.summary.items}
+            </span>
+          </Link>
+        ))}
+      </nav>
 
+      {tab === "stock" && <InventorySummaryCards summary={list.summary} />}
+
+      {tab === "stock" && (
       <section
         aria-label={t("inventory")}
         aria-busy={pending}
@@ -262,16 +270,19 @@ export function InventoryPage({
           />
         )}
       </section>
+      )}
 
-      <AssetsPanel
-        assets={assets}
-        rooms={assetRooms}
-        canManage={canAdd}
-        onChanged={(noticeKey) => {
-          setNotice(t(noticeKey));
-          startTransition(() => router.refresh());
-        }}
-      />
+      {tab === "assets" && (
+        <AssetsPanel
+          assets={assets}
+          rooms={assetRooms}
+          canManage={canAdd}
+          onChanged={(noticeKey) => {
+            setNotice(t(noticeKey));
+            startTransition(() => router.refresh());
+          }}
+        />
+      )}
 
       {dialog?.kind === "create" && (
         <ItemFormModal

@@ -218,5 +218,7 @@
   "assetAccessoriesPlaceholder": "e.g., Remote + wall bracket + manual",
   "assetFieldWarrantyMonths": "Warranty period (months)",
   "assetFieldVendorContact": "Vendor contact (Phone / Telegram)",
-  "assetVendorContactPlaceholder": "e.g., 012 345 678 / @supplier"
+  "assetVendorContactPlaceholder": "e.g., 012 345 678 / @supplier",
+  "invTabStock": "Stock",
+  "invTabAssets": "Assets"
 }
