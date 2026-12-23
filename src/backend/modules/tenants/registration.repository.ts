@@ -8,11 +8,7 @@ import { localDate } from "../../../shared/utils/date.ts";
 import type { Currency } from "../../../shared/types/currency.types.ts";
 import { listedRooms, rentable } from "../../database/rentals.ts";
 import { AppError } from "../../errors/app-error.ts";
-import {
-  asDate,
-  contractReference,
-  dayOf,
-} from "../billing/billing.repository.ts";
+import { asDate, dayOf } from "../billing/billing.repository.ts";
 import {
   decimalString,
   parseAmount,
@@ -181,6 +177,7 @@ async function existing(
   const contract = await db.contract.findUnique({
     where: { id: input.requestKey },
     select: {
+      number: true,
       startDate: true,
       roomId: true,
       room: { select: { floor: { select: { propertyId: true } } } },
@@ -203,7 +200,7 @@ async function existing(
   return {
     tenantId: occupant.tenantId,
     contractId: input.requestKey,
-    reference: contractReference(input.requestKey, contract.startDate),
+    reference: contract.number,
     receipt: payment?.receipt?.number ?? null,
   };
 }
@@ -382,7 +379,12 @@ export async function registerTenant(
               })),
             },
           },
-          select: { id: true, tenants: { select: { tenantId: true } } },
+          select: {
+            id: true,
+            number: true,
+            startDate: true,
+            tenants: { select: { tenantId: true } },
+          },
         });
         const { tenantId } = contract.tenants[0];
         for (const utility of ["electricity", "water"] as const)
@@ -445,7 +447,7 @@ export async function registerTenant(
         return {
           tenantId,
           contractId: contract.id,
-          reference: contractReference(contract.id, startDate),
+          reference: contract.number,
           receipt: payment?.receipt ?? null,
         };
       },

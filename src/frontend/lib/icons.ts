@@ -20,6 +20,7 @@ export {
   ClockIcon,
   EyeIcon,
   EyeSlashIcon,
+  HashtagIcon,
   PaintBrushIcon,
   PhoneIcon,
   PhotoIcon,

@@ -36,7 +36,7 @@ async function ownerMembership(db) {
 async function verifyFresh(db, url) {
   const tables =
     await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-  assert.equal(tables.length, 55);
+  assert.equal(tables.length, 56);
   assert.equal(await db.authThrottle.count(), 0);
   const owner = await db.user.findUniqueOrThrow({
     where: { id: "default-owner" },
@@ -56,7 +56,7 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
   await withTestDatabase(verifyFresh, async (db) => {
     const tables =
       await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-    assert.equal(tables.length, 55);
+    assert.equal(tables.length, 56);
     assert.equal(await db.userRole.count(), 0);
     await ownerMembership(db);
     assert.equal(await db.rolePermission.count(), 43);
@@ -69,6 +69,11 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
       rental("old2", "B", "", "18000"),
       rental("old3", "C", "Dara", "28000"),
     ]);
+    // Tenant IDs for ledger links appear only where ledgers may be opened.
+    const ledgers = async (ledgerIn) =>
+      (await store.list(own, ledgerIn)).map((row) => !!row.ledgerTenantId);
+    assert.deepEqual(await ledgers(own), [true, false, true]);
+    assert.deepEqual(await ledgers(["other"]), [false, false, false]);
     const original = await db.contract.findFirstOrThrow({
       where: { roomId: "old1" },
     });

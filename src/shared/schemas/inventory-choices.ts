@@ -1,5 +1,36 @@
 import { z } from "zod";
 
+import {
+  assetTrackingModes,
+  assetConditions,
+  assetTrackingStatuses,
+} from "./asset.schema.ts";
+
+export const assetFields = {
+  trackingModes: { options: assetTrackingModes, prefix: "assetMode_" },
+  conditions: { options: assetConditions, prefix: "assetCondition_" },
+  trackingStatuses: { options: assetTrackingStatuses, prefix: "assetStatus_" },
+};
+
+export function canDefault(value: string) {
+  return value !== "LOST" && value !== "DISPOSED";
+}
+
+function assetValues<T extends readonly [string, ...string[]]>(options: T) {
+  return z
+    .array(z.enum(options))
+    .min(1)
+    .max(options.length)
+    .refine(
+      (items) => canDefault(items[0]) && new Set(items).size === items.length,
+    );
+}
+const fixedSchemas = {
+  trackingModes: assetValues(assetTrackingModes),
+  conditions: assetValues(assetConditions),
+  trackingStatuses: assetValues(assetTrackingStatuses),
+};
+
 export const stockGroups = [
   "Electrical",
   "Cleaning Supplies",
@@ -25,19 +56,33 @@ export const stockUnits = [
   "L",
   "m",
 ];
-export const fields = [
-  "locations",
-  "suppliers",
-  "categories",
-  "subcategories",
-  "units",
-  "brands",
-] as const;
+// Each form reads only its own lists; none is shared.
+export const formFields = {
+  stock: [
+    "locations",
+    "suppliers",
+    "categories",
+    "subcategories",
+    "units",
+    "brands",
+  ],
+  asset: ["assetCategories", "trackingModes", "conditions", "trackingStatuses"],
+} as const;
+export const fields = [...formFields.stock, ...formFields.asset] as const;
 export type ChoiceField = (typeof fields)[number];
+export function isAssetField(
+  field: ChoiceField,
+): field is keyof typeof assetFields {
+  return field in assetFields;
+}
 export const choiceLabels = {
   locations: "invStorage",
   suppliers: "invPreferred",
-  categories: "invFieldCategory",
+  categories: "invStockCategories",
+  assetCategories: "invAssetCategories",
+  trackingModes: "assetFieldTrackingMode",
+  conditions: "assetFieldCondition",
+  trackingStatuses: "assetFieldStatus",
   subcategories: "invSub",
   units: "invFieldUnit",
   brands: "invBrand",
@@ -46,12 +91,13 @@ export const limits = {
   locations: 100,
   suppliers: 120,
   categories: 80,
+  assetCategories: 80,
   subcategories: 80,
   units: 20,
   brands: 100,
 };
 const version = z.number().int().nonnegative().max(2147483647);
-function values(field: ChoiceField) {
+function values(field: keyof typeof limits) {
   return z
     .array(
       z
@@ -61,7 +107,7 @@ function values(field: ChoiceField) {
         .max(limits[field])
         .regex(/^[^\r\n]+$/),
     )
-    .min(field === "units" ? 1 : 0)
+    .min(field === "units" || field === "assetCategories" ? 1 : 0)
     .max(200)
     .refine(
       (items) =>
@@ -78,9 +124,13 @@ const subgroups = z
   .max(200);
 export const choiceSchema = z.strictObject({
   version,
+  trackingModes: fixedSchemas.trackingModes.optional(),
+  conditions: fixedSchemas.conditions.optional(),
+  trackingStatuses: fixedSchemas.trackingStatuses.optional(),
   locations: values("locations").optional(),
   suppliers: values("suppliers").optional(),
   categories: values("categories").optional(),
+  assetCategories: values("assetCategories").optional(),
   units: values("units").optional(),
   brands: values("brands").optional(),
   subcategories: subgroups.optional(),
@@ -96,7 +146,10 @@ export const changeSchema = z
   .refine(
     (v) =>
       (v.field === "subcategories") === !!v.category &&
-      values(v.field).safeParse(v.values).success,
+      (isAssetField(v.field)
+        ? fixedSchemas[v.field]
+        : values(v.field)
+      ).safeParse(v.values).success,
   );
 export type ChoiceChange = z.infer<typeof changeSchema>;
 export function updateChoices(current: Choices, change: ChoiceChange) {

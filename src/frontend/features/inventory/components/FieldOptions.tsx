@@ -1,16 +1,25 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  assetCategories,
+  assetCategoryLabel,
+} from "@/shared/schemas/asset.schema";
 import { useTranslations } from "next-intl";
 import { apiClient } from "@/frontend/lib/api-client";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
 import {
+  assetFields,
+  canDefault,
+  isAssetField,
   choiceLabels,
   choiceSchema,
   changeSchema,
   fields,
+  formFields,
   limits,
   stockGroups,
   stockUnits,
@@ -63,12 +72,14 @@ export function FieldOptions({
 }) {
   const t = useTranslations();
   const { list, demo } = options;
-  const [id, setId] = useState(
-    list.managed.find((p) => p.id === initialProperty)?.id ??
-      list.managed[0]?.id ??
-      "",
+  const id = initialProperty
+    ? (list.managed.find((p) => p.id === initialProperty)?.id ?? "")
+    : (list.managed[0]?.id ?? "");
+  const requested = useSearchParams().get("field");
+  const [field, setField] = useState<ChoiceField>(
+    fields.find((f) => f === requested) ?? "locations",
   );
-  const [field, setField] = useState<ChoiceField>("locations");
+  const kind = formFields.asset.some((f) => f === field) ? "asset" : "stock";
   const [group, setGroup] = useState("");
   const [dirty, setDirty] = useState(false);
   const query = useChoices(id, demo);
@@ -86,6 +97,10 @@ export function FieldOptions({
     ]),
     suppliers: uniqueOptions(rows.map((r) => r.preferredSupplier)),
     categories,
+    assetCategories: [...assetCategories],
+    trackingModes: [...assetFields.trackingModes.options],
+    conditions: [...assetFields.conditions.options],
+    trackingStatuses: [...assetFields.trackingStatuses.options],
     units: stockUnits,
     brands: [],
     subcategories: stockGroups.includes(category)
@@ -97,44 +112,49 @@ export function FieldOptions({
       ? choices?.subcategories?.find((g) => g.category === category)?.items
       : choices?.[field];
   const canSwitch = () => !dirty || window.confirm(t("invDiscardChoices"));
+  function openField(next: ChoiceField) {
+    if (next === field || !canSwitch()) return;
+    setField(next);
+    setDirty(false);
+    // Keep the open list after a reload.
+    const address = new URL(window.location.href);
+    address.searchParams.set("field", next);
+    window.history.replaceState(null, "", address);
+  }
   return (
     <section className="panel grid gap-5 p-5">
       <h2 className="text-lg font-semibold">{t("invChoices")}</h2>
+      <div role="group" aria-label={t("invChoices")} className="join">
+        {(["stock", "asset"] as const).map((form) => (
+          <button
+            key={form}
+            type="button"
+            className={
+              "btn btn-sm join-item " +
+              (kind === form ? "btn-primary" : "btn-outline")
+            }
+            aria-pressed={kind === form}
+            onClick={() => {
+              if (kind !== form) openField(formFields[form][0]);
+            }}
+          >
+            {t(form === "stock" ? "invTabStock" : "invTabAssets")}
+          </button>
+        ))}
+      </div>
       {demo && <Alert tone="info">{t("propDemoForms")}</Alert>}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {!demo && (
-          <label className="grid gap-1">
-            {t("invFieldProperty")}
-            <Select
-              value={id}
-              onChange={(e) => {
-                if (canSwitch()) {
-                  setId(e.target.value);
-                  setDirty(false);
-                  setGroup("");
-                }
-              }}
-            >
-              {list.managed.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
+      <div
+        className={
+          field === "subcategories" ? "grid gap-4 sm:grid-cols-2" : undefined
+        }
+      >
         <label className="grid gap-1">
           {t("invChoiceField")}
           <Select
             value={field}
-            onChange={(e) => {
-              if (canSwitch()) {
-                setField(e.target.value as ChoiceField);
-                setDirty(false);
-              }
-            }}
+            onChange={(e) => openField(e.target.value as ChoiceField)}
           >
-            {fields.map((f) => (
+            {formFields[kind].map((f) => (
               <option key={f} value={f}>
                 {t(choiceLabels[f])}
               </option>
@@ -209,7 +229,10 @@ function ChoiceEditor({
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const items = draft?.items ?? initial;
+  const isAsset = field === "assetCategories";
+  const items =
+    draft?.items ??
+    (isAsset ? initial.map((v) => assetCategoryLabel(v, t)) : initial);
   function edit(next: string[]) {
     setDraft({ version: draft?.version ?? choices.version, items: next });
     onDirty(true);
@@ -220,7 +243,16 @@ function ChoiceEditor({
     const input = changeSchema.safeParse({
       field,
       version: draft.version,
-      values: items,
+      values: isAsset
+        ? items.map(
+            (v) =>
+              assetCategories.find(
+                (code) =>
+                  assetCategoryLabel(code, t).toLowerCase() ===
+                  v.trim().toLowerCase(),
+              ) ?? v,
+          )
+        : items,
       ...(field === "subcategories" ? { category } : {}),
     });
     if (!input.success) {
@@ -261,32 +293,74 @@ function ChoiceEditor({
         <h3 className="font-semibold">
           {t(choiceLabels[field])} ({items.length})
         </h3>
-        <button
-          className="btn btn-sm btn-outline"
-          disabled={items.length >= 200}
-          onClick={() => edit([...items, ""])}
-        >
-          {t("invAddChoice")}
-        </button>
-      </div>
-      {items.map((value, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <Input
-            aria-label={t(choiceLabels[field]) + " " + (i + 1)}
-            maxLength={limits[field]}
-            value={value}
-            onChange={(e) =>
-              edit(items.map((v, j) => (j === i ? e.target.value : v)))
-            }
-          />
+        {!isAssetField(field) && (
           <button
-            className="btn btn-ghost text-error-text"
-            onClick={() => edit(items.filter((_, j) => j !== i))}
+            className="btn btn-sm btn-outline"
+            disabled={items.length >= 200}
+            onClick={() => edit([...items, ""])}
           >
-            {t("invRemoveChoice")}
+            {t("invAddChoice")}
           </button>
-        </div>
-      ))}
+        )}
+      </div>
+      {isAssetField(field) ? (
+        <>
+          <label className="grid gap-1">
+            {t("invDefaultOption")}
+            <Select
+              value={items[0]}
+              onChange={(e) => {
+                const value = e.target.value;
+                edit([value, ...items.filter((v) => v !== value)]);
+              }}
+            >
+              {items.filter(canDefault).map((value) => (
+                <option key={value} value={value}>
+                  {t(assetFields[field].prefix + value)}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {assetFields[field].options.map((value) => (
+            <label className="flex items-center gap-3 py-1" key={value}>
+              <input
+                type="checkbox"
+                className="checkbox checkbox-primary"
+                checked={items.includes(value)}
+                disabled={items[0] === value}
+                onChange={(e) =>
+                  edit(
+                    e.target.checked
+                      ? [...items, value]
+                      : items.filter((v) => v !== value),
+                  )
+                }
+              />
+              {t(assetFields[field].prefix + value)}
+            </label>
+          ))}
+        </>
+      ) : (
+        items.map((value, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <Input
+              aria-label={t(choiceLabels[field]) + " " + (i + 1)}
+              maxLength={limits[field]}
+              value={value}
+              onChange={(e) =>
+                edit(items.map((v, j) => (j === i ? e.target.value : v)))
+              }
+            />
+            <button
+              className="btn btn-ghost text-error-text"
+              disabled={isAsset && items.length === 1}
+              onClick={() => edit(items.filter((_, j) => j !== i))}
+            >
+              {t("invRemoveChoice")}
+            </button>
+          </div>
+        ))
+      )}
       {message && (
         <Alert tone={message === "invSaved" ? "success" : "error"}>
           {t(message)}

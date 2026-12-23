@@ -76,3 +76,17 @@ test("tenant pages support assignment, editing, removal and locale changes", asy
   await page.waitForURL("**/en/tenants/1");
   await page.locator('html[lang="en"]').waitFor();
 });
+test("tenant list and details open the account ledger", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/tenants");
+  const ledger = page.getByRole("link", { name: "Account ledger" });
+  await expect(ledger).toHaveCount(1);
+  await ledger.click();
+  await page.waitForURL("**/en/tenants/sample-tenant/ledger");
+  await expect(
+    page.getByRole("heading", { name: "Tenant Account Ledger" }),
+  ).toBeVisible();
+  await page.goto("/km/tenants/1");
+  await page.getByRole("link", { name: "បញ្ជីគណនី" }).click();
+  await page.waitForURL("**/km/tenants/sample-tenant/ledger");
+});

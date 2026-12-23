@@ -19,7 +19,6 @@ import {
 import { localDate } from "../../../shared/utils/date.ts";
 import {
   asDate,
-  contractReference,
   dayOf,
   loadPolicy,
   loadRates,
@@ -38,13 +37,16 @@ const by = { select: { name: true, email: true } };
 
 const rowSelect = {
   id: true,
+  number: true,
   startDate: true,
   endDate: true,
   status: true,
   rent: true,
   currency: true,
   renewedFromId: true,
-  renewedBy: { select: { id: true, status: true, startDate: true } },
+  renewedBy: {
+    select: { id: true, number: true, status: true, startDate: true },
+  },
   tenants: {
     orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }, { tenantId: "asc" }],
     take: 1,
@@ -70,7 +72,7 @@ function toRow(row: RowRecord, today: string): ContractRow {
   const endDate = row.endDate ? dayOf(row.endDate) : null;
   return {
     id: row.id,
-    reference: contractReference(row.id, row.startDate),
+    reference: row.number,
     tenant: row.tenants[0]?.tenant.name ?? "",
     property: row.room.floor.property.name,
     room: row.room.unit,
@@ -293,7 +295,7 @@ export async function contractDetail(
       updatedAt: true,
       createdBy: by,
       fees: { orderBy: { createdAt: "asc" } },
-      renewedFrom: { select: { id: true, startDate: true } },
+      renewedFrom: { select: { id: true, number: true, startDate: true } },
       documents: {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         include: { uploadedBy: by },
@@ -368,10 +370,12 @@ export async function contractDetail(
       };
     return shared ? { ...shared, isDefault: true } : null;
   };
-  const link = (contract: { id: string; startDate: Date } | null) =>
+  const link = (
+    contract: { id: string; number: string; startDate: Date } | null,
+  ) =>
     contract && {
       id: contract.id,
-      reference: contractReference(contract.id, contract.startDate),
+      reference: contract.number,
       startDate: dayOf(contract.startDate),
     };
   const tenant = found.tenants[0]?.tenant;

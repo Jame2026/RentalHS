@@ -10,7 +10,7 @@ import type {
   LedgerFilter,
   RecordPaymentInput,
 } from "../../../shared/schemas/tenant-ledger.schema.ts";
-import { contractReference } from "../billing/billing.repository.ts";
+import { nextNumber } from "../document-numbers/document-number.repository.ts";
 import {
   allocate,
   decimalString,
@@ -31,9 +31,6 @@ const order = [
   { postingSequence: "asc" },
   { id: "asc" },
 ] as const satisfies Prisma.TenantLedgerEntryOrderByWithRelationInput[];
-
-export const tenantCode = (id: string, createdAt: Date) =>
-  `TN-${createdAt.getUTCFullYear()}-${id.slice(-4).toUpperCase()}`;
 
 function base(
   scope: Scope,
@@ -109,13 +106,11 @@ export async function findTenant(
   const contract = tenant.contracts[0]?.contract;
   return {
     id: tenant.id,
-    code: tenantCode(tenant.id, tenant.createdAt),
+    code: tenant.number ?? "",
     name: tenant.name,
     property: contract?.room.floor.property.name ?? null,
     room: contract?.room.unit ?? null,
-    contract: contract
-      ? contractReference(contract.id, contract.startDate)
-      : null,
+    contract: contract?.number ?? null,
     status: contract?.status === "active" ? "active" : "former",
   };
 }
@@ -425,14 +420,22 @@ export async function recordPaymentIn(
     })),
   );
   const year = input.date.slice(0, 4);
-  const [{ payment: paymentSeq, receipt: receiptSeq }] = await tx.$queryRaw<
-    { payment: bigint; receipt: bigint }[]
-  >`SELECT nextval('payment_number_seq') AS payment, nextval('receipt_number_seq') AS receipt`;
-  const number = `PAY-${year}-${String(paymentSeq).padStart(6, "0")}`;
-  const receiptNumber = `REC-${year}-${String(receiptSeq).padStart(6, "0")}`;
+  const { organizationId, number } = await nextNumber(
+    tx,
+    "payment",
+    contract.contractId,
+    year,
+  );
+  const { number: receiptNumber } = await nextNumber(
+    tx,
+    "receipt",
+    contract.contractId,
+    year,
+  );
   const payment = await tx.payment.create({
     data: {
       tenantId: input.tenantId,
+      organizationId,
       number,
       amount: decimalString(amount, input.currency),
       currency: input.currency,

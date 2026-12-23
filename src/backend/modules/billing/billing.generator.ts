@@ -1,3 +1,4 @@
+import { nextNumber } from "../document-numbers/document-number.repository.ts";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { Currency } from "../../../shared/types/currency.types.ts";
 import type { GenerationOutcome } from "../../../shared/types/billing.types.ts";
@@ -174,12 +175,6 @@ export async function createInvoice(
   return invoice;
 }
 
-export async function nextInvoiceNumber(tx: Db, period: string) {
-  const [{ value }] = await tx.$queryRaw<{ value: bigint }[]>`
- SELECT nextval('invoice_number_seq') AS value`;
-  return `INV-${period.replace("-", "")}-${String(value).padStart(5, "0")}`;
-}
-
 async function generateInTransaction(
   tx: Db,
   { actorId, propertyIds, today, context }: GenerateRequest,
@@ -205,7 +200,9 @@ async function generateInTransaction(
   if (result.totalMinor !== expectedTotalMinor)
     return { contractId, outcome: "changed" };
 
-  const number = await nextInvoiceNumber(tx, context.period);
+  const number = (
+    await nextNumber(tx, "invoice", contractId, context.period.replace("-", ""))
+  ).number;
   const invoice = await createInvoice(
     tx,
     { actorId, today, context },

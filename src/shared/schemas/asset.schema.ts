@@ -12,7 +12,19 @@ export const assetCategories = [
   "KITCHENWARE",
   "OTHER",
 ] as const;
-export type AssetCategory = (typeof assetCategories)[number];
+const assetCategorySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[^\r\n]+$/);
+export type AssetCategory = z.infer<typeof assetCategorySchema>;
+
+export function assetCategoryLabel(value: string, t: (key: string) => string) {
+  return assetCategories.some((code) => code === value)
+    ? t("assetCategory_" + value)
+    : value;
+}
 
 export const assetTrackingModes = ["INDIVIDUAL", "BULK"] as const;
 export type AssetTrackingMode = (typeof assetTrackingModes)[number];
@@ -83,7 +95,7 @@ const baseAssetFields = {
   assetTag: optionalText(50),
   serialNumber: optionalText(100),
   name: z.string().trim().min(1).max(150),
-  category: z.enum(assetCategories),
+  category: assetCategorySchema,
   trackingMode: z.enum(assetTrackingModes).default("INDIVIDUAL"),
   brand: optionalText(80),
   model: optionalText(80),
@@ -194,7 +206,7 @@ export type AssetUpdateInput = z.infer<typeof assetUpdateSchema>;
 
 export const assetQuerySchema = z.strictObject({
   roomId: idSchema.optional(),
-  category: z.enum(assetCategories).optional(),
+  category: assetCategorySchema.optional(),
   locationType: z.enum(assetLocationTypes).optional(),
   condition: z.enum(assetConditions).optional(),
   trackingStatus: z.enum(assetTrackingStatuses).optional(),

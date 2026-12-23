@@ -34,6 +34,7 @@ Super Admins and organization owners manage users under Administration > Users. 
 |---|---|---|
 | POST | /v1/auth/register | Public. `{name, email, phone}`. Always returns 202 for valid input, whether or not the address has an account. The emailed link lasts 48 hours and is accepted by /v1/auth/accept-invitation. 403 without SMTP, 429 over the limits |
 | POST | /v1/organizations | Signed in. `{name}` opens the caller's own organization and makes them its owner. 409 if they already own one |
+| GET, PUT | /v1/document-numbers | Organization owner. `{numbers: [{kind, prefix, digits, next}]}` with all five kinds. In PUT, a null `next` keeps the current one; a lower one returns 409 |
 
 ## Login page
 
@@ -170,3 +171,7 @@ GET and PATCH `/api/stock-forms` and `/api/asset-forms` use the room template co
 GET `/api/v1/inventory-options` returns managed properties, categories, supplier and location suggestions, and permitted asset destinations for the inventory settings page.
 
 GET and PATCH `/api/v1/inventory-options/:id` read and update suggested input values for one active property. Both require inventory:manage on that property. Send `{version, field, values}` and include `category` for subcategories. Stale writes return 409. The server audits the changed field without recording its values. Existing records and balances stay unchanged.
+
+Use `field: "assetCategories"` for 1–200 unique names of up to 80 characters. The six built-in codes remain the default until the first edit. Asset creation and category changes require a current option for that property. Updates can retain a previously saved category. Rooms still reference active room IDs.
+
+For `trackingModes`, `conditions` and `trackingStatuses`, send a nonempty list of distinct built-in codes. The first code sets the new asset form default. Neither `LOST` nor `DISPOSED` can be first. New assets must use enabled options. A lost asset always becomes disposed, even when manual disposal is hidden. Existing records and transfers keep their lifecycle rules.

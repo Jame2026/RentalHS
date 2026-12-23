@@ -16,7 +16,13 @@ const select = {
   capacity: true,
   coverImageUrl: true,
   roomType: { select: { name: true } },
-  floor: { select: { number: true, property: { select: { name: true } } } },
+  floor: {
+    select: {
+      number: true,
+      propertyId: true,
+      property: { select: { name: true } },
+    },
+  },
   contracts: {
     where: { status: "active" },
     select: {
@@ -31,10 +37,11 @@ const select = {
 } satisfies Prisma.RoomSelect;
 type Unit = Prisma.RoomGetPayload<{ select: typeof select }>;
 
-function asRental(room: Unit): Rental {
+function asRental(room: Unit, ledgerIn: readonly string[] = []): Rental {
   const { id, unit, rent, currency, maintenance } = room;
   const [contract] = room.contracts;
   const contractStart = contract?.startDate.toISOString().slice(0, 10) ?? null;
+  const tenant = contract?.tenants[0]?.tenant;
   return {
     id,
     unit,
@@ -43,7 +50,10 @@ function asRental(room: Unit): Rental {
     type: room.roomType?.name ?? null,
     coverImageUrl: room.coverImageUrl,
     capacity: room.capacity,
-    tenant: contract?.tenants[0]?.tenant.name ?? "",
+    tenant: tenant?.name ?? "",
+    ...(tenant && ledgerIn.includes(room.floor.propertyId)
+      ? { ledgerTenantId: tenant.id }
+      : {}),
     rentMinor: minorOf(rent, currency).toString(),
     currency,
     status: roomStatus({ contractStart, maintenance }),
@@ -97,13 +107,17 @@ export async function rentable(tx: Prisma.TransactionClient, roomId: string) {
 
 export function createRentalStore(db: PrismaClient) {
   return {
-    async list(propertyIds: readonly string[]) {
+    // ledgerIn names the properties whose tenant ledgers the caller may open.
+    async list(
+      propertyIds: readonly string[],
+      ledgerIn: readonly string[] = [],
+    ) {
       const rooms = await db.room.findMany({
         where: listedRooms(propertyIds),
         select,
         orderBy: [{ unit: "asc" }, { id: "asc" }],
       });
-      return rooms.map(asRental);
+      return rooms.map((room) => asRental(room, ledgerIn));
     },
     // Active contracts that started on or after the given date.
     async countNewContracts(propertyIds: readonly string[], since: Date) {

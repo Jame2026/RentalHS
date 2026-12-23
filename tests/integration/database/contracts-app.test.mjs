@@ -37,6 +37,17 @@ async function seed(db) {
       },
     });
   }
+  // The business belongs to the owner who signs in.
+  for (const [userId, role] of [
+    ["default-owner", "admin"],
+    ["app-owner", "owner"],
+  ])
+    await db.organizationMember.update({
+      where: {
+        organizationId_userId: { organizationId: "org-default-owner", userId },
+      },
+      data: { role },
+    });
   await db.property.create({
     data: {
       id: "other",
@@ -172,6 +183,36 @@ async function access(browser, origin, db, mail) {
   const terms = { data: { en: "Terms", km: "លក្ខខណ្ឌ" } };
   assert.equal(await status(manager.request.patch(api + "terms", terms)), 403);
 
+  // Only the owner sees or changes the numbering, and it never goes back.
+  const numbering = "/api/v1/document-numbers";
+  for (const page of [manager, staff])
+    assert.equal(await status(page.request.get(numbering)), 403);
+  assert.equal((await fetch(origin + numbering)).status, 401);
+  const { numbers } = await (await owner.request.get(numbering)).json();
+  const renumber = (page, prefix, next) =>
+    status(
+      page.request.put(numbering, {
+        data: {
+          numbers: numbers.map((row) =>
+            row.kind === "receipt"
+              ? { ...row, prefix, next }
+              : { ...row, next: null },
+          ),
+        },
+      }),
+    );
+  assert.equal(await renumber(manager, "R", 100), 403);
+  assert.equal(await renumber(owner, "r-", 100), 400);
+  assert.equal(await renumber(owner, "PAY", 100), 400);
+  assert.equal(await renumber(owner, "R", 100), 200);
+  assert.equal(await renumber(owner, "R", 99), 409);
+  await owner.goto("/en/settings/numbering", { waitUntil: "networkidle" });
+  const receipts = owner.getByRole("row", { name: /^Receipts/ });
+  await receipts.getByLabel("Next number").fill("250");
+  await owner.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(owner.getByText("Numbering saved.")).toBeVisible();
+  await expect(receipts.getByRole("status")).toHaveText(/^R-\d{4}-000250$/);
+
   // Tenant details: staff edit the person but not the identity.
   const saved0 = await db.tenant.findUniqueOrThrow({
     where: { id: "mine-tenant" },
@@ -290,7 +331,7 @@ async function walkthrough(page, db) {
   const dialog = page.getByRole("dialog");
   await page.goto("/en/contracts", { waitUntil: "networkidle" });
   await page
-    .getByRole("link", { name: /^CON-|mine/i })
+    .getByRole("link", { name: /^RC-\d{4}-\d{4}$/ })
     .first()
     .click();
   await page.waitForURL("**/en/contracts/mine");

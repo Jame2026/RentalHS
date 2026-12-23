@@ -34,6 +34,10 @@ import {
   postLoginImage,
   putLoginPageSettings,
 } from "../modules/login-page/login-page.controller";
+import {
+  getDocumentNumbers,
+  putDocumentNumbers,
+} from "../modules/document-numbers/document-number.controller";
 import { postOrganization } from "../modules/organizations/organization.controller";
 import { registerViewRoutes } from "./view-routes";
 import { handleRequest } from "../errors/error-handler";
@@ -193,6 +197,8 @@ export function createApiRouter(): Router {
   router.get("/v1/login-page/images/:id", adapt(getLoginImage));
 
   router.post("/v1/organizations", adapt(postOrganization));
+  router.get("/v1/document-numbers", adapt(getDocumentNumbers));
+  router.put("/v1/document-numbers", adapt(putDocumentNumbers));
 
   // User administration: Super Admins and organization owners.
   router.get("/v1/users", adapt(getUsers));

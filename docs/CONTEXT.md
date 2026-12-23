@@ -31,8 +31,17 @@ An agent may be unable to see its exact usage or run `/compact` itself. It then 
 - Use **Settings → Inventory settings → Field options** to manage storage locations, preferred suppliers, categories, subcategories, units and brands. The stock form also has a **Manage field options** shortcut. Choose a property and field, edit the suggestions and save. For subcategories, choose the parent category first.
 - Templates are personal. Field options are shared by inventory managers for the selected property. Changing suggestions leaves existing records, balances and movement history unchanged.
 - Store field options in the existing settings table under `inventory-choices:<propertyId>`. The [API](API.md#inventory-movements) requires `inventory:manage` for that property and rejects stale versions. Demo mode uses session storage. See the [handoff](HANDOFF.md#next-steps) for pending database and property isolation checks.
+- Asset categories are separate from stock categories and stored as text. Each property edits its own list, and existing assets keep their saved category.
+- Tracking modes, conditions and tracking statuses use fixed codes. A property chooses which ones new assets offer, and the first is the default. `LOST` and `DISPOSED` cannot be the default.
 - Opening quantity defaults to zero. A positive quantity requires a unit cost. Show or hide the two inputs together. Record opening stock without a purchase expense. See [Inventory movements](API.md#inventory-movements).
 - The current implementation transfers the entire balance within one property and returns an entire room usage once at its original cost. Partial movements would require separate design and tests.
+
+### Document numbering
+
+- Each organization counts its own tenant, contract, invoice, payment and receipt numbers in `document_numbers`. Only the organization owner can change the prefix, digits and next number, under **Settings → Document numbering**.
+- Issued numbers never change, and the next number only moves forward. A number is unique within one organization, so two organizations can both have `INV-202612-00001`.
+- Database triggers number tenants and contracts. The billing and payment code calls `nextNumber()` for the rest. The counter row stays locked until commit, so lock other rows first and take numbers in the order tenant, contract, invoice, payment, receipt.
+- A tenant with no property has no number until they join a property or get a first contract.
 
 ## Unresolved
 

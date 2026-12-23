@@ -52,7 +52,9 @@ export async function lockContract(tx: Tx, actor: ContractActor, id: string) {
     where: { id },
     include: {
       room: { select: { capacity: true, unit: true } },
-      renewedBy: { select: { id: true, status: true, startDate: true } },
+      renewedBy: {
+        select: { id: true, number: true, status: true, startDate: true },
+      },
       tenants: true,
       fees: true,
     },

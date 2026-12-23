@@ -321,10 +321,39 @@ model Organization {
   members    OrganizationMember[]
   properties Property[]
   files      StoredFile[]
+  numbers    DocumentNumber[]
+  tenants    Tenant[]
+  contracts  Contract[]
+  invoices   Invoice[]
+  payments   Payment[]
+  receipts   Receipt[]
   createdAt  DateTime             @default(now()) @map("created_at")
   updatedAt  DateTime             @default(now()) @updatedAt @map("updated_at")
 
   @@map("organizations")
+}
+
+enum DocumentKind {
+  tenant
+  contract
+  invoice
+  payment
+  receipt
+}
+
+// How an organization numbers one kind of record, and the number it uses next.
+// A trigger adds the five rows with the organization.
+model DocumentNumber {
+  organizationId String @map("organization_id")
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind DocumentKind
+  prefix String
+  digits Int @db.SmallInt
+  nextNumber Int @default(1) @map("next_number")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@id([organizationId, kind])
+  @@map("document_numbers")
 }
 
 // The account-level role. Property access still comes from memberships; a
@@ -582,6 +611,10 @@ enum Gender {
 
 model Tenant {
   id                    String              @id @default(cuid())
+  // Such as TN-2026-0001. Triggers set both when the tenant joins a property.
+  number String?
+  organizationId String? @map("organization_id")
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   userId                String?             @unique @map("user_id")
   user                  User?               @relation(fields: [userId], references: [id])
   name                  String
@@ -608,6 +641,7 @@ model Tenant {
   updatedAt             DateTime            @default(now()) @updatedAt @map("updated_at")
 
   @@index([propertyId])
+  @@unique([organizationId, number])
   @@map("tenants")
 }
 
@@ -625,6 +659,10 @@ model TenantDocument {
 
 model Contract {
   id              String              @id @default(cuid())
+  // Such as RC-2026-0001. A trigger sets both when the contract is added.
+  number String @default(dbgenerated())
+  organizationId String? @map("organization_id")
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   roomId          String              @map("room_id")
   room            Room                @relation(fields: [roomId], references: [id])
   startDate       DateTime            @map("start_date") @db.Date
@@ -663,6 +701,7 @@ model Contract {
 
   @@index([roomId, status])
   @@index([createdById])
+  @@unique([organizationId, number])
   @@map("contracts")
 }
 
@@ -901,7 +940,9 @@ model Invoice {
   id               String               @id @default(cuid())
   contractId       String               @map("contract_id")
   contract         Contract             @relation(fields: [contractId], references: [id])
-  number           String               @unique
+  number String
+  organizationId String? @map("organization_id")
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   kind             InvoiceKind          @default(monthly)
   period           DateTime?            @db.Date
   issueDate        DateTime             @map("issue_date") @db.Date
@@ -923,6 +964,7 @@ model Invoice {
   @@unique([contractId, period, kind])
   @@index([contractId, issueDate])
   @@index([status, dueDate])
+  @@unique([organizationId, number])
   @@map("invoices")
 }
 
@@ -948,8 +990,10 @@ model InvoiceItem {
 
 model Payment {
   id             String               @id @default(cuid())
-  // PAY-YYYY-000001 from payment_number_seq.
-  number         String?              @unique
+  // Such as PAY-2026-000001, from the organization's numbering.
+  number String?
+  organizationId String? @map("organization_id")
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   tenantId       String               @map("tenant_id")
   tenant         Tenant               @relation(fields: [tenantId], references: [id])
   amount         Decimal              @db.Decimal(18, 2)
@@ -971,6 +1015,7 @@ model Payment {
   updatedAt      DateTime             @default(now()) @updatedAt @map("updated_at")
 
   @@index([tenantId])
+  @@unique([organizationId, number])
   @@map("payments")
 }
 
@@ -991,10 +1036,13 @@ model Receipt {
   id        String   @id @default(cuid())
   paymentId String   @unique @map("payment_id")
   payment   Payment  @relation(fields: [paymentId], references: [id])
-  number    String   @unique
+  number String
+  organizationId String? @map("organization_id")
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   issuedAt  DateTime @default(now()) @map("issued_at")
   createdAt DateTime @default(now()) @map("created_at")
 
+  @@unique([organizationId, number])
   @@map("receipts")
 }
 
@@ -1282,15 +1330,6 @@ model StockMovement {
 // consumable stock (inventory_items / stock_movements).
 // =============================================================================
 
-enum AssetCategory {
-  APPLIANCE
-  FURNITURE
-  ACCESS_SECURITY
-  UTILITY_FITTING
-  KITCHENWARE
-  OTHER
-}
-
 enum AssetTrackingMode {
   INDIVIDUAL
   BULK
@@ -1376,7 +1415,7 @@ model AssetItem {
   assetTag           String?             @map("asset_tag")
   serialNumber       String?             @map("serial_number")
   name               String
-  category           AssetCategory
+  category           String             @db.VarChar(80)
   trackingMode       AssetTrackingMode   @default(INDIVIDUAL) @map("tracking_mode")
   brand              String?
   model              String?

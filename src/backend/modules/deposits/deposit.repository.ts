@@ -16,12 +16,9 @@ import type {
 } from "../../../shared/types/deposit.types.ts";
 import type { OutstandingInvoice } from "../../../shared/types/tenant-ledger.types.ts";
 import { localDate } from "../../../shared/utils/date.ts";
+import { nextNumber } from "../document-numbers/document-number.repository.ts";
 import { AppError } from "../../errors/app-error.ts";
-import {
-  asDate,
-  contractReference,
-  dayOf,
-} from "../billing/billing.repository.ts";
+import { asDate, dayOf } from "../billing/billing.repository.ts";
 import {
   decimalString,
   parseAmount,
@@ -74,7 +71,7 @@ function balances(propertyIds: readonly string[]) {
    ELSE 'partially_settled' END AS status
  FROM (
   SELECT d.id, d.contract_id, d.currency::text AS currency, d.received_at,
-   c.start_date, r.unit, p.name AS property,
+   c.number AS contract_number, c.start_date, r.unit, p.name AS property,
    m.amount, s.applied, s.refunded, s.forfeited, s.voided,
    m.amount - s.applied - s.refunded - s.forfeited - s.voided AS remaining
   FROM deposits d
@@ -94,6 +91,7 @@ function balances(propertyIds: readonly string[]) {
 type BalanceRecord = {
   id: string;
   contract_id: string;
+  contract_number: string;
   currency: Currency;
   received_at: Date;
   start_date: Date;
@@ -114,7 +112,7 @@ const toRow = (row: BalanceRecord): DepositRow => ({
   tenantId: row.tenant_id ?? "",
   tenant: row.tenant ?? "",
   contractId: row.contract_id,
-  contract: contractReference(row.contract_id, row.start_date),
+  contract: row.contract_number,
   property: row.property,
   room: row.unit,
   receivedOn: localDate(row.received_at),
@@ -190,6 +188,7 @@ export async function activeContracts(
     orderBy: [{ room: { unit: "asc" } }, { startDate: "desc" }],
     select: {
       id: true,
+      number: true,
       startDate: true,
       currency: true,
       tenants: {
@@ -214,7 +213,7 @@ export async function activeContracts(
     .filter((row) => row.tenants.length)
     .map((row) => ({
       id: row.id,
-      reference: contractReference(row.id, row.startDate),
+      reference: row.number,
       tenant: row.tenants[0].tenant.name,
       property: row.room.floor.property.name,
       room: row.room.unit,
@@ -451,12 +450,6 @@ async function lockDeposit(tx: Tx, actor: DepositActor, id: string) {
   };
 }
 
-async function paymentNumber(tx: Tx, date: string) {
-  const [{ value }] = await tx.$queryRaw<{ value: bigint }[]>`
- SELECT nextval('payment_number_seq') AS value`;
-  return `PAY-${date.slice(0, 4)}-${String(value).padStart(6, "0")}`;
-}
-
 // Pays part of an invoice out of the deposit. The payment has no receipt and
 // no ledger credit of its own: the deposit release credits the tenant once.
 async function payInvoice(
@@ -476,12 +469,14 @@ async function payInvoice(
     throw new AppError("CONFLICT");
   const tenantId = await billedTenant(tx, contractId);
   if (!tenantId) throw new AppError("CONFLICT");
-  const number = actor.preview ? null : await paymentNumber(tx, date);
+  const numbered = actor.preview
+    ? {}
+    : await nextNumber(tx, "payment", contractId, date.slice(0, 4));
   const amount = decimalString(amountMinor, currency);
   const payment = await tx.payment.create({
     data: {
       tenantId,
-      number,
+      ...numbered,
       amount,
       currency,
       status: "paid",

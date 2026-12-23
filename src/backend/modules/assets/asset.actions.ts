@@ -1,10 +1,12 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
   allowedStatusTransitions,
+  assetCategories,
   type AssetCreateInput,
   type AssetTransferInput,
   type AssetUpdateInput,
 } from "../../../shared/schemas/asset.schema.ts";
+import { choiceSchema } from "../../../shared/schemas/inventory-choices.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { asDate } from "../billing/billing.repository.ts";
 import { isUniqueViolation, type Tx } from "../contracts/contract.common.ts";
@@ -26,7 +28,8 @@ const computeNextService = (
   explicitNext: string | null | undefined,
 ) => {
   if (explicitNext) return asDate(explicitNext);
-  if (lastServiceDate && intervalDays) return addDays(lastServiceDate, intervalDays);
+  if (lastServiceDate && intervalDays)
+    return addDays(lastServiceDate, intervalDays);
   return null;
 };
 
@@ -37,6 +40,32 @@ async function unique<T>(run: () => Promise<T>) {
     if (isUniqueViolation(error)) throw new AppError("CONFLICT");
     throw error;
   }
+}
+
+async function assertAssetOptions(
+  tx: Tx,
+  propertyId: string,
+  category: string,
+  creation?: AssetCreateInput,
+) {
+  const row = await tx.setting.findUnique({
+    where: { key: "inventory-choices:" + propertyId },
+    select: { value: true },
+  });
+  const choices = choiceSchema.parse(row?.value ?? { version: 0 });
+  if (
+    creation &&
+    ((choices.trackingModes &&
+      !choices.trackingModes.includes(creation.trackingMode)) ||
+      (choices.conditions &&
+        !choices.conditions.includes(creation.condition)) ||
+      (creation.condition !== "LOST" &&
+        choices.trackingStatuses &&
+        !choices.trackingStatuses.includes(creation.trackingStatus)))
+  )
+    throw new AppError("INVALID_INPUT");
+  if (!(choices.assetCategories ?? assetCategories).some((v) => v === category))
+    throw new AppError("INVALID_INPUT");
 }
 
 async function assertRoomInProperty(
@@ -99,6 +128,7 @@ export const createAsset = (
       });
       if (!property) throw new AppError("NOT_FOUND");
       if (property.archivedAt) throw new AppError("CONFLICT");
+      await assertAssetOptions(tx, input.propertyId, input.category, input);
       await assertRoomInProperty(tx, input.propertyId, input.roomId);
 
       if (input.assetTag) {
@@ -183,6 +213,8 @@ export const updateAsset = (
         )
       )
         throw new AppError("CONFLICT");
+      if (input.category !== existing.category)
+        await assertAssetOptions(tx, existing.propertyId, input.category);
       await assertRoomInProperty(tx, existing.propertyId, input.roomId);
 
       if (input.assetTag && input.assetTag !== existing.assetTag) {
@@ -292,7 +324,7 @@ export const transferAsset = (
     await assertRoomInProperty(tx, existing.propertyId, input.toRoomId);
 
     const toRoomId =
-      input.toLocationType === "ROOM" ? input.toRoomId ?? null : null;
+      input.toLocationType === "ROOM" ? (input.toRoomId ?? null) : null;
     const toLocationDetail =
       input.toLocationType === "ROOM" ? null : input.toLocationDetail || null;
 

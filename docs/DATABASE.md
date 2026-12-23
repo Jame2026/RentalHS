@@ -1,5 +1,7 @@
 # RHMS PostgreSQL and Prisma design
 
+The [asset category migration](../prisma/migrations/20261223000300_asset_categories/migration.sql) preserves existing category codes as text in `asset_items.category`. Each property can override the defaults through `assetCategories` in its `inventory-choices:<propertyId>` setting. Editing options never rewrites asset records.
+
 [Index](../AGENTS.md#document-index) · Related: [Architecture](ARCHITECTURE.md) · [API](API.md) · [Security](SECURITY.md) · [Rules](RULES.md) · [Setup](setup.md)
 
 ## Core records
@@ -13,16 +15,17 @@ Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each p
 | users, accounts, sessions, verification_tokens | Auth.js identities, session expiry and disabled_at |
 | roles, permissions, role_permissions, memberships | One role per (user_id, property_id). Platform roles such as super_admin stay in user_roles |
 | properties, floors, room_types, rooms | Property code unique, picked by next_property_code() when empty. Floor belongs to property. A trigger copies the floor's property_id to the room, and an index on (property_id, lower(unit)) keeps room numbers unique. Rent and the suggested deposit are exact amounts in the room currency. A null room rate or fee inherits the property default. Zero waives that charge. Lease terms take priority. Floor zero is created on first use. archived_at hides a record. Status and totals are calculated, never stored A property also holds address, contacts, default fees, due day, late fee, payment details and rules. A null late_fee_type follows the billing.penalty setting. property_files keeps private storage keys, with one cover and one payment QR code for each property. |
-| tenants, tenant_documents | Full name, phone text, email, gender, birth date, emergency contact, private photo key, optional portal user. property_id places a tenant who has no contract yet |
-| contracts, contract_tenants | Room, start, exclusive end, monthly rent, currency, due day, status and occupants |
+| tenants, tenant_documents | Saved `number` such as TN-2026-0001, full name, phone text, email, gender, birth date, emergency contact, private photo key, optional portal user. property_id places a tenant who has no contract yet |
+| contracts, contract_tenants | Saved `number` such as RC-2026-0001, room, start, exclusive end, monthly rent, currency, due day, status and occupants |
 | contract_occupants | Everyone living under a contract, with stay dates. A trigger adds a row for each contract_tenants insert. Rows are closed, not deleted |
 | files | One row per file in object storage: private key, public key while published, type, size, organization and uploader. `pending` until the bytes are stored; `deleted` files are removed after 30 days. Used by login page pictures so far |
 | contract_documents, email_logs | Signed copies by random storage key, with replaced versions kept, and every agreement email with its result |
 | contract_fees, tenant_charges | Recurring monthly fees per contract, and one-off charges or discounts per period. Only approved charges bill; a billed charge links to its invoice |
 | deposits, deposit_transactions | Money received per contract, and append-only rows that apply, refund, forfeit or void it in minor units. An applied row links its invoice and security_deposit payment. A correction links through reversal_of_id |
 | meters, meter_readings, utility_rates | Room, utility, installed_on and removed_on, nonnegative decimal readings and effective tariff. A trigger copies the room property to each meter. Serials are unique per property. A replacement meter is a new row utility_rates.basis charges water by meter, person or room. A new price is a new dated row. |
-| invoices, invoice_items | Contract, period (first of month, null for adjustments), number from invoice_number_seq, issue and due dates, total_minor, applied exchange rate and date, snapshot. Items carry kind, amount_minor in the invoice currency and a source_key unique per invoice |
+| invoices, invoice_items | Contract, period (first of month, null for adjustments), number from document_numbers, issue and due dates, total_minor, applied exchange rate and date, snapshot. Items carry kind, amount_minor in the invoice currency and a source_key unique per invoice |
 | payments, payment_allocations, receipts | Payment reference, invoice, applied amount and unique receipt per payment |
+| document_numbers | Prefix, digits and next number per organization and kind. A trigger adds the five rows with the organization. `next_document_number()` takes a number and locks its row until commit, so lock other rows first. Triggers number tenants and contracts. A number is unique within one organization |
 | reversals | Original payment, affected allocations, amount, reason and timestamp |
 | expenses, expense_categories | Property, category, paid date, amount and optional evidence |
 | settings, exchange_rates, audit_logs | Property defaults, dated rate source and immutable event metadata |

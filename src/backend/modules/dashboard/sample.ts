@@ -23,7 +23,8 @@ const room = (
 });
 
 export const sample: Rental[] = [
-  room("1", "A-101", 320, "Sok Dara"),
+  // The only demo tenant with a sample ledger.
+  { ...room("1", "A-101", 320, "Sok Dara"), ledgerTenantId: "sample-tenant" },
   room("2", "A-102", 280, "Chan Sreyneang"),
   room("3", "A-103", 300),
   room("4", "B-201", 420, "Kim Vanna"),

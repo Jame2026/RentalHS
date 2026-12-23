@@ -22,5 +22,8 @@ export async function getOwnerRentals() {
   if (application.demo) return sample;
   const actor = await requireAuth();
   await startDueRenewals(prisma);
-  return rentals.list(permittedProperties(actor, "rooms:read"));
+  return rentals.list(
+    permittedProperties(actor, "rooms:read"),
+    permittedProperties(actor, "invoices:read"),
+  );
 }

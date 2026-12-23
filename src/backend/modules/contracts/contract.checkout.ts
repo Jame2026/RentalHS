@@ -9,6 +9,7 @@ import type {
   ContractActionResult,
 } from "../../../shared/types/contract.types.ts";
 import { localDate } from "../../../shared/utils/date.ts";
+import { nextNumber } from "../document-numbers/document-number.repository.ts";
 import { AppError } from "../../errors/app-error.ts";
 import {
   calculateContract,
@@ -21,11 +22,9 @@ import {
 import {
   allocateAdvance,
   createInvoice,
-  nextInvoiceNumber,
 } from "../billing/billing.generator.ts";
 import {
   asDate,
-  contractReference,
   dayOf,
   loadContracts,
   loadExchangeRate,
@@ -336,9 +335,7 @@ async function run(
     owedMinor: "0",
     heldMinor: held.toString(),
     creditMinor: "0",
-    cancelsRenewal: renewal
-      ? contractReference(renewal.id, renewal.startDate)
-      : null,
+    cancelsRenewal: renewal?.number ?? null,
     totals: { ...noTotals, invoiceMinor: final.total.toString() },
     sample: false,
   };
@@ -355,7 +352,8 @@ async function run(
         kind: "final",
         number: actor.preview
           ? "PREVIEW-" + requestKey
-          : await nextInvoiceNumber(tx, period),
+          : (await nextNumber(tx, "invoice", id, period.replace("-", "")))
+              .number,
       },
     );
 

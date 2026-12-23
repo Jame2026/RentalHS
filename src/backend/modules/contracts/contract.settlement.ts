@@ -15,6 +15,7 @@ import {
 import { AppError } from "../../errors/app-error.ts";
 import { depositTotals } from "../deposits/deposit.calculator.ts";
 import {
+  contractChain,
   settleDepositIn,
   unpaidInvoices,
   type DepositActor,
@@ -61,6 +62,11 @@ export async function settleHeld(
   today: string,
 ): Promise<DepositSplit> {
   const deposits = await heldDeposits(tx, contractId);
+  // Lock every invoice before the first payment takes a number: recording a
+  // payment locks them in that order too, so neither waits on the other.
+  await tx.$queryRaw`
+ SELECT id FROM invoices WHERE contract_id = ANY(${await contractChain(tx, contractId)}::text[])
+  AND status = 'issued' ORDER BY due_date, id FOR UPDATE`;
   const held = sum(deposits.map((row) => row.held));
   const invoices = await unpaidInvoices(tx, contractId, currency);
   const owed = sum(invoices.map((row) => BigInt(row.dueMinor)));

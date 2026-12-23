@@ -46,6 +46,11 @@ export function TenantPage({
   const [removing, setRemoving] = useState(false);
   const base = `/${locale}/tenants`;
   const url = (key: string) => base + "/" + encodeURIComponent(key);
+  // Read from the server's rows: the shared list may lack a new tenant's ID.
+  const ledgerUrl = (key: string) => {
+    const tenantId = initial.find((r) => r.id === key)?.ledgerTenantId;
+    return tenantId && url(tenantId) + "/ledger";
+  };
   const occupied = rows.filter(
     (r) =>
       r.tenant &&
@@ -69,16 +74,24 @@ export function TenantPage({
           </Link>
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {occupied.map((row) => (
-            <Link
-              className="panel p-5 hover:border-teal-600"
-              key={row.id}
-              href={url(row.id)}
-            >
-              <TenantCard row={row} />
-              <span className="link mt-3 inline-block">{t("details")}</span>
-            </Link>
-          ))}
+          {occupied.map((row) => {
+            const ledger = ledgerUrl(row.id);
+            return (
+              <div className="panel p-5" key={row.id}>
+                <TenantCard row={row} />
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {ledger && (
+                    <Link className="btn btn-sm btn-primary" href={ledger}>
+                      {t("ledgerAccountLedger")}
+                    </Link>
+                  )}
+                  <Link className="btn btn-sm btn-outline" href={url(row.id)}>
+                    {t("details")}
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
         </div>
         {waiting.length > 0 && (
           <section className="mt-8">
@@ -115,6 +128,7 @@ export function TenantPage({
     );
   const row = rows.find((r) => r.id === id && r.tenant);
   if (!row) notFound();
+  const ledger = ledgerUrl(row.id);
   if (mode === "edit")
     return (
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
@@ -162,7 +176,15 @@ export function TenantPage({
           </dd>
         </dl>
       )}
-      <Link className="btn btn-primary" href={url(row.id) + "/edit"}>
+      {ledger && (
+        <Link className="btn btn-primary" href={ledger}>
+          {t("ledgerAccountLedger")}
+        </Link>
+      )}
+      <Link
+        className={ledger ? "btn btn-outline" : "btn btn-primary"}
+        href={url(row.id) + "/edit"}
+      >
         {t("edit")}
       </Link>
       <Button

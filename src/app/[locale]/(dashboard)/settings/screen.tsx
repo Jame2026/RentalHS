@@ -6,6 +6,7 @@ import {
   BuildingOutlineIcon,
   BuildingStorefrontIcon,
   ArchiveBoxIcon,
+  HashtagIcon,
   PaintBrushIcon,
 } from "@/frontend/lib/icons";
 
@@ -32,6 +33,13 @@ const cards = [
     hint: "invSettingsHint",
   },
   {
+    id: "numbering-settings",
+    path: "numbering",
+    icon: HashtagIcon,
+    title: "numTitle",
+    hint: "numHint",
+  },
+  {
     id: "login-page-settings",
     path: "login-page",
     icon: PaintBrushIcon,
@@ -40,9 +48,9 @@ const cards = [
   },
 ] as const;
 
-// The API decides who may change the sign-in page; others do not see its card.
-const mayEditLoginPage = () =>
-  readApi("login-page/settings").then(
+// The API decides who may change these settings; others do not see the card.
+const mayOpen = (path: string) =>
+  readApi(path).then(
     () => true,
     (error: unknown) => {
       if (error instanceof ApiReadError) return false;
@@ -51,13 +59,16 @@ const mayEditLoginPage = () =>
   );
 
 export default async function Settings() {
-  const [locale, t, loginPage] = await Promise.all([
+  const [locale, t, loginPage, numbering] = await Promise.all([
     getLocale(),
     getTranslations(),
-    mayEditLoginPage(),
+    mayOpen("login-page/settings"),
+    mayOpen("document-numbers"),
   ]);
   const visible = cards.filter(
-    ({ path }) => path !== "login-page" || loginPage,
+    ({ path }) =>
+      (path !== "login-page" || loginPage) &&
+      (path !== "numbering" || numbering),
   );
   return (
     <div className="grid gap-5">

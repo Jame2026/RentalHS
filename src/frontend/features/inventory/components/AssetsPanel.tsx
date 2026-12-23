@@ -1,4 +1,5 @@
 "use client";
+import { assetCategoryLabel } from "@/shared/schemas/asset.schema";
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
@@ -63,7 +64,7 @@ export function AssetsPanel({
           a.serialNumber ?? "",
           a.roomUnit ?? "",
           a.locationDetail ?? "",
-          t("assetCategory_" + a.category),
+          assetCategoryLabel(a.category, t),
         ].some((v) => v.toLowerCase().includes(term)),
       )
     : assets;
@@ -156,7 +157,7 @@ export function AssetsPanel({
                     )}
                   </td>
                   <td className="khmer-safe">
-                    {t("assetCategory_" + asset.category)}
+                    {assetCategoryLabel(asset.category, t)}
                   </td>
                   <td className="khmer-safe">
                     {asset.locationType === "ROOM"

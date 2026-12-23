@@ -1,4 +1,5 @@
 "use client";
+import { assetCategoryLabel } from "@/shared/schemas/asset.schema";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { AssetRow } from "@/shared/types/asset.types";
@@ -36,7 +37,7 @@ export function RoomAssets({ assets }: { assets: AssetRow[] }) {
                 </p>
                 <p className="text-secondary-text khmer-safe">
                   {[
-                    t("assetCategory_" + asset.category),
+                    assetCategoryLabel(asset.category, t),
                     asset.brand,
                     asset.assetTag,
                   ]

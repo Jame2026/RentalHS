@@ -10,7 +10,7 @@ import {
   assetLocationTypes,
   assetTrackingModes,
   assetTrackingStatuses,
-  type AssetCategory,
+  assetCategoryLabel,
   type AssetCondition,
   type AssetLocationType,
   type AssetTrackingMode,
@@ -59,20 +59,32 @@ export function AssetFormModal({
 
   const [propertyId, setPropertyId] = useState(defaultProperty?.id ?? "");
   const [name, setName] = useState("");
-  const [category, setCategory] = useState<AssetCategory>("APPLIANCE");
-  const [trackingMode, setTrackingMode] =
-    useState<AssetTrackingMode>("INDIVIDUAL");
+  const [selection, setCategory] = useState("");
+  const { data: lists, isLoading } = useChoices(propertyId);
+  const categories = lists?.assetCategories ?? assetCategories;
+  const category =
+    categories.find((value) => value === selection) ?? categories[0];
+  const modes = lists?.trackingModes ?? assetTrackingModes;
+  const conditions = lists?.conditions ?? assetConditions;
+  const statuses = lists?.trackingStatuses ?? assetTrackingStatuses;
+  const [selectedMode, setTrackingMode] = useState<AssetTrackingMode>();
+  const trackingMode = modes.find((v) => v === selectedMode) ?? modes[0];
   const [locationType, setLocationType] = useState<AssetLocationType>("ROOM");
   const [roomId, setRoomId] = useState(
     () => rooms.find((r) => r.propertyId === defaultProperty?.id)?.id ?? "",
   );
   const [locationDetail, setLocationDetail] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const [condition, setCondition] = useState<AssetCondition>("NEW");
+  const [selectedCondition, setCondition] = useState<AssetCondition>();
+  const condition =
+    conditions.find((v) => v === selectedCondition) ?? conditions[0];
   const [conditionNotes, setConditionNotes] = useState("");
   const [accessories, setAccessories] = useState("");
-  const [trackingStatus, setTrackingStatus] =
-    useState<AssetTrackingStatus>("IN_USE");
+  const [selectedStatus, setTrackingStatus] = useState<AssetTrackingStatus>();
+  const trackingStatus =
+    condition === "LOST"
+      ? "DISPOSED"
+      : (statuses.find((v) => v === selectedStatus) ?? statuses[0]);
   const [currency, setCurrency] = useState<Currency>(
     defaultProperty?.currency ?? "USD",
   );
@@ -101,6 +113,10 @@ export function AssetFormModal({
 
   function handlePropertyChange(nextId: string) {
     setPropertyId(nextId);
+    setCategory("");
+    setTrackingMode(undefined);
+    setCondition(undefined);
+    setTrackingStatus(undefined);
     const found = properties.find((p) => p.id === nextId);
     if (found) setCurrency(found.currency);
     const firstRoom = rooms.find((r) => r.propertyId === nextId);
@@ -163,7 +179,7 @@ export function AssetFormModal({
           locationType === "ROOM" ? null : locationDetail.trim() || null,
         quantity: trackingMode === "INDIVIDUAL" ? 1 : Number(quantity || 1),
         condition,
-        trackingStatus: condition === "LOST" ? "DISPOSED" : trackingStatus,
+        trackingStatus,
         currency,
         purchaseDate: purchaseDate || null,
         purchasePrice: purchasePrice.trim() || null,
@@ -193,7 +209,6 @@ export function AssetFormModal({
     }
   }
 
-  const { data: lists } = useChoices(propertyId);
   const form = (
     <form onSubmit={submit} className="grid gap-4">
       {(["locations", "suppliers", "brands"] as const).map((k) => (
@@ -251,11 +266,12 @@ export function AssetFormModal({
               {...props}
               className="w-full"
               value={category}
-              onChange={(e) => setCategory(e.target.value as AssetCategory)}
+              disabled={isLoading}
+              onChange={(e) => setCategory(e.target.value)}
             >
-              {assetCategories.map((key) => (
+              {categories.map((key) => (
                 <option key={key} value={key}>
-                  {t("assetCategory_" + key)}
+                  {assetCategoryLabel(key, t)}
                 </option>
               ))}
             </Select>
@@ -267,12 +283,13 @@ export function AssetFormModal({
             <Select
               {...props}
               className="w-full"
+              disabled={isLoading}
               value={trackingMode}
               onChange={(e) =>
                 handleTrackingModeChange(e.target.value as AssetTrackingMode)
               }
             >
-              {assetTrackingModes.map((key) => (
+              {modes.map((key) => (
                 <option key={key} value={key}>
                   {t("assetMode_" + key)}
                 </option>
@@ -357,7 +374,7 @@ export function AssetFormModal({
               min={trackingMode === "INDIVIDUAL" ? 1 : 0}
               max={trackingMode === "INDIVIDUAL" ? 1 : 100000}
               disabled={trackingMode === "INDIVIDUAL"}
-              value={quantity}
+              value={trackingMode === "INDIVIDUAL" ? "1" : quantity}
               onChange={(e) => setQuantity(e.target.value)}
             />
           )}
@@ -368,10 +385,11 @@ export function AssetFormModal({
             <Select
               {...props}
               className="w-full"
+              disabled={isLoading}
               value={condition}
               onChange={(e) => setCondition(e.target.value as AssetCondition)}
             >
-              {assetConditions.map((key) => (
+              {conditions.map((key) => (
                 <option key={key} value={key}>
                   {t("assetCondition_" + key)}
                 </option>
@@ -385,12 +403,13 @@ export function AssetFormModal({
             <Select
               {...props}
               className="w-full"
+              disabled={condition === "LOST" || isLoading}
               value={trackingStatus}
               onChange={(e) =>
                 setTrackingStatus(e.target.value as AssetTrackingStatus)
               }
             >
-              {assetTrackingStatuses.map((key) => (
+              {(condition === "LOST" ? ["DISPOSED"] : statuses).map((key) => (
                 <option key={key} value={key}>
                   {t("assetStatus_" + key)}
                 </option>
@@ -744,7 +763,11 @@ export function AssetFormModal({
         <Button className="btn-ghost" onClick={onClose} disabled={busy}>
           {t("invCancel")}
         </Button>
-        <Button type="submit" className="btn-primary" disabled={busy}>
+        <Button
+          type="submit"
+          className="btn-primary"
+          disabled={busy || isLoading}
+        >
           {t(busy ? "invSaving" : "invSave")}
         </Button>
       </div>

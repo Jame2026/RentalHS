@@ -138,6 +138,8 @@ export type Rental = {
   capacity?: number | null;
   // The tenant on the active contract, who may move in later.
   tenant: string;
+  // Set only when the reader may open this tenant's ledger.
+  ledgerTenantId?: string;
   rentMinor: string;
   currency: Currency;
   status: RoomStatus;

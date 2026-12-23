@@ -46,6 +46,7 @@ const inScope = (propertyIds: readonly string[]) => ({
 function contractSelect(start: Date, end: Date) {
   return {
     id: true,
+    number: true,
     rent: true,
     currency: true,
     startDate: true,
@@ -169,10 +170,6 @@ function residents(
   return Math.max(1, living.length);
 }
 
-export function contractReference(id: string, startDate: Date) {
-  return `RC-${startDate.getUTCFullYear()}-${id.slice(-4).toUpperCase()}`;
-}
-
 function meterInput(
   meter: {
     id: string;
@@ -261,7 +258,7 @@ export async function loadContracts(
     const tenant = row.tenants[0]?.tenant;
     return {
       id: row.id,
-      reference: contractReference(row.id, row.startDate),
+      reference: row.number,
       tenantId: tenant?.id ?? "",
       tenant: tenant?.name ?? "",
       propertyId: property.id,

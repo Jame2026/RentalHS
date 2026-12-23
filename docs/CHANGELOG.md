@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+- **Settings → Document numbering** lets the business owner set the prefix, digits and next number for tenants, contracts, invoices, payments and receipts. Each organization now counts its own numbers. Issued numbers never change.
+- Tenant (TN) and contract (RC) codes are now saved running numbers, such as TN-2026-0001, instead of part of the record ID. Existing records are numbered in the order they were added, so their codes change.
+- Tenant cards and details link to the account ledger for users who may view invoices.
+
+- Field Options lets each property choose the default and visible tracking modes, conditions and tracking statuses for new assets.
+
+- Field Options now manages asset categories separately from stock categories. Existing assets keep their saved category.
+
 - Inventory settings now supports property-specific field options for storage locations, suppliers, categories, subcategories, units and brands. Changes only affect suggestions.
 
 - Settings now supports personal stock and asset forms using the same controls as property and room forms.
