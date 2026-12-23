@@ -11,8 +11,11 @@ Read only the documents the request touches.
 | Work | Read |
 |---|---|
 | Scope and technical baseline | [Project](docs/PROJECT.md), [Goals](docs/GOALS.md) |
+| Resuming work or ending a session | [Handoff](docs/HANDOFF.md) |
 | Choosing or finishing a goal | [Tasks](docs/TASKS.md), [Roadmap](docs/ROADMAP.md), [Testing](docs/TESTING.md) |
-| Any code change | [Rules](docs/RULES.md) |
+| Any code change | [Rules](docs/RULES.md), [Guardrails](docs/GUARDRAIL.md) |
+| Long sessions, compaction and key decisions | [Context](docs/CONTEXT.md) |
+| Fixed limits, known gaps and open decisions | [Constraints](docs/CONSTRAINTS.md) |
 | Module structure and boundaries | [Architecture](docs/ARCHITECTURE.md) |
 | Schema, migrations and balances | [Database](docs/DATABASE.md) |
 | REST endpoints and errors | [API](docs/API.md) |

@@ -1,0 +1,30 @@
+# RHMS context budget
+
+[Index](../AGENTS.md#document-index) · Related: [Handoff](HANDOFF.md) · [Tasks](TASKS.md) · [Constraints](CONSTRAINTS.md) · [Guardrails](GUARDRAIL.md)
+
+How a coding agent keeps a long session accurate, and the decisions it must carry forward. Check usage with `/context`.
+
+## Budget
+
+| Context used | What to do |
+|---|---|
+| Up to 60% | Work normally. Read only the documents and file sections the request touches. |
+| 60% (soft limit) | Summarize resolved discussions, old tool output and finished file reads. Stop printing raw logs; filter them first. |
+| 80% (hard limit) | Start no new sub-tasks. Bring the current edit to a safe state, update [HANDOFF.md](HANDOFF.md) and any verified items in [TASKS.md](TASKS.md), then compact or open a fresh session. |
+
+An agent may be unable to see its exact usage or run `/compact` itself. It then updates the handoff and asks the user to run it.
+
+## What to keep
+
+- **Always keep:** the rules in [AGENTS.md](../AGENTS.md), [CONSTRAINTS.md](CONSTRAINTS.md) and [GUARDRAIL.md](GUARDRAIL.md), the state in [HANDOFF.md](HANDOFF.md) and [TASKS.md](TASKS.md), exact error messages still being worked on, active decisions and anything the user asked for or ruled out. Reread a file if its content was lost.
+- **Safe to drop:** terminal logs once the cause is known, verified diffs and abandoned approaches. Keep one line on why an approach failed so it is not tried again.
+
+## Key decisions
+
+- Use pnpm only. Never add an npm, Yarn or Bun lockfile.
+- Self-host PostgreSQL and MinIO. Do not replace them with managed third-party services.
+- Use snake_case for database columns. Prisma maps them to camelCase fields with `@map`.
+
+## Unresolved
+
+**snake_case for backend files and JSON payloads.** This was proposed on 2026-12-23, but the code does the opposite. Backend files are named like `contract.repository.ts`, and JSON uses camelCase keys such as `propertyId`. Switching the JSON would change the API, the frontend and the tests together. Follow the existing style until the owner decides.

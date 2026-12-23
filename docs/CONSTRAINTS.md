@@ -1,0 +1,62 @@
+# RHMS constraints
+
+[Index](../AGENTS.md#document-index) · Related: [Rules](RULES.md) · [Architecture](ARCHITECTURE.md) · [Database](DATABASE.md) · [Security](SECURITY.md) · [Setup](setup.md)
+
+What the system must not break, what it cannot do yet and what still needs a decision. [RULES.md](RULES.md) covers how to write code. The linked documents hold the detail; update them first, then this summary.
+
+## Fixed constraints
+
+Change these only with the owner's approval.
+
+| Area | Constraint | Detail |
+|---|---|---|
+| Processes | Next.js serves pages and Express serves the API. Only Express reads PostgreSQL for web requests. | [Architecture](ARCHITECTURE.md) |
+| Property scope | The server checks membership and the property of every linked record. Super Admin alone grants no property data. | [Security](SECURITY.md#proposed-access-matrix) |
+| Money | USD cents and whole KHR, stored as integers. One currency per invoice. No mixed-currency allocations. | [Database](DATABASE.md#integrity-checks) |
+| History | Issued invoices and posted entries are never edited. Corrections are linked adjustments or reversals. | [Rules](RULES.md#data-integrity) |
+| Billing | One regular invoice per contract and month. | [Database](DATABASE.md#integrity-checks) |
+| Occupancy | One active contract per room, with no overlapping dates. | [Known gaps](#known-gaps) |
+| Time | Timestamps are UTC. Billing dates use Asia/Phnom_Penh. | [Rules](RULES.md#data-integrity) |
+| Language | Every visible label, error and document field exists in Khmer and English. | [Design](DESIGN.md#typography-and-language) |
+| Private files | Tenant photos and agreements stay outside the web root and are served only after a permission check. | [Security](SECURITY.md#controls-to-implement) |
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| Signed contract copy | 10 MB |
+| Login page picture | 5 MB, JPG, PNG or WebP |
+| Tenant or user photo | 2 MB, JPG or PNG |
+| Property or room workbook | 2 MB, XLSX |
+| Session | 8 hours, or 30 days with Remember me |
+| Invitation link | 48 hours, single use |
+
+## Environment
+
+- Node.js 24 and pnpm 12.26.0.
+- PostgreSQL integration tests need Docker.
+- PDF generation needs Playwright Chromium on the API host.
+- Public sign-up and agreement emails need SMTP.
+- Login page uploads need MinIO. Agreements and tenant photos stay in `STORAGE_DIR` until MinIO has HTTPS and an access key limited to its bucket.
+
+See [Setup](setup.md) for configuration.
+
+## Known gaps
+
+- **Row-level security does not protect the application yet.** It connects as the table owner, which bypasses the policies. Application checks are the enforced boundary. See [Database](DATABASE.md#row-level-security).
+- **Overlapping contract dates are not blocked by PostgreSQL.** A unique index allows one active contract per room, but the range exclusion constraint planned in [Database](DATABASE.md#integrity-checks) is in no migration. Date overlaps rely on application checks.
+- **Google and Apple sign-in are untested** against the real providers.
+
+## Open decisions
+
+Confirm these with the owner before live billing. Keep unapproved automatic fees off.
+
+- Exchange rate source and rounding
+- Mid-month proration
+- Due dates and late fees
+- Deposit deductions
+- Agreement wording, checked against local law
+- Retention and deletion of identity documents
+- Permitted font files
+
+Sources: [Project](PROJECT.md#decisions-before-live-billing), [Tasks](TASKS.md) and [Security](SECURITY.md#incident-checklist).
