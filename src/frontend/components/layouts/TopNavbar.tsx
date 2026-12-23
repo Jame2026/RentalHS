@@ -238,7 +238,7 @@ export function TopNavbar({
         </button>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
           {actions}
-          <LanguageSwitcher className="btn btn-ghost btn-sm" />
+          <LanguageSwitcher compact className="btn btn-ghost btn-sm" />
           <ThemeSwitcher />
           <Notifications items={notifications} />
           <ProfileMenu profile={profile} logout={logout} />

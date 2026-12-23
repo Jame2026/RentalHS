@@ -198,14 +198,7 @@ export function RoomExcelActions({
                   aria-hidden="true"
                   className="mt-0.5 size-4 shrink-0"
                 />
-                <span className="min-w-0">
-                  <span className="block font-medium">
-                    {t("excelTemplate")}
-                  </span>
-                  <span className="block text-xs text-secondary-text">
-                    {t("excelTemplateHint")}
-                  </span>
-                </span>
+                <span className="font-medium">{t("excelTemplate")}</span>
               </button>
               <button
                 type="button"
@@ -219,13 +212,8 @@ export function RoomExcelActions({
                   aria-hidden="true"
                   className="mt-0.5 size-4 shrink-0"
                 />
-                <span className="min-w-0">
-                  <span className="block font-medium">
-                    {t(isList ? "excelExportRoomsList" : "excelExport")}
-                  </span>
-                  <span className="block text-xs text-secondary-text">
-                    {t("excelExportRoomFormsHint")}
-                  </span>
+                <span className="font-medium">
+                  {t(isList ? "excelExportRoomsList" : "excelExport")}
                 </span>
               </button>
             </>

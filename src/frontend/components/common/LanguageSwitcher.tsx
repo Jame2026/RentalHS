@@ -1,9 +1,13 @@
 "use client";
 import { useLocale } from "next-intl";
+import { FlagIcon } from "../ui/FlagIcon";
 export function LanguageSwitcher({
   className = "btn btn-ghost",
+  compact = false,
 }: {
   className?: string;
+  /** Show only the flag on phones. */
+  compact?: boolean;
 }) {
   const locale = useLocale();
   const next = locale === "en" ? "km" : "en";
@@ -20,7 +24,10 @@ export function LanguageSwitcher({
       lang={next}
       onClick={switchLanguage}
     >
-      {next === "km" ? "ខ្មែរ" : "English"}
+      <FlagIcon locale={next} />
+      <span className={compact ? "sr-only sm:not-sr-only" : undefined}>
+        {next === "km" ? "ខ្មែរ" : "English"}
+      </span>
     </button>
   );
 }

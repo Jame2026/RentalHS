@@ -11,7 +11,6 @@
   "excelExportRoomsList": "Rooms list",
   "excelExportRoomsListHint": "Summary table and blank room template.",
   "excelExportRoomForms": "All room forms",
-  "excelExportRoomFormsHint": "All room records as form and import sheets.",
   "excelHelp": "Import replaces the fields in this form. Review before saving.",
   "excelBusy": "Preparing Excel file…",
   "excelLoaded": "Imported. Review the fields and select Save.",
