@@ -36,7 +36,6 @@ export const amenities = [
   "backup_generator",
   "swimming_pool",
 ] as const;
-export const maxFloors = 100;
 export const roomsPerPage = 25;
 
 // Text as a form submits it, so no float touches money or rates. Khmer digits

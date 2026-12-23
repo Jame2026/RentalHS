@@ -1,7 +1,4 @@
-import type {
-  BalanceStatus,
-  LedgerRow,
-} from "../../../shared/types/tenant-ledger.types.ts";
+import type { BalanceStatus } from "../../../shared/types/tenant-ledger.types.ts";
 import type { Currency } from "../../../shared/types/currency.types.ts";
 import { minorDigits } from "./tenant-ledger.constants.ts";
 
@@ -98,7 +95,3 @@ export function safeCell(value: string) {
 export function csvField(value: string) {
   return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 }
-
-export type BalancedRow = Omit<LedgerRow, "balanceMinor"> & {
-  balanceMinor: bigint;
-};

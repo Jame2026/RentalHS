@@ -8,7 +8,6 @@ export const userStatuses = ["active", "inactive"] as const;
 export type UserStatus = (typeof userStatuses)[number];
 
 export const lastLoginFilters = ["today", "7d", "30d", "never"] as const;
-export type LastLoginFilter = (typeof lastLoginFilters)[number];
 
 export const userSorts = ["name", "role", "status", "lastLogin"] as const;
 export type UserSort = (typeof userSorts)[number];

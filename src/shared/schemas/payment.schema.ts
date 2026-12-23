@@ -12,7 +12,6 @@ export const paymentSchema = moneySchema.extend({
   invoiceId: idSchema,
   status: z.enum(PaymentStatus),
 });
-export type PaymentInput = z.infer<typeof paymentSchema>;
 
 // Manual payment entry from the dashboard. Saving arrives with G14.
 export const paymentMethods = ["cash", "bank", "khqr"] as const;

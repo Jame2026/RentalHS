@@ -11,4 +11,3 @@ export const demoInvoiceSchema = z.object({
   rentMinor: z.string().regex(/^\d{1,12}$/),
   currency: z.enum(currencies),
 });
-export type InvoiceRequest = z.infer<typeof invoiceSchema>;

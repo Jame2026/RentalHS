@@ -12,10 +12,6 @@ export function formatMinor(minor: string | bigint, currency: Currency) {
   return formatMoney(Number(minor) / 10 ** digits[currency], currency);
 }
 
-export function sumMinor(values: (string | bigint | null | undefined)[]) {
-  return values.reduce<bigint>((sum, value) => sum + BigInt(value ?? 0), 0n);
-}
-
 // "$1,200.00 + 50,000៛"; a single currency shows alone, none shows $0.00.
 export function formatByCurrency(money: MoneyByCurrency) {
   const parts = (["USD", "KHR"] as const)
@@ -62,10 +58,4 @@ export function formatUsage(
 export function periodLabel(period: string, t: (key: string) => string) {
   const [year, month] = period.split("-");
   return `${t("billingMonth" + month)} ${year}`;
-}
-
-export function shiftPeriod(period: string, months: number) {
-  const [year, month] = period.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1 + months, 1));
-  return date.toISOString().slice(0, 7);
 }

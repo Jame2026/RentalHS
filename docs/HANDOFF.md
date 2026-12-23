@@ -4,31 +4,31 @@
 
 Where work stopped and what to do next. Replace the contents at the end of each work session; history belongs in [CHANGELOG.md](CHANGELOG.md). If this file disagrees with [TASKS.md](TASKS.md), trust TASKS.md.
 
-**Last updated:** 2026-12-23, at commit `d5832df`
+**Last updated:** 2026-12-23, based on `c4d4bed`
 
 ## Current state
 
-- Work is on `docs/organize-markdown`, 14 commits ahead of `origin/main`. Despite its name, the branch holds application code, including the move to Express.
+- Work is on `docs/organize-markdown`, 17 commits ahead of the local `origin/main` reference at review time.
 - G01, G02 and G03 are complete. Every other goal is open, though many are partly built.
-- Latest work: sign-up, becoming a property owner, the login page editor, MinIO storage and user administration. See the [changelog](CHANGELOG.md#unreleased).
-- Uncommitted: this file, `docs/CONSTRAINTS.md`, `docs/CONTEXT.md`, `docs/GUARDRAIL.md` and their entries in `AGENTS.md`.
+- Settings → Inventory settings now manages personal Stock and Assets forms. See [inventory decisions](CONTEXT.md#inventory) and the [changelog](CHANGELOG.md#unreleased). Migration `20261223000200_inventory_catalog` was applied to local RentalHS.
+- A concurrent commit included the temporary script `inventory-edit.cjs`. Its deletion and the new [browser test](../tests/e2e/inventory-settings.spec.ts) are pending alongside the documentation edits. Preserve unrelated work and check `git status` before staging.
 
 ## Checks
 
-| Check | Result on 2026-12-23 |
+These results cover the inventory work on 2026-12-23. Other files changed concurrently. Full repository checks remain pending.
+
+| Check | Scope and result |
 |---|---|
-| `pnpm typecheck` | Passed |
-| `pnpm lint` | Passed with one warning: unused `addSheet` in `src/frontend/features/properties/excel/workbook.ts` |
-| `pnpm format:check` | **Failed** on 19 files. CI runs this before the other checks, so it is expected to stop there |
-| `pnpm test` | Passed, 174 tests in 31 files |
-| `pnpm build` | Not run |
-| `pnpm test:db` | Not run |
-| `pnpm test:api` and `pnpm test:e2e` | Not run |
+| TypeScript and ESLint | Typecheck and targeted lint passed during implementation. |
+| Focused Vitest run | 18 tests passed across inventory forms, property forms, stock and asset schemas. |
+| `node --test tests/integration/database/inventory.test.mjs` | Passed on fresh and upgraded Docker databases before the settings changes. |
+| `pnpm exec next build` | Passed with the settings route. The separate Prisma generation step encountered a locked Windows engine DLL, so the full build script remains unverified. |
+| `pnpm exec playwright test --project=e2e tests/e2e/inventory-settings.spec.ts` | Passed in demo mode. Click the visible field label because the checkbox is visually hidden. Saving records through templates against PostgreSQL remains unverified. |
 
 ## Next steps
 
-1. Run `pnpm format` in its own commit so CI can pass the format step.
-2. Run `pnpm build`, then `pnpm test:db`, with Docker started. This is the last open item for G04 and is also pending for G07, G10 and G11. Record the results in [TASKS.md](TASKS.md).
+1. Review the pending script deletion and browser test. Run `pnpm format:check` before considering a separate formatting commit. See [known exceptions](GUARDRAIL.md#existing-exceptions).
+2. Run `pnpm build`, then `pnpm test:db` with Docker running. The full PostgreSQL suite is the last open item for G04 and is also pending for G07, G10 and G11. Record the results in [TASKS.md](TASKS.md).
 3. Run the [G05 acceptance check](TESTING.md) and attach evidence. G05 is the next goal after G04.
 4. Continue with the first open goal in [TASKS.md](TASKS.md), using the [goal prompt](PROMPT.md).
 

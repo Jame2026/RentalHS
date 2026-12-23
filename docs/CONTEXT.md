@@ -25,6 +25,12 @@ An agent may be unable to see its exact usage or run `/compact` itself. It then 
 - Self-host PostgreSQL and MinIO. Do not replace them with managed third-party services.
 - Use snake_case for database columns. Prisma maps them to camelCase fields with `@map`.
 
+### Inventory
+
+- Keep quantity-based stock and tracked assets in separate forms. [Inventory settings](../src/frontend/features/inventory/InventorySettings.tsx) uses the same personal form manager as Properties and Rooms. Stock and asset templates are independent. Required fields stay visible.
+- Opening quantity defaults to zero. A positive quantity requires a unit cost. Show or hide the two inputs together. Record opening stock without a purchase expense. See [Inventory movements](API.md#inventory-movements).
+- The current implementation transfers the entire balance within one property and returns an entire room usage once at its original cost. Partial movements would require separate design and tests.
+
 ## Unresolved
 
 **snake_case for backend files and JSON payloads.** This was proposed on 2026-12-23, but the code does the opposite. Backend files are named like `contract.repository.ts`, and JSON uses camelCase keys such as `propertyId`. Switching the JSON would change the API, the frontend and the tests together. Follow the existing style until the owner decides.

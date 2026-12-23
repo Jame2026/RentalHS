@@ -6,6 +6,7 @@ const apiOrigin = (process.env.API_URL ?? "http://127.0.0.1:5000").replace(
 );
 
 export default createNextIntlPlugin()({
+  poweredByHeader: false,
   experimental: {
     // Reuse recent page segments during rapid local navigation only.
     ...(process.env.NODE_ENV === "development"
@@ -16,6 +17,18 @@ export default createNextIntlPlugin()({
   serverExternalPackages: ["playwright", "playwright-core"],
   outputFileTracingIncludes: {
     "/*": ["./src/frontend/fonts/aptos/*.woff2"],
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Stop other sites from framing the app and tricking users into clicks.
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+    ];
   },
   async rewrites() {
     return [

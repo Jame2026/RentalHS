@@ -8,5 +8,3 @@ export type ApiErrorCode =
   | "TOO_MANY_REQUESTS"
   | "INTERNAL";
 export type ApiError = { error: ApiErrorCode };
-// Successful JSON endpoints return the resource directly.
-export type ApiResponse<T> = T | ApiError;

@@ -20,7 +20,7 @@ All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a tas
 
 - [ ] **G04 · Interface** — Build the responsive daisyUI shell, themes, navigation and form controls.
   - [x] [G04 acceptance evidence](g04-verification.md) — Payment form completed by keyboard at 360 px and 1440 px in both languages without clipped controls.
-  - [ ] Rerun the PostgreSQL suite. It needs Docker, which was not running.
+  - [ ] Rerun the full PostgreSQL suite with Docker. The focused inventory test alone passed on 2026-12-23.
 - [ ] **G05 · Localization** — Wire next-intl, font loading, date, numeral and currency formatting.
   - [ ] Run the G05 acceptance check and attach evidence.
 
@@ -85,6 +85,7 @@ All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a tas
 - [ ] **G24 · Backup and restore** — Schedule daily database and private file backups and document recovery.
   - [ ] Run the G24 acceptance check and attach evidence.
 - [ ] **G25 · Settings** — Manage branding, numbering, rates, exchange rates and document preferences.
+  - [x] Personal inventory forms (`c4d4bed`) — [Browser test](../tests/e2e/inventory-settings.spec.ts) passed on 2026-12-23 for stock form creation, separate asset fields and Khmer mobile layout.
   - [ ] Run the G25 acceptance check and attach evidence.
 
 ## 12 · MVP release

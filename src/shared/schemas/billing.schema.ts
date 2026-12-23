@@ -67,7 +67,6 @@ export const billingPolicySchema = z.object({
 });
 
 export type BillingQuery = z.infer<typeof billingQuerySchema>;
-export type BillingGenerate = z.infer<typeof billingGenerateSchema>;
 export type AutomationSettings = z.infer<typeof automationSchema>;
 export type PenaltyRule = z.infer<typeof penaltyRuleSchema>;
 export type BillingPolicy = z.infer<typeof billingPolicySchema>;
