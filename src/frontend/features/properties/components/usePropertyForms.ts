@@ -1,3 +1,4 @@
+import { stockCatalog, assetCatalog } from "@/shared/schemas/inventory-forms";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/frontend/lib/api-client";
 import { formsSchema } from "@/shared/schemas/property-forms";
@@ -7,8 +8,18 @@ import type {
   PropertyTemplate,
 } from "@/shared/schemas/form-templates";
 
-export type FormKind = "property" | "room";
+export type FormKind = "property" | "room" | "stock" | "asset";
 const kinds = {
+  stock: {
+    path: "/api/stock-forms",
+    demoKey: "rhms.demo.stockForms",
+    schema: stockCatalog.schema,
+  },
+  asset: {
+    path: "/api/asset-forms",
+    demoKey: "rhms.demo.assetForms",
+    schema: assetCatalog.schema,
+  },
   property: {
     path: "/api/property-forms",
     demoKey: "rhms.demo.propertyForms",

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Permission } from "@/shared/constants/permissions";
 import { maxDocumentBytes } from "@/shared/schemas/contract.schema";
 import {
+  transferSchema,
   adjustmentSchema,
   historyQuerySchema,
   inventoryItemSchema,
@@ -32,6 +33,7 @@ import {
   listAssetsForProperties,
 } from "../assets/asset.queries";
 import {
+  transferStock,
   adjustStock,
   buyStock,
   createItem,
@@ -86,20 +88,84 @@ export async function getInventory(
       demo: true,
     };
   const scope = scopeOf(await requireAuth());
-  const [list, summary, categories, properties] = await Promise.all([
+  const [list, summary, options] = await Promise.all([
     listInventory(prisma, scope, query),
     inventorySummary(prisma, scope),
-    listCategories(prisma),
-    openProperties(prisma, scope.readable),
+    inventoryOptions(scope),
   ]);
   return {
     ...list,
     summary,
+    ...options,
+    canSeeExpenses: scope.expenses.length > 0,
+    demo: false,
+  };
+}
+
+async function inventoryOptions(scope: InventoryScope) {
+  const [categories, properties, locations, suppliers] = await Promise.all([
+    listCategories(prisma),
+    openProperties(prisma, scope.readable),
+    prisma.inventoryItem.findMany({
+      where: { propertyId: { in: [...scope.managed] } },
+      select: {
+        propertyId: true,
+        storageLocation: true,
+        preferredSupplier: true,
+      },
+      distinct: ["propertyId", "storageLocation", "preferredSupplier"],
+    }),
+    prisma.expense.findMany({
+      where: {
+        propertyId: {
+          in: scope.managed.filter((id) => scope.expenses.includes(id)),
+        },
+        supplier: { not: null },
+      },
+      select: { propertyId: true, supplier: true },
+      distinct: ["propertyId", "supplier"],
+    }),
+  ]);
+  return {
+    suggestions: [
+      ...locations.map((r) => ({
+        propertyId: r.propertyId,
+        storageLocation: r.storageLocation ?? "",
+        preferredSupplier: r.preferredSupplier ?? "",
+      })),
+      ...suppliers.map((r) => ({
+        propertyId: r.propertyId,
+        storageLocation: "",
+        preferredSupplier: r.supplier ?? "",
+      })),
+    ],
     categories,
     properties: properties.map(({ id, name }) => ({ id, name })),
     managed: properties.filter(({ id }) => scope.managed.includes(id)),
-    canSeeExpenses: scope.expenses.length > 0,
-    demo: false,
+  };
+}
+
+export async function getInventoryOptions() {
+  if (application.demo)
+    return {
+      list: { managed: [], categories: [] },
+      assetManaged: [],
+      assetRooms: [],
+    };
+  const actor = await requireAuth();
+  const scope = scopeOf(actor);
+  if (!scope.managed.length) throw new AppError("FORBIDDEN");
+  const { managed, categories, suggestions } = await inventoryOptions(scope);
+  const editable = new Set(permittedProperties(actor, "properties:update"));
+  const assetManaged = managed.filter((p) => editable.has(p.id));
+  const assetRooms = await listAssetRoomOptions(
+    prisma,
+    assetManaged.map((p) => p.id),
+  );
+  return {
+    list: { managed, categories, suggestions },
+    assetManaged,
+    assetRooms,
   };
 }
 
@@ -119,7 +185,11 @@ export async function getInventoryView(query: InventoryQuery) {
       list.properties.map((p) => p.id).filter((id) => readable.has(id)),
     ).catch(() => []),
   ]);
-  return { list, assetRooms, assets };
+  return {
+    list,
+    assetRooms,
+    assets,
+  };
 }
 
 // An item outside the user's properties is reported as absent.
@@ -268,6 +338,29 @@ export const postAdjustment = (request: Request, { params }: Context) =>
       actor,
       id,
       parse(adjustmentSchema, await readJson(request)),
+    ),
+  );
+export const postTransferStock = (request: Request, { params }: Context) =>
+  change("inventory:manage", params, async (actor, id) =>
+    transferStock(
+      prisma,
+      actor,
+      id,
+      parse(transferSchema, await readJson(request)),
+    ),
+  );
+export const postReturnStock = (
+  request: Request,
+  { params }: MovementContext,
+) =>
+  change("inventory:adjust", params, async (actor, id) =>
+    reverseMovement(
+      prisma,
+      actor,
+      id,
+      (await params).movementId,
+      parse(reversalSchema, await readJson(request)),
+      true,
     ),
   );
 export const postReversal = (request: Request, { params }: MovementContext) =>

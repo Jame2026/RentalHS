@@ -1,3 +1,4 @@
+import { thumbnailSchema } from "./inventory.schema.ts";
 import { z } from "zod";
 import { currencies } from "../constants/currencies.ts";
 import { localDate } from "../utils/date.ts";
@@ -60,7 +61,13 @@ export const allowedStatusTransitions: Record<
 const optionalText = (max: number) =>
   z.string().trim().max(max).optional().nullable();
 const optionalMoney = z
-  .union([z.string().trim().regex(/^\d{1,8}(\.\d{1,2})?$/), z.literal("")])
+  .union([
+    z
+      .string()
+      .trim()
+      .regex(/^\d{1,8}(\.\d{1,2})?$/),
+    z.literal(""),
+  ])
   .optional()
   .nullable();
 const urlList = z.array(z.url().max(500)).max(20).default([]);
@@ -108,7 +115,7 @@ const baseAssetFields = {
     .nullable(),
   lastServiceDate: optionalPastDate,
   nextServiceDate: dateSchema.optional().nullable(),
-  photoUrls: urlList,
+  photoUrls: z.union([urlList, z.tuple([thumbnailSchema])]).default([]),
   isTenantOwned: z.boolean().default(false),
   notes: optionalText(1000),
 };

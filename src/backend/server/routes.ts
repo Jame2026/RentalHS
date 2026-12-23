@@ -1,5 +1,7 @@
 import {
   getForms,
+  stockForms,
+  assetForms,
   getRoomForms,
   updateForms,
   updateRoomForms,
@@ -101,6 +103,8 @@ import {
   postItem,
   postPurchase,
   postRestore as postInventoryRestore,
+  postTransferStock,
+  postReturnStock,
   postReversal,
   postUsage,
 } from "../modules/inventory";
@@ -276,6 +280,11 @@ export function createApiRouter(): Router {
   router.post("/v1/inventory/:id/purchases", adapt(postPurchase));
   router.post("/v1/inventory/:id/restore", adapt(postInventoryRestore));
   router.get("/v1/inventory/:id/rooms", adapt(getItemRooms));
+  router.post("/v1/inventory/:id/transfers", adapt(postTransferStock));
+  router.post(
+    "/v1/inventory/:id/movements/:movementId/return",
+    adapt(postReturnStock),
+  );
   router.post("/v1/inventory/:id/usage", adapt(postUsage));
 
   // v1: Invoices & Payments
@@ -292,6 +301,10 @@ export function createApiRouter(): Router {
   // v1: Properties
   router.get("/property-forms", adapt(getForms));
   router.patch("/property-forms", adapt(updateForms));
+  router.get("/stock-forms", adapt(stockForms.get));
+  router.patch("/stock-forms", adapt(stockForms.update));
+  router.get("/asset-forms", adapt(assetForms.get));
+  router.patch("/asset-forms", adapt(assetForms.update));
   router.get("/room-forms", adapt(getRoomForms));
   router.patch("/room-forms", adapt(updateRoomForms));
   router.get("/properties", adapt(readProperties));

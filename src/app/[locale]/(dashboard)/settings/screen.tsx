@@ -5,6 +5,7 @@ import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import {
   BuildingOutlineIcon,
   BuildingStorefrontIcon,
+  ArchiveBoxIcon,
   PaintBrushIcon,
 } from "@/frontend/lib/icons";
 
@@ -22,6 +23,13 @@ const cards = [
     icon: BuildingStorefrontIcon,
     title: "roomSettings",
     hint: "roomSettingsHint",
+  },
+  {
+    id: "inventory-settings",
+    path: "inventory",
+    icon: ArchiveBoxIcon,
+    title: "invSettings",
+    hint: "invSettingsHint",
   },
   {
     id: "login-page-settings",

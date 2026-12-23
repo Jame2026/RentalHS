@@ -82,8 +82,11 @@ describe("inventory schemas", () => {
       notes: "",
     };
     expect(
-      inventoryItemSchema.safeParse({ ...base, categoryId: "", newCategory: "" })
-        .success,
+      inventoryItemSchema.safeParse({
+        ...base,
+        categoryId: "",
+        newCategory: "",
+      }).success,
     ).toBe(false);
     expect(
       inventoryItemSchema.safeParse({
@@ -160,4 +163,31 @@ describe("inventory schemas", () => {
         .success,
     ).toBe(true);
   });
+});
+
+it("requires a cost only for positive opening stock and accepts Khmer quantities", () => {
+  const item = {
+    propertyId: "p",
+    name: "Charger",
+    categoryId: "a",
+    newCategory: "",
+    unit: "Piece",
+    currency: "USD",
+    lowStockLevel: "",
+    notes: "",
+  };
+  expect(inventoryItemSchema.parse(item).openingQuantity).toBe("0");
+  expect(
+    inventoryItemSchema.safeParse({ ...item, openingQuantity: "2" }).success,
+  ).toBe(false);
+  expect(
+    inventoryItemSchema.safeParse({ ...item, openingUnitCost: "5" }).success,
+  ).toBe(false);
+  expect(
+    inventoryItemSchema.parse({
+      ...item,
+      openingQuantity: "២",
+      openingUnitCost: "1.25",
+    }).openingQuantity,
+  ).toBe("2");
 });

@@ -1185,6 +1185,9 @@ model ExchangeRate {
 }
 
 enum StockMovementType {
+  opening
+  transfer
+  returned
   purchase
   usage
   adjustment
@@ -1204,6 +1207,13 @@ model InventoryCategory {
 // Consumable stock of one property. A trigger keeps the three totals equal to
 // the sum of the movements, and refuses any other change to them.
 model InventoryItem {
+  skuNumber Int @unique @default(autoincrement()) @map("sku_number")
+  brand String?
+  subcategory String?
+  barcode String?
+  storageLocation String? @map("storage_location")
+  preferredSupplier String? @map("preferred_supplier")
+  image String?
   id               String            @id @default(cuid())
   propertyId       String            @map("property_id")
   property         Property          @relation(fields: [propertyId], references: [id], onDelete: Restrict)

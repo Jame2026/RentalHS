@@ -9,7 +9,8 @@ import type {
 } from "@/shared/types/inventory.types";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
-import { FormField } from "@/frontend/components/ui/FormField";
+import { InventoryImage } from "./InventoryImage";
+import { useRouter } from "next/navigation";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
 import { Select } from "@/frontend/components/ui/Select";
@@ -20,15 +21,24 @@ import {
 } from "../api/inventory.api";
 
 export function ItemFormModal({
+  suggestions = [],
   item,
   properties,
   categories,
+  hidden = [],
+  layout = "modal",
   onClose,
   onSaved,
 }: {
+  suggestions?: Pick<
+    InventoryRow,
+    "propertyId" | "storageLocation" | "preferredSupplier"
+  >[];
   item: InventoryRow | null;
   properties: { id: string; name: string; currency: Currency }[];
   categories: { id: string; name: string }[];
+  hidden?: string[];
+  layout?: "page" | "modal";
   onClose: () => void;
   onSaved: (result: InventoryActionResult, noticeKey: string) => void;
 }) {
@@ -39,205 +49,420 @@ export function ItemFormModal({
   const [propertyId, setPropertyId] = useState(
     item?.propertyId ?? defaultProperty?.id ?? "",
   );
-  const [name, setName] = useState(item?.name ?? "");
-  const [creatingCategory, setCreatingCategory] = useState(
-    categories.length === 0,
+  const router = useRouter();
+  const groups = [
+    "Electrical",
+    "Cleaning Supplies",
+    "Toiletries",
+    "Bedding & Linen",
+    "Kitchen Supplies",
+    "Maintenance",
+    "Office Supplies",
+    "Guest Amenities",
+    "Safety Supplies",
+    "Other",
+  ];
+  const units = [
+    "Piece",
+    "Pack",
+    "Box",
+    "Bottle",
+    "Roll",
+    "Pair",
+    "Set",
+    "Bag",
+    "kg",
+    "L",
+    "m",
+  ];
+  const [group, setGroup] = useState(
+    item && groups.includes(item.category)
+      ? t("invGroup" + groups.indexOf(item.category))
+      : (item?.category ?? ""),
   );
-  const [categoryId, setCategoryId] = useState(
-    item?.categoryId ?? categories[0]?.id ?? "",
-  );
-  const [newCategory, setNewCategory] = useState("");
-  const [unit, setUnit] = useState(item?.unit ?? "");
+  const [image, setImage] = useState(item?.image ?? "");
+  const [opening, setOpening] = useState("0");
+  const [notice, setNotice] = useState(false);
+  const [custom, setCustom] = useState(!!item && !units.includes(item.unit));
   const [currency, setCurrency] = useState<Currency>(
     item?.currency ?? defaultProperty?.currency ?? "USD",
   );
-  const [lowStockLevel, setLowStockLevel] = useState(item?.lowStockLevel ?? "");
-  const [notes, setNotes] = useState(item?.notes ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  async function submit(event: FormEvent) {
+  const options = [...new Set([...groups, ...categories.map((c) => c.name)])];
+  const label = (name: string) =>
+    groups.includes(name) ? t("invGroup" + groups.indexOf(name)) : name;
+  const category =
+    options.find(
+      (name) => label(name).toLowerCase() === group.trim().toLowerCase(),
+    ) ?? group.trim();
+  const hasStock = /[1-9១-៩]/.test(opening);
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    setError("");
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const field = (name: string) => String(data.get(name) ?? "").trim();
+    const existing = categories.find(
+      (c) => c.name.toLowerCase() === category.toLowerCase(),
+    );
+    const payload = {
+      name: field("name"),
+      categoryId: existing?.id ?? "",
+      newCategory: existing ? "" : category,
+      subcategory: field("subcategory"),
+      unit: field(custom ? "custom" : "unit"),
+      currency,
+      brand: field("brand"),
+      barcode: field("barcode"),
+      preferredSupplier: field("preferredSupplier"),
+      storageLocation: field("storageLocation"),
+      lowStockLevel: field("lowStockLevel"),
+      notes: field("notes"),
+      image,
+    };
     setBusy(true);
+    setError("");
+    setNotice(false);
     try {
-      const payload = {
-        name: name.trim(),
-        categoryId: creatingCategory ? "" : categoryId,
-        newCategory: creatingCategory ? newCategory.trim() : "",
-        unit: unit.trim(),
-        currency,
-        lowStockLevel: lowStockLevel.trim(),
-        notes: notes.trim(),
-      };
-      const result = isEdit
+      const result = item
         ? await updateInventoryItem(item.id, {
             ...payload,
             version: item.version,
           })
-        : await createInventoryItem({ propertyId, ...payload });
-      onSaved(result, "invSaved");
+        : await createInventoryItem({
+            ...payload,
+            propertyId,
+            openingQuantity: opening.trim() || "0",
+            openingUnitCost: field("openingUnitCost"),
+          });
+      if (
+        !item &&
+        (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+          "another"
+      ) {
+        form.reset();
+        setGroup("");
+        setOpening("0");
+        setImage("");
+        setCustom(false);
+        setNotice(true);
+        form.querySelector<HTMLInputElement>('[name="name"]')?.focus();
+        router.refresh();
+      } else onSaved(result, "invSaved");
     } catch (err) {
       setError(t(errorMessageKey(err)));
     } finally {
       setBusy(false);
     }
   }
-
-  return (
-    <Modal title={t(isEdit ? "invEditItem" : "invAddItem")} onClose={onClose}>
-      <form onSubmit={submit} className="grid gap-4">
-        {error && <Alert>{error}</Alert>}
-
-        {!isEdit && properties.length > 1 && (
-          <FormField label={t("invFieldProperty")}>
-            {(props) => (
-              <Select
-                {...props}
-                value={propertyId}
-                required
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setPropertyId(nextId);
-                  const found = properties.find((p) => p.id === nextId);
-                  if (found) setCurrency(found.currency);
-                }}
-              >
-                {properties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </FormField>
+  const fieldClass = "grid min-w-0 content-start gap-1.5";
+  const heading = "sm:col-span-2 font-semibold text-primary";
+  const form = (
+    <form onSubmit={submit} className="grid gap-4">
+      {notice && <Alert tone="success">{t("invSaved")}</Alert>}
+      {!item && properties.length > 1 && (
+        <label className={fieldClass}>
+          {t("invFieldProperty")} *
+          <Select
+            required
+            value={propertyId}
+            onChange={(e) => {
+              setPropertyId(e.target.value);
+              setCurrency(
+                properties.find((p) => p.id === e.target.value)!.currency,
+              );
+            }}
+          >
+            {properties.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+      <section className="grid gap-4 sm:grid-cols-2">
+        <h3 className={heading}>{t("invBasic")}</h3>
+        <label className={fieldClass}>
+          {t("invFieldName")} *
+          <Input
+            name="name"
+            required
+            maxLength={150}
+            defaultValue={item?.name}
+          />
+        </label>
+        <label className={fieldClass}>
+          {t("invCode")}
+          <Input readOnly value={item?.sku ?? t("invAuto")} />
+        </label>
+        <label className={fieldClass}>
+          {t("invFieldCategory")} *
+          <Input
+            list="stock-groups"
+            required
+            maxLength={80}
+            value={group}
+            onChange={(e) => setGroup(e.target.value)}
+            placeholder={t("invCategoryHint")}
+          />
+          <datalist id="stock-groups">
+            {options.map((name) => (
+              <option key={name} value={label(name)} />
+            ))}
+          </datalist>
+        </label>
+        {!hidden.includes("subcategory") && (
+          <>
+            {" "}
+            <label className={fieldClass}>
+              {t("invSub")}
+              <Input
+                key={category}
+                name="subcategory"
+                list="subgroups"
+                maxLength={80}
+                defaultValue={
+                  category === item?.category ? item.subcategory : ""
+                }
+              />
+              <datalist id="subgroups">
+                {groups.includes(category) &&
+                  t("invSubs" + groups.indexOf(category))
+                    .split("|")
+                    .map((s) => <option key={s}>{s}</option>)}
+              </datalist>
+            </label>
+          </>
         )}
-
-        <FormField label={t("invFieldName")}>
-          {(props) => (
-            <Input
-              {...props}
-              value={name}
-              maxLength={150}
-              required
-              onChange={(e) => setName(e.target.value)}
-            />
-          )}
-        </FormField>
-
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-base">{t("invFieldCategory")}</span>
-            {categories.length > 0 && (
-              <button
-                type="button"
-                className="link link-primary text-xs"
-                onClick={() => setCreatingCategory((prev) => !prev)}
-              >
-                {t(
-                  creatingCategory
-                    ? "invChooseCategoryToggle"
-                    : "invNewCategoryToggle",
-                )}
-              </button>
-            )}
-          </div>
-          {creatingCategory ? (
-            <Input
-              aria-label={t("invFieldNewCategory")}
-              placeholder={t("invFieldNewCategory")}
-              value={newCategory}
-              maxLength={80}
-              required
-              onChange={(e) => setNewCategory(e.target.value)}
-            />
-          ) : (
+        {!hidden.includes("brand") && (
+          <>
+            {" "}
+            <label className={fieldClass}>
+              {t("invBrand")}
+              <Input name="brand" maxLength={100} defaultValue={item?.brand} />
+            </label>
+          </>
+        )}
+        <div className={fieldClass}>
+          <label className={fieldClass}>
+            {t("invFieldUnit")} *
             <Select
-              aria-label={t("invFieldCategory")}
-              value={categoryId}
               required
-              onChange={(e) => setCategoryId(e.target.value)}
+              name="unit"
+              defaultValue={custom ? "custom" : (item?.unit ?? "Piece")}
+              onChange={(e) => setCustom(e.target.value === "custom")}
             >
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
+              {units.map((u, i) => (
+                <option key={u} value={u}>
+                  {t("invUnit" + i)}
                 </option>
               ))}
+              <option value="custom">{t("invCustom")}</option>
             </Select>
-          )}
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label={t("invFieldUnit")}>
-            {(props) => (
-              <Input
-                {...props}
-                value={unit}
-                maxLength={20}
-                required
-                onChange={(e) => setUnit(e.target.value)}
-              />
-            )}
-          </FormField>
-
-          <FormField
-            label={t("invFieldCurrency")}
-            hint={item?.hasMovements ? t("invCurrencyLocked") : undefined}
-          >
-            {(props) => (
-              <Select
-                {...props}
-                value={currency}
-                disabled={item?.hasMovements}
-                onChange={(e) => setCurrency(e.target.value as Currency)}
-              >
-                {currencies.map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </FormField>
-        </div>
-
-        <FormField
-          label={t("invFieldLowStock")}
-          hint={t("invFieldLowStockHint")}
-        >
-          {(props) => (
+          </label>
+          {custom && (
             <Input
-              {...props}
-              inputMode="decimal"
-              value={lowStockLevel}
-              onChange={(e) => setLowStockLevel(e.target.value)}
+              aria-label={t("invCustom")}
+              name="custom"
+              maxLength={20}
+              required
+              defaultValue={item?.unit}
             />
           )}
-        </FormField>
-
-        <FormField label={t("invFieldNotes")}>
-          {(props) => (
-            <textarea
-              {...props}
-              className="textarea textarea-bordered w-full"
-              rows={2}
-              maxLength={1000}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          )}
-        </FormField>
-
-        <div className="flex justify-end gap-2 pt-2">
-          <Button className="btn-ghost" onClick={onClose} disabled={busy}>
-            {t("invCancel")}
-          </Button>
-          <Button type="submit" className="btn-primary" disabled={busy}>
-            {t(busy ? "invSaving" : "invSave")}
-          </Button>
         </div>
-      </form>
+      </section>
+      <section className="grid gap-4 border-t border-base-300 pt-4 sm:grid-cols-2">
+        <h3 className={heading}>{t("invStockCost")}</h3>
+        {!item && !hidden.includes("opening") && (
+          <>
+            <label className={fieldClass}>
+              {t("invOpening")}
+              <Input
+                inputMode="decimal"
+                value={opening}
+                onChange={(e) => setOpening(e.target.value)}
+              />
+            </label>
+            <label className={fieldClass}>
+              {t("invOpeningCost")}
+              {hasStock ? " *" : ""}
+              <Input
+                inputMode="decimal"
+                name="openingUnitCost"
+                disabled={!hasStock}
+                required={hasStock}
+              />
+            </label>
+            <p className="text-sm text-secondary-text sm:col-span-2">
+              {t("invOpeningHint")}
+            </p>
+          </>
+        )}
+        <label className={fieldClass}>
+          {t("invFieldCurrency")} *
+          <Select
+            required
+            value={currency}
+            disabled={item?.hasMovements}
+            onChange={(e) => setCurrency(e.target.value as Currency)}
+          >
+            {currencies.map((code) => (
+              <option key={code}>{code}</option>
+            ))}
+          </Select>
+        </label>
+        {!hidden.includes("lowStockLevel") && (
+          <>
+            {" "}
+            <label className={fieldClass}>
+              {t("invFieldLowStock")}
+              <Input
+                name="lowStockLevel"
+                inputMode="decimal"
+                defaultValue={item?.lowStockLevel ?? ""}
+              />
+            </label>
+          </>
+        )}
+        {!hidden.includes("storageLocation") && (
+          <>
+            {" "}
+            <label className={fieldClass}>
+              {t("invStorage")}
+              <Input
+                key={propertyId}
+                name="storageLocation"
+                list="locations"
+                maxLength={100}
+                readOnly={!!item && item.quantity !== "0"}
+                defaultValue={item?.storageLocation}
+              />
+              <datalist id="locations">
+                {[
+                  t("invStore"),
+                  t("invCloset"),
+                  ...suggestions
+                    .filter((r) => r.propertyId === propertyId)
+                    .map((r) => r.storageLocation),
+                ]
+                  .filter(Boolean)
+                  .map((v, i) => (
+                    <option key={i}>{v}</option>
+                  ))}
+              </datalist>
+            </label>
+          </>
+        )}
+        {!hidden.includes("preferredSupplier") && (
+          <>
+            {" "}
+            <label className={fieldClass}>
+              {t("invPreferred")}
+              <Input
+                key={propertyId}
+                name="preferredSupplier"
+                list="suppliers"
+                maxLength={120}
+                defaultValue={item?.preferredSupplier}
+              />
+              <datalist id="suppliers">
+                {[
+                  ...new Set(
+                    suggestions
+                      .filter((r) => r.propertyId === propertyId)
+                      .map((r) => r.preferredSupplier)
+                      .filter(Boolean),
+                  ),
+                ].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </datalist>
+            </label>
+          </>
+        )}
+      </section>
+      {["image", "barcode", "notes"].some((k) => !hidden.includes(k)) && (
+        <details className="border-y border-base-300 py-3">
+          <summary className="cursor-pointer font-medium">
+            {t("invAdditional")}
+          </summary>
+          <div className="grid gap-4 pt-4 sm:grid-cols-2">
+            {!hidden.includes("image") && (
+              <>
+                {" "}
+                <InventoryImage value={image} onChange={setImage} />
+              </>
+            )}
+            {!hidden.includes("barcode") && (
+              <>
+                {" "}
+                <label className={fieldClass}>
+                  {t("invBarcode")}
+                  <Input
+                    name="barcode"
+                    maxLength={80}
+                    defaultValue={item?.barcode}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.preventDefault();
+                    }}
+                  />
+                </label>
+              </>
+            )}
+            {!hidden.includes("notes") && (
+              <>
+                {" "}
+                <label className="grid gap-2 sm:col-span-2">
+                  {t("invFieldNotes")}
+                  <textarea
+                    className="textarea w-full"
+                    name="notes"
+                    maxLength={1000}
+                    defaultValue={item?.notes}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        </details>
+      )}
+      {error && <Alert>{error}</Alert>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          type="button"
+          className="btn-ghost"
+          onClick={onClose}
+          disabled={busy}
+        >
+          {t("invCancel")}
+        </Button>
+        {!item && (
+          <Button
+            type="submit"
+            value="another"
+            className="btn-outline"
+            disabled={busy}
+          >
+            {t("invAnother")}
+          </Button>
+        )}
+        <Button type="submit" className="btn-primary" disabled={busy}>
+          {t(busy ? "invSaving" : "invSaveItem")}
+        </Button>
+      </div>
+    </form>
+  );
+  return layout === "page" ? (
+    <div className="panel p-5">{form}</div>
+  ) : (
+    <Modal
+      title={t(isEdit ? "invEditItem" : "invAddItem")}
+      onClose={onClose}
+      className="max-w-3xl"
+    >
+      {form}
     </Modal>
   );
 }

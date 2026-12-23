@@ -12,6 +12,7 @@ import type {
   PurchaseInput,
   ReversalInput,
   UsageInput,
+  TransferInput,
 } from "../../../shared/schemas/inventory.schema.ts";
 import type { InventoryActionResult } from "../../../shared/types/inventory.types.ts";
 import { localDate } from "../../../shared/utils/date.ts";
@@ -108,6 +109,18 @@ async function categoryOf(
   return category.id;
 }
 
+function catalog(input: InventoryItemInput | InventoryItemUpdate) {
+  const optional = (value?: string) => (value === "" ? null : value);
+  return {
+    brand: optional(input.brand),
+    subcategory: optional(input.subcategory),
+    barcode: optional(input.barcode),
+    storageLocation: optional(input.storageLocation),
+    preferredSupplier: optional(input.preferredSupplier),
+    image: optional(input.image),
+  };
+}
+
 export const createItem = (
   db: PrismaClient,
   actor: InventoryActor,
@@ -124,6 +137,7 @@ export const createItem = (
       if (property.archivedAt) throw new AppError("CONFLICT");
       const item = await tx.inventoryItem.create({
         data: {
+          ...catalog(input),
           propertyId: input.propertyId,
           categoryId: await categoryOf(tx, input),
           name: input.name,
@@ -134,8 +148,33 @@ export const createItem = (
           createdById: actor.userId,
         },
       });
-      await audit(tx, actor, "item.create", item.id, { name: item.name });
-      return { itemId: item.id, movementId: null, duplicate: false };
+      let movementId: string | null = null;
+      if (input.openingQuantity && /[1-9]/.test(input.openingQuantity)) {
+        const total = purchaseTotal(
+          input.openingQuantity,
+          input.openingUnitCost,
+          item.currency,
+        );
+        if (total > maxTotalMinor) throw new AppError("INVALID_INPUT");
+        const opening = await tx.stockMovement.create({
+          data: {
+            itemId: item.id,
+            type: "opening",
+            quantity: input.openingQuantity,
+            unitCost: input.openingUnitCost,
+            totalCostMinor: total,
+            movementDate: asDate(localDate()),
+            requestKey: crypto.randomUUID(),
+            createdById: actor.userId,
+          },
+        });
+        movementId = opening.id;
+      }
+      await audit(tx, actor, "item.create", item.id, {
+        name: item.name,
+        movementId,
+      });
+      return { itemId: item.id, movementId, duplicate: false };
     }),
   );
 
@@ -158,7 +197,14 @@ export const updateItem = (
         (await tx.stockMovement.count({ where: { itemId: id } }))
       )
         throw new AppError("CONFLICT");
+      if (
+        input.storageLocation !== undefined &&
+        (input.storageLocation || null) !== item.storageLocation &&
+        !item.quantity.isZero()
+      )
+        throw new AppError("CONFLICT");
       const next = {
+        ...catalog(input),
         name: input.name,
         categoryId: await categoryOf(tx, input),
         unit: input.unit,
@@ -173,7 +219,7 @@ export const updateItem = (
         lowStockLevel: item.lowStockLevel?.toString() ?? null,
       };
       const changed = (Object.keys(next) as (keyof typeof next)[]).filter(
-        (key) => next[key] !== saved[key],
+        (key) => next[key] !== undefined && next[key] !== saved[key],
       );
       await tx.inventoryItem.update({ where: { id }, data: next });
       await audit(tx, actor, "item.update", id, { changed });
@@ -430,6 +476,38 @@ export const adjustStock = (
     },
   );
 
+export const transferStock = (
+  db: PrismaClient,
+  actor: InventoryActor,
+  id: string,
+  input: TransferInput,
+) =>
+  move(
+    db,
+    actor,
+    id,
+    "transfer",
+    input.requestKey,
+    (saved) =>
+      saved.reason === input.to && saved.notes === (input.from || null),
+    async (tx, item) => {
+      if ((item.storageLocation ?? "") !== input.from || item.quantity.isZero())
+        throw new AppError("CONFLICT");
+      await tx.inventoryItem.update({
+        where: { id },
+        data: { storageLocation: input.to },
+      });
+      return {
+        date: localDate(),
+        quantity: "0",
+        unitCost: "0",
+        totalCostMinor: 0n,
+        reason: input.to,
+        notes: input.from || null,
+      };
+    },
+  );
+
 // Undoes one movement at its own cost. Reversing a purchase voids its expense.
 export function reverseMovement(
   db: PrismaClient,
@@ -437,13 +515,14 @@ export function reverseMovement(
   id: string,
   movementId: string,
   input: ReversalInput,
+  returning = false,
 ) {
   let expenseId: string | null = null;
   return move(
     db,
     actor,
     id,
-    "reversal",
+    returning ? "returned" : "reversal",
     input.requestKey,
     (saved) => saved.reversedMovementId === movementId,
     async (tx, item) => {
@@ -457,7 +536,8 @@ export function reverseMovement(
       // Later movements already used this stock or its value, so they have to
       // be reversed first.
       if (
-        original.type === "reversal" ||
+        ["transfer", "returned", "reversal"].includes(original.type) ||
+        (returning && original.type !== "usage") ||
         original.reversal ||
         quantity.isNegative() ||
         value < 0n ||
@@ -466,6 +546,7 @@ export function reverseMovement(
         throw new AppError("CONFLICT");
       expenseId = original.expenseId;
       return {
+        roomId: returning ? original.roomId : null,
         quantity: original.quantity.negated(),
         unitCost: original.unitCost,
         totalCostMinor: -original.totalCostMinor,

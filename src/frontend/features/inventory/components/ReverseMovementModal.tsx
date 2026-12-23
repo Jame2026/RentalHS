@@ -10,16 +10,24 @@ import { Button } from "@/frontend/components/ui/Button";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
-import { errorMessageKey, reverseInventoryMovement } from "../api/inventory.api";
+import {
+  errorMessageKey,
+  transferInventory,
+  reverseInventoryMovement,
+} from "../api/inventory.api";
 
 export function ReverseMovementModal({
+  returning = false,
+  from,
   itemId,
   movement,
   onClose,
   onSaved,
 }: {
+  returning?: boolean;
+  from?: string;
   itemId: string;
-  movement: MovementRow;
+  movement?: MovementRow;
   onClose: () => void;
   onSaved: (result: InventoryActionResult, noticeKey: string) => void;
 }) {
@@ -35,11 +43,18 @@ export function ReverseMovementModal({
     setError("");
     setBusy(true);
     try {
-      const result = await reverseInventoryMovement(itemId, movement.id, {
-        requestKey,
-        reason: reason.trim(),
-      });
-      onSaved(result, "invReversalSaved");
+      const result = !movement
+        ? await transferInventory(itemId, requestKey, from ?? "", reason.trim())
+        : await reverseInventoryMovement(
+            itemId,
+            movement.id,
+            {
+              requestKey,
+              reason: reason.trim(),
+            },
+            returning,
+          );
+      onSaved(result, returning || !movement ? "invSaved" : "invReversalSaved");
     } catch (err) {
       setError(t(errorMessageKey(err)));
     } finally {
@@ -48,15 +63,28 @@ export function ReverseMovementModal({
   }
 
   return (
-    <Modal title={t("invReverseTitle")} onClose={onClose}>
+    <Modal
+      title={t(
+        !movement ? "invTransfer" : returning ? "invReturn" : "invReverseTitle",
+      )}
+      onClose={onClose}
+    >
       <form onSubmit={submit} className="grid gap-4">
-        <Alert tone="info">{t("invReverseHint")}</Alert>
+        <Alert tone="info">
+          {t(
+            !movement
+              ? "invTransferHint"
+              : returning
+                ? "invReturnHint"
+                : "invReverseHint",
+          )}
+        </Alert>
         {error && <Alert>{error}</Alert>}
-        <FormField label={t("invFieldReason")}>
+        <FormField label={t(!movement ? "invDestination" : "invFieldReason")}>
           {(props) => (
             <Input
               {...props}
-              maxLength={200}
+              maxLength={movement ? 200 : 100}
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -69,10 +97,18 @@ export function ReverseMovementModal({
           </Button>
           <Button
             type="submit"
-            className="btn-error"
+            className={returning || !movement ? "btn-primary" : "btn-error"}
             disabled={busy || !reason.trim()}
           >
-            {t(busy ? "invSaving" : "invReverse")}
+            {t(
+              busy
+                ? "invSaving"
+                : !movement
+                  ? "invTransfer"
+                  : returning
+                    ? "invReturn"
+                    : "invReverse",
+            )}
           </Button>
         </div>
       </form>

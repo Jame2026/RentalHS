@@ -113,7 +113,7 @@ export function PropertiesPage({
       )}
       <PageHeader
         title={t(settings ? "propRecords" : "properties")}
-        subtitle={t(settings ? "propSettingsHint" : "propSubtitle")}
+        subtitle={settings ? t("propSettingsHint") : undefined}
         actions={
           <>
             {settings ? (

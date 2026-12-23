@@ -10,6 +10,7 @@ import { Button } from "@/frontend/components/ui/Button";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
 import { BackLink } from "./BackLink";
 import { settingsFields } from "@/shared/schemas/property-settings";
+import { stockFields, assetFields } from "@/shared/schemas/inventory-forms";
 import { roomFormFields, roomFormSections } from "@/shared/schemas/room-forms";
 import type { PropertyTemplate } from "@/shared/schemas/form-templates";
 import { sections as propertySections } from "./propertySettingsLabels";
@@ -21,7 +22,23 @@ import {
   type FormKind,
 } from "./usePropertyForms";
 
+const inventoryText = {
+  title: "invSettings",
+  help: "invFormsHelp",
+  fieldHelp: "invFieldsHelp",
+  confirm: "invDeleteTemplate",
+};
 const kinds = {
+  stock: {
+    ...inventoryText,
+    fields: stockFields,
+    sections: { 1: "invBasic", 2: "invStockCost", 3: "invAdditional" },
+  },
+  asset: {
+    ...inventoryText,
+    fields: assetFields,
+    sections: { 1: "invBasic", 2: "assetDetailsOptional", 3: "invMaintenance" },
+  },
   property: {
     fields: settingsFields,
     sections: propertySections,
@@ -41,11 +58,13 @@ const kinds = {
 };
 
 export function PropertyFormsManager({
+  tabs,
   kind = "property",
   onUse,
   useDisabled,
   settingsHref,
 }: {
+  tabs?: React.ReactNode;
   kind?: FormKind;
   onUse: (form: PropertyTemplate) => void;
   /** Explains why Use form is unavailable, such as no property to add rooms to. */
@@ -127,6 +146,7 @@ export function PropertyFormsManager({
           </>
         }
       />
+      {tabs}
       {data.sample && <Alert tone="info">{t("propDemoForms")}</Alert>}
       {!draft && !removing && error}
       {!forms.some((f) => f.enabled) && (

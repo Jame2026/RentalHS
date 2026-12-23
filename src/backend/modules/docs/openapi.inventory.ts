@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  transferSchema,
   adjustmentSchema,
   inventoryItemSchema,
   inventoryItemUpdateSchema,
@@ -72,7 +73,10 @@ export function inventoryPaths(error: ErrorResponse) {
         responses: responses(),
       },
       post: {
-        ...operation("inventory:manage", "Add an item with no stock"),
+        ...operation(
+          "inventory:manage",
+          "Add an item with optional opening stock and no expense",
+        ),
         requestBody: body(inventoryItemSchema),
         responses: responses("Name in use in this category"),
       },
@@ -115,6 +119,20 @@ export function inventoryPaths(error: ErrorResponse) {
       "More than is on hand",
       usageSchema,
     ),
+    [base + "/{id}/transfers"]: post(
+      "inventory:manage",
+      "Move all stock to another storage location",
+      "Location changed",
+      transferSchema,
+    ),
+    [base + "/{id}/movements/{movementId}/return"]: {
+      post: {
+        ...operation("inventory:adjust", "Return an entire room usage"),
+        parameters: [...parameters, param("movementId", "path", "Usage ID")],
+        requestBody: body(reversalSchema),
+        responses: responses("Already returned or reversed"),
+      },
+    },
     [base + "/{id}/adjustments"]: post(
       "inventory:adjust",
       "Set the stock to a counted quantity",

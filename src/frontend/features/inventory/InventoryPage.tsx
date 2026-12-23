@@ -97,7 +97,14 @@ export function InventoryPage({
   }
 
   function resetFilters() {
-    navigate({ q: "", category: "", property: "", low: false, archived: false, page: 1 });
+    navigate({
+      q: "",
+      category: "",
+      property: "",
+      low: false,
+      archived: false,
+      page: 1,
+    });
   }
 
   function saved(_result: InventoryActionResult, noticeKey: string) {
@@ -133,7 +140,6 @@ export function InventoryPage({
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <PageHeader
         title={t("inventory")}
-        subtitle={t("invSubtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {list.canSeeExpenses && (
@@ -147,7 +153,9 @@ export function InventoryPage({
                 className="btn-primary"
                 onClick={() => {
                   setNotice("");
-                  setDialog({ kind: tab === "assets" ? "createAsset" : "create" });
+                  setDialog({
+                    kind: tab === "assets" ? "createAsset" : "create",
+                  });
                 }}
               >
                 <PlusIcon aria-hidden="true" className="size-4" />
@@ -180,96 +188,98 @@ export function InventoryPage({
       {tab === "stock" && <InventorySummaryCards summary={list.summary} />}
 
       {tab === "stock" && (
-      <section
-        aria-label={t("inventory")}
-        aria-busy={pending}
-        className="panel min-w-0 overflow-hidden"
-      >
-        <InventoryFilters
-          key={`${filters.q}|${filters.category}|${filters.property}|${filters.low}|${filters.archived}`}
-          initial={filters}
-          categories={list.categories}
-          properties={list.properties}
-          onApply={(next) => navigate({ ...next, page: 1 })}
-          onReset={resetFilters}
-        />
-
-        <div
-          className={`border-t border-base-300 ${pending ? "opacity-60" : ""}`}
+        <section
+          aria-label={t("inventory")}
+          aria-busy={pending}
+          className="panel min-w-0 overflow-hidden"
         >
-          {list.rows.length > 0 ? (
-            <InventoryTable
-              rows={list.rows}
-              showProperty={list.properties.length > 1}
-              onUse={(item) => {
-                setNotice("");
-                setDialog({ kind: "use", item });
-              }}
-              onBuy={(item) => {
-                setNotice("");
-                setDialog({ kind: "buy", item });
-              }}
-              onEdit={(item) => {
-                setNotice("");
-                setDialog({ kind: "edit", item });
-              }}
-              onAdjust={(item) => {
-                setNotice("");
-                setDialog({ kind: "adjust", item });
-              }}
-              onArchive={(item) => {
-                setNotice("");
-                setActionError("");
-                setDialog({ kind: "archive", item });
-              }}
-              onRestore={(item) => {
-                setNotice("");
-                setActionError("");
-                setDialog({ kind: "restore", item });
-              }}
-            />
-          ) : hasFilters || list.page > 1 ? (
-            <EmptyState>
-              <span className="block font-semibold text-base-content">
-                {t("invNoMatchTitle")}
-              </span>
-              <span className="mt-1 block text-sm">{t("invNoMatchHint")}</span>
-              <Button className="btn-outline mt-3" onClick={resetFilters}>
-                {t("invReset")}
-              </Button>
-            </EmptyState>
-          ) : (
-            <EmptyState>
-              <span className="block font-semibold text-base-content">
-                {t("invEmptyTitle")}
-              </span>
-              <span className="mt-1 block text-sm">{t("invEmptyHint")}</span>
-              {canAdd && (
-                <Button
-                  className="btn-primary mt-3"
-                  onClick={() => {
-                    setNotice("");
-                    setDialog({ kind: "create" });
-                  }}
-                >
-                  <PlusIcon aria-hidden="true" className="size-4" />
-                  {t("invAddItem")}
-                </Button>
-              )}
-            </EmptyState>
-          )}
-        </div>
-
-        {list.total > 0 && (
-          <LedgerPagination
-            page={list.page}
-            limit={list.limit}
-            total={list.total}
-            showingKey="invShowing"
-            onChange={({ page }) => navigate({ page })}
+          <InventoryFilters
+            key={`${filters.q}|${filters.category}|${filters.property}|${filters.low}|${filters.archived}`}
+            initial={filters}
+            categories={list.categories}
+            properties={list.properties}
+            onApply={(next) => navigate({ ...next, page: 1 })}
+            onReset={resetFilters}
           />
-        )}
-      </section>
+
+          <div
+            className={`border-t border-base-300 ${pending ? "opacity-60" : ""}`}
+          >
+            {list.rows.length > 0 ? (
+              <InventoryTable
+                rows={list.rows}
+                showProperty={list.properties.length > 1}
+                onUse={(item) => {
+                  setNotice("");
+                  setDialog({ kind: "use", item });
+                }}
+                onBuy={(item) => {
+                  setNotice("");
+                  setDialog({ kind: "buy", item });
+                }}
+                onEdit={(item) => {
+                  setNotice("");
+                  setDialog({ kind: "edit", item });
+                }}
+                onAdjust={(item) => {
+                  setNotice("");
+                  setDialog({ kind: "adjust", item });
+                }}
+                onArchive={(item) => {
+                  setNotice("");
+                  setActionError("");
+                  setDialog({ kind: "archive", item });
+                }}
+                onRestore={(item) => {
+                  setNotice("");
+                  setActionError("");
+                  setDialog({ kind: "restore", item });
+                }}
+              />
+            ) : hasFilters || list.page > 1 ? (
+              <EmptyState>
+                <span className="block font-semibold text-base-content">
+                  {t("invNoMatchTitle")}
+                </span>
+                <span className="mt-1 block text-sm">
+                  {t("invNoMatchHint")}
+                </span>
+                <Button className="btn-outline mt-3" onClick={resetFilters}>
+                  {t("invReset")}
+                </Button>
+              </EmptyState>
+            ) : (
+              <EmptyState>
+                <span className="block font-semibold text-base-content">
+                  {t("invEmptyTitle")}
+                </span>
+                <span className="mt-1 block text-sm">{t("invEmptyHint")}</span>
+                {canAdd && (
+                  <Button
+                    className="btn-primary mt-3"
+                    onClick={() => {
+                      setNotice("");
+                      setDialog({ kind: "create" });
+                    }}
+                  >
+                    <PlusIcon aria-hidden="true" className="size-4" />
+                    {t("invAddItem")}
+                  </Button>
+                )}
+              </EmptyState>
+            )}
+          </div>
+
+          {list.total > 0 && (
+            <LedgerPagination
+              page={list.page}
+              limit={list.limit}
+              total={list.total}
+              showingKey="invShowing"
+              onChange={({ page }) => navigate({ page })}
+            />
+          )}
+        </section>
       )}
 
       {tab === "assets" && (
@@ -286,6 +296,7 @@ export function InventoryPage({
 
       {dialog?.kind === "create" && (
         <ItemFormModal
+          suggestions={list.suggestions}
           item={null}
           properties={list.managed}
           categories={list.categories}
@@ -308,6 +319,7 @@ export function InventoryPage({
       )}
       {dialog?.kind === "edit" && (
         <ItemFormModal
+          suggestions={list.suggestions}
           item={dialog.item}
           properties={list.managed}
           categories={list.categories}

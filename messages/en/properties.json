@@ -32,7 +32,6 @@
   "excelCurrency": "Blank uses the property currency.",
   "excelDeposit": "Blank calculates the deposit using the property’s deposit months.",
   "properties": "Properties",
-  "propSubtitle": "Buildings you manage and the state of their rooms.",
   "propAdd": "Add property",
   "propSettings": "Property settings",
   "propManageForms": "Manage forms",

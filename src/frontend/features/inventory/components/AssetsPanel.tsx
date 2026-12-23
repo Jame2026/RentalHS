@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -24,7 +25,10 @@ type AssetDialog =
   | { kind: "delete"; asset: AssetRow }
   | null;
 
-export const conditionTone: Record<AssetRow["condition"], "success" | "info" | "warning" | "error"> = {
+export const conditionTone: Record<
+  AssetRow["condition"],
+  "success" | "info" | "warning" | "error"
+> = {
   NEW: "success",
   GOOD: "success",
   FAIR: "info",
@@ -74,7 +78,9 @@ export function AssetsPanel({
       onChanged("assetDeleted");
     } catch (err) {
       const code = err instanceof Error ? err.message : "";
-      setError(t(code === "CONFLICT" ? "assetDeleteBlocked" : "invErrorFailed"));
+      setError(
+        t(code === "CONFLICT" ? "assetDeleteBlocked" : "invErrorFailed"),
+      );
     } finally {
       setBusy(false);
     }
@@ -115,14 +121,32 @@ export function AssetsPanel({
                 <th className="text-right">{t("invFieldQuantity")}</th>
                 <th>{t("assetFieldCondition")}</th>
                 <th>{t("assetFieldStatus")}</th>
-                {canManage && <th className="text-right">{t("invColActions")}</th>}
+                {canManage && (
+                  <th className="text-right">{t("invColActions")}</th>
+                )}
               </tr>
             </thead>
             <tbody>
               {rows.map((asset) => (
                 <tr key={asset.id} className="hover:bg-base-200">
                   <td>
+                    {asset.photoUrls?.[0]?.startsWith(
+                      "data:image/jpeg;base64,",
+                    ) && (
+                      <Image
+                        unoptimized
+                        src={asset.photoUrls[0]}
+                        alt=""
+                        width={48}
+                        height={48}
+                      />
+                    )}
                     <span className="font-medium khmer-safe">{asset.name}</span>
+                    {asset.nextServiceDate && (
+                      <span className="block text-sm">
+                        {t("invServiceDue")} {asset.nextServiceDate}
+                      </span>
+                    )}
                     {(asset.assetTag || asset.serialNumber) && (
                       <span className="block text-xs text-secondary-text">
                         {[asset.assetTag, asset.serialNumber]
@@ -248,7 +272,8 @@ function TransferAssetModal({
   const [toRoomId, setToRoomId] = useState(rooms[0]?.id ?? "");
   const [toLocationDetail, setToLocationDetail] = useState("");
   const [quantityMoved, setQuantityMoved] = useState("1");
-  const [reason, setReason] = useState<(typeof assetTransferReasons)[number]>("ROOM_SWAP");
+  const [reason, setReason] =
+    useState<(typeof assetTransferReasons)[number]>("ROOM_SWAP");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -287,7 +312,10 @@ function TransferAssetModal({
   }
 
   return (
-    <Modal title={t("assetTransferTitle", { name: asset.name })} onClose={onClose}>
+    <Modal
+      title={t("assetTransferTitle", { name: asset.name })}
+      onClose={onClose}
+    >
       <form onSubmit={submit} className="grid gap-4">
         {error && <Alert>{error}</Alert>}
 

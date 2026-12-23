@@ -87,7 +87,11 @@ export async function buyInventoryStock(
 }
 
 export const recordInventoryUsage = (id: string, input: UsageInput) =>
-  sendJson<InventoryActionResult>(`/api/v1/inventory/${id}/usage`, "POST", input);
+  sendJson<InventoryActionResult>(
+    `/api/v1/inventory/${id}/usage`,
+    "POST",
+    input,
+  );
 
 export const adjustInventoryStock = (id: string, input: AdjustmentInput) =>
   sendJson<InventoryActionResult>(
@@ -96,13 +100,25 @@ export const adjustInventoryStock = (id: string, input: AdjustmentInput) =>
     input,
   );
 
+export const transferInventory = (
+  itemId: string,
+  requestKey: string,
+  from: string,
+  to: string,
+) =>
+  sendJson<InventoryActionResult>(
+    "/api/v1/inventory/" + itemId + "/transfers",
+    "POST",
+    { requestKey, from, to },
+  );
 export const reverseInventoryMovement = (
   itemId: string,
   movementId: string,
   input: ReversalInput,
+  returning = false,
 ) =>
   sendJson<InventoryActionResult>(
-    `/api/v1/inventory/${itemId}/movements/${movementId}/reverse`,
+    `/api/v1/inventory/${itemId}/movements/${movementId}/${returning ? "return" : "reverse"}`,
     "POST",
     input,
   );

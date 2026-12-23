@@ -7,6 +7,9 @@ import { ledgerPaymentMethods } from "./tenant-ledger.schema.ts";
 
 export const inventoryPageSize = 25;
 export const movementTypes = [
+  "opening",
+  "returned",
+  "transfer",
   "purchase",
   "usage",
   "adjustment",
@@ -31,7 +34,21 @@ const pastDate = dateSchema.refine((value) => value <= localDate());
 // Made once for each dialog, so a double click is one movement.
 const requestKey = z.uuid();
 
+export const thumbnailSchema = z
+  .string()
+  .max(48000)
+  .regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/);
+export const transferSchema = z
+  .strictObject({ requestKey, from: text(100), to: text(100, 1) })
+  .refine((v) => v.from !== v.to);
+export type TransferInput = z.infer<typeof transferSchema>;
 const itemFields = {
+  brand: text(100).optional(),
+  subcategory: text(80).optional(),
+  barcode: text(80).optional(),
+  storageLocation: text(100).optional(),
+  preferredSupplier: text(120).optional(),
+  image: z.union([z.literal(""), thumbnailSchema]).optional(),
   name: text(150, 1),
   // An existing category, or the name of a new one.
   categoryId: z.string().trim(),
@@ -47,7 +64,16 @@ const oneCategory = (value: { categoryId: string; newCategory: string }) =>
 const categoryError = { path: ["categoryId"], message: "Choose a category" };
 
 export const inventoryItemSchema = z
-  .strictObject({ propertyId: idSchema, ...itemFields })
+  .strictObject({
+    propertyId: idSchema,
+    ...itemFields,
+    openingQuantity: anyQuantity.default("0"),
+    openingUnitCost: price.default(""),
+  })
+  .refine(
+    (v) => /[1-9]/.test(v.openingQuantity) === Boolean(v.openingUnitCost),
+    { path: ["openingUnitCost"] },
+  )
   .refine(oneCategory, categoryError);
 export type InventoryItemInput = z.infer<typeof inventoryItemSchema>;
 

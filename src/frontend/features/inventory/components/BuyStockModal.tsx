@@ -8,11 +8,7 @@ import type {
 } from "@/shared/types/inventory.types";
 import { localDate } from "@/shared/utils/date";
 import { fromKhmerNumber } from "@/shared/utils/khmer-number";
-import {
-  purchaseTotal,
-  typedTotal,
-  unitFromTotal,
-} from "@/shared/utils/stock";
+import { purchaseTotal, typedTotal, unitFromTotal } from "@/shared/utils/stock";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
 import { FormField } from "@/frontend/components/ui/FormField";
@@ -43,7 +39,7 @@ export function BuyStockModal({
   const [unitCost, setUnitCost] = useState("");
   const [totalCost, setTotalCost] = useState("");
   const [date, setDate] = useState(() => localDate());
-  const [supplier, setSupplier] = useState("");
+  const [supplier, setSupplier] = useState(item.preferredSupplier);
   const [method, setMethod] =
     useState<(typeof ledgerPaymentMethods)[number]>("cash");
   const [reference, setReference] = useState("");
@@ -168,9 +164,7 @@ export function BuyStockModal({
                 priceBy === "unit" ? "invCalculatedTotal" : "invCalculatedUnit",
               )}
             </span>
-            <span className="font-semibold tabular-nums">
-              {preview || "—"}
-            </span>
+            <span className="font-semibold tabular-nums">{preview || "—"}</span>
           </div>
         </div>
 

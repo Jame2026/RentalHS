@@ -1,3 +1,4 @@
+import { stockCatalog, assetCatalog } from "@/shared/schemas/inventory-forms";
 import { z } from "zod";
 import {
   formsSchema,
@@ -23,7 +24,7 @@ const headers = { "Cache-Control": "private, no-store" };
 
 /** GET and PATCH handlers for one record type's personal form templates. */
 function templateRoutes(options: {
-  kind: "property" | "room";
+  kind: "property" | "room" | "stock" | "asset";
   allowed: (actor: Principal) => boolean;
   schema: z.ZodType<FormCatalog>;
   initial: FormCatalog;
@@ -101,3 +102,13 @@ const roomForms = templateRoutes({
 });
 export const getRoomForms = roomForms.get;
 export const updateRoomForms = roomForms.update;
+export const stockForms = templateRoutes({
+  kind: "stock",
+  allowed: (actor) => permittedProperties(actor, "inventory:manage").length > 0,
+  ...stockCatalog,
+});
+export const assetForms = templateRoutes({
+  kind: "asset",
+  allowed: (actor) => permittedProperties(actor, "inventory:manage").length > 0,
+  ...assetCatalog,
+});

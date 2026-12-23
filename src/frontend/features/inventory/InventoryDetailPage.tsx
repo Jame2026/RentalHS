@@ -24,6 +24,9 @@ import { ReverseMovementModal } from "./components/ReverseMovementModal";
 import { UseStockModal } from "./components/UseStockModal";
 
 const typeTone: Record<MovementRow["type"], BadgeTone> = {
+  opening: "success",
+  transfer: "info",
+  returned: "success",
   purchase: "success",
   usage: "info",
   adjustment: "warning",
@@ -42,7 +45,8 @@ export function InventoryDetailPage({ item }: { item: InventoryDetail }) {
     | { kind: "use" }
     | { kind: "adjust" }
     | { kind: "edit" }
-    | { kind: "reverse"; movement: MovementRow }
+    | { kind: "transfer" }
+    | { kind: "reverse" | "return"; movement: MovementRow }
     | null
   >(null);
 
@@ -77,9 +81,27 @@ export function InventoryDetailPage({ item }: { item: InventoryDetail }) {
 
       <PageHeader
         title={item.name}
-        subtitle={`${item.category} · ${item.property}`}
+        subtitle={[
+          item.sku,
+          item.category,
+          item.subcategory,
+          item.brand,
+          item.property,
+          item.storageLocation,
+          item.barcode,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {item.can.manage && !item.archived && item.quantity !== "0" && (
+              <Button
+                className="btn-outline"
+                onClick={() => setDialog({ kind: "transfer" })}
+              >
+                {t("invTransfer")}
+              </Button>
+            )}
             {item.can.use && (
               <Button
                 className="btn-outline"
@@ -216,7 +238,13 @@ export function InventoryDetailPage({ item }: { item: InventoryDetail }) {
                           </div>
                           {(move.reason || move.notes) && (
                             <p className="mt-0.5 text-xs text-secondary-text khmer-safe">
-                              {move.reason || move.notes}
+                              {move.type === "transfer"
+                                ? [move.notes || "—", move.reason].join(" → ")
+                                : move.type === "adjustment"
+                                  ? [t("invReason_" + move.reason), move.notes]
+                                      .filter(Boolean)
+                                      .join(" · ")
+                                  : move.reason || move.notes}
                             </p>
                           )}
                         </td>
@@ -257,6 +285,16 @@ export function InventoryDetailPage({ item }: { item: InventoryDetail }) {
                           {formatStock(move.balance)} {item.unit}
                         </td>
                         <td className="text-right whitespace-nowrap">
+                          {move.canReverse && move.type === "usage" && (
+                            <Button
+                              className="btn-outline btn-xs"
+                              onClick={() =>
+                                setDialog({ kind: "return", movement: move })
+                              }
+                            >
+                              {t("invReturn")}
+                            </Button>
+                          )}
                           {move.canReverse && (
                             <Button
                               className="btn-ghost btn-xs text-error-text"
@@ -326,8 +364,17 @@ export function InventoryDetailPage({ item }: { item: InventoryDetail }) {
           onSaved={saved}
         />
       )}
-      {dialog?.kind === "reverse" && (
+      {dialog?.kind === "transfer" && (
         <ReverseMovementModal
+          itemId={item.id}
+          from={item.storageLocation}
+          onClose={() => setDialog(null)}
+          onSaved={saved}
+        />
+      )}
+      {(dialog?.kind === "return" || dialog?.kind === "reverse") && (
+        <ReverseMovementModal
+          returning={dialog.kind === "return"}
           itemId={item.id}
           movement={dialog.movement}
           onClose={() => setDialog(null)}

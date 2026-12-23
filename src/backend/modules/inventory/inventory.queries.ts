@@ -41,6 +41,13 @@ function toRow(item: Item, scope: InventoryScope): InventoryRow {
   const level = item.lowStockLevel?.toString() ?? null;
   return {
     id: item.id,
+    sku: "STK-" + String(item.skuNumber).padStart(5, "0"),
+    brand: item.brand ?? "",
+    subcategory: item.subcategory ?? "",
+    storageLocation: item.storageLocation ?? "",
+    preferredSupplier: costs ? (item.preferredSupplier ?? "") : "",
+    barcode: item.barcode ?? "",
+    image: item.image ?? "",
     name: item.name,
     category: item.category.name,
     categoryId: item.categoryId,
@@ -120,7 +127,19 @@ export async function listInventory(
     ),
     archivedAt: query.archived ? { not: null } : null,
     ...(query.category ? { categoryId: query.category } : {}),
-    ...(query.q ? { name: { contains: query.q, mode: "insensitive" } } : {}),
+    ...(query.q
+      ? {
+          OR: [
+            { name: { contains: query.q, mode: "insensitive" } },
+            { barcode: { equals: query.q, mode: "insensitive" } },
+            { brand: { contains: query.q, mode: "insensitive" } },
+            ...(/^STK-\d{1,10}$/i.test(query.q) &&
+            Number(query.q.slice(4)) <= 2147483647
+              ? [{ skuNumber: Number(query.q.slice(4)) }]
+              : []),
+          ],
+        }
+      : {}),
     ...(query.low
       ? { quantity: { lte: db.inventoryItem.fields.lowStockLevel } }
       : {}),
@@ -221,7 +240,10 @@ export async function inventoryDetail(
       balance: move.balanceQuantity.toString(),
       reversed: !!move.reversal,
       reversedType: move.reversedMovement?.type ?? null,
-      canReverse: row.can.adjust && move.type !== "reversal" && !move.reversal,
+      canReverse:
+        row.can.adjust &&
+        !["returned", "transfer", "reversal"].includes(move.type) &&
+        !move.reversal,
     })),
   };
 }

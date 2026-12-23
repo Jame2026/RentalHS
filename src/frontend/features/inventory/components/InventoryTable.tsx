@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { InventoryRow } from "@/shared/types/inventory.types";
@@ -49,18 +50,41 @@ export function InventoryTable({
           {rows.map((item) => {
             const href = `/${locale}/inventory/${item.id}`;
             return (
-              <tr key={item.id} className="border-base-200 hover:bg-base-200/40">
+              <tr
+                key={item.id}
+                className="border-base-200 hover:bg-base-200/40"
+              >
                 <td className="font-medium">
                   <div className="flex items-center gap-2">
-                    <Link href={href} className="link-hover font-semibold khmer-safe">
+                    {item.image && (
+                      <Image
+                        unoptimized
+                        src={item.image}
+                        alt=""
+                        width={44}
+                        height={44}
+                        className="rounded"
+                      />
+                    )}
+                    <Link
+                      href={href}
+                      className="link-hover font-semibold khmer-safe"
+                    >
                       {item.name}
+                      <span className="block text-xs text-secondary-text">
+                        {[item.sku, item.storageLocation]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     </Link>
                     {item.archived && (
                       <Badge tone="neutral">{t("invArchivedBadge")}</Badge>
                     )}
                   </div>
                 </td>
-                <td className="text-secondary-text khmer-safe">{item.category}</td>
+                <td className="text-secondary-text khmer-safe">
+                  {item.category}
+                </td>
                 {showProperty && (
                   <td className="text-secondary-text khmer-safe">
                     {item.property}

@@ -160,3 +160,11 @@ Use 401 for missing authentication, 403 for denied actions (including a permissi
 ```
 
 Accept propertyId, cursor and limit on collection reads. Default to 25 rows and cap at 100. Return data and nextCursor using a stable ordering with ID as the tie-breaker.
+
+## Inventory movements
+
+POST `/api/v1/inventory` accepts openingQuantity (defaults to zero) and openingUnitCost (required for a positive quantity). Opening balances create no expense. POST `/api/v1/inventory/:id/transfers` moves the full balance within the property using from, to and requestKey. POST `/api/v1/inventory/:id/movements/:movementId/return` restores a room usage once at its original cost using reason and requestKey.
+
+GET and PATCH `/api/stock-forms` and `/api/asset-forms` use the room template contract with independent personal catalogs. Both require inventory:manage. Creating assets still requires properties:update. Opening quantity and unit cost share one visibility setting.
+
+GET `/api/v1/inventory-options` returns managed properties, categories, supplier and location suggestions, and permitted asset destinations for the inventory settings page.

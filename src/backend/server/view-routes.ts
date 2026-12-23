@@ -9,7 +9,7 @@ import { AppError } from "../errors/app-error";
 import { handleRequest } from "../errors/error-handler";
 import { getBillingPage } from "../modules/billing";
 import { getDashboardData, getOwnerRentals } from "../modules/dashboard";
-import { getInventoryView } from "../modules/inventory";
+import { getInventoryOptions, getInventoryView } from "../modules/inventory";
 import { getProperties, getPropertyExportRecords } from "../modules/properties";
 import { getRoomFormOptions } from "../modules/rooms";
 import {
@@ -105,6 +105,10 @@ export function registerViewRoutes(router: Router) {
       ]);
       return { list, exportRecords };
     }),
+  );
+  router.get(
+    "/v1/inventory-options",
+    read(z.strictObject({}), getInventoryOptions),
   );
   router.get(
     "/v1/inventory-view",

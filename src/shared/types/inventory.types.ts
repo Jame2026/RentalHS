@@ -3,6 +3,13 @@ import type { Currency } from "./currency.types.ts";
 
 // Costs are null for users who may not see them.
 export type InventoryRow = {
+  sku: string;
+  brand: string;
+  subcategory: string;
+  storageLocation: string;
+  preferredSupplier: string;
+  barcode: string;
+  image: string;
   id: string;
   name: string;
   category: string;
@@ -31,6 +38,10 @@ export type InventorySummary = {
   values: { currency: Currency; totalMinor: string }[] | null;
 };
 export type InventoryList = {
+  suggestions?: Pick<
+    InventoryRow,
+    "propertyId" | "storageLocation" | "preferredSupplier"
+  >[];
   rows: InventoryRow[];
   page: number;
   limit: number;

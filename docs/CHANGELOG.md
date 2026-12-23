@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Settings now supports personal stock and asset forms using the same controls as property and room forms.
+
+- Inventory now assigns stock codes, supports opening balances without expenses, records storage transfers and room returns, and accepts stock and asset images.
+
 ### Accounts · Sign-up and becoming an owner
 
 - **Sign Up** at `/register` takes a name, email and phone, then emails a link to set the password. It needs SMTP; without it the page says so. A new account has no role and sees only its personal home page.
