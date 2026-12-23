@@ -1,6 +1,11 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { useTranslations } from "next-intl";
+import { useChoices, uniqueOptions } from "./FieldOptions";
+import {
+  stockGroups as groups,
+  stockUnits,
+} from "@/shared/schemas/inventory-choices";
+import { useLocale, useTranslations } from "next-intl";
 import { currencies } from "@/shared/constants/currencies";
 import type { Currency } from "@/shared/types/currency.types";
 import type {
@@ -50,31 +55,19 @@ export function ItemFormModal({
     item?.propertyId ?? defaultProperty?.id ?? "",
   );
   const router = useRouter();
-  const groups = [
-    "Electrical",
-    "Cleaning Supplies",
-    "Toiletries",
-    "Bedding & Linen",
-    "Kitchen Supplies",
-    "Maintenance",
-    "Office Supplies",
-    "Guest Amenities",
-    "Safety Supplies",
-    "Other",
-  ];
-  const units = [
-    "Piece",
-    "Pack",
-    "Box",
-    "Bottle",
-    "Roll",
-    "Pair",
-    "Set",
-    "Bag",
-    "kg",
-    "L",
-    "m",
-  ];
+  const locale = useLocale();
+  const { data: lists } = useChoices(propertyId);
+  const units = lists?.units ?? stockUnits;
+  const rows = suggestions.filter((s) => s.propertyId === propertyId);
+  const locations =
+    lists?.locations ??
+    uniqueOptions([
+      t("invStore"),
+      t("invCloset"),
+      ...rows.map((r) => r.storageLocation),
+    ]);
+  const suppliers =
+    lists?.suppliers ?? uniqueOptions(rows.map((r) => r.preferredSupplier));
   const [group, setGroup] = useState(
     item && groups.includes(item.category)
       ? t("invGroup" + groups.indexOf(item.category))
@@ -83,19 +76,27 @@ export function ItemFormModal({
   const [image, setImage] = useState(item?.image ?? "");
   const [opening, setOpening] = useState("0");
   const [notice, setNotice] = useState(false);
-  const [custom, setCustom] = useState(!!item && !units.includes(item.unit));
+  const [pickedUnit, setPickedUnit] = useState<string | undefined>(item?.unit);
+  const custom = pickedUnit === "";
   const [currency, setCurrency] = useState<Currency>(
     item?.currency ?? defaultProperty?.currency ?? "USD",
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const options = [...new Set([...groups, ...categories.map((c) => c.name)])];
+  const options =
+    lists?.categories ??
+    uniqueOptions([...groups, ...categories.map((c) => c.name)]);
   const label = (name: string) =>
     groups.includes(name) ? t("invGroup" + groups.indexOf(name)) : name;
   const category =
-    options.find(
+    groups.find(
       (name) => label(name).toLowerCase() === group.trim().toLowerCase(),
     ) ?? group.trim();
+  const subs =
+    lists?.subcategories?.find((g) => g.category === category)?.items ??
+    (groups.includes(category)
+      ? t("invSubs" + groups.indexOf(category)).split("|")
+      : []);
   const hasStock = /[1-9១-៩]/.test(opening);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,7 +146,7 @@ export function ItemFormModal({
         setGroup("");
         setOpening("0");
         setImage("");
-        setCustom(false);
+        setPickedUnit(undefined);
         setNotice(true);
         form.querySelector<HTMLInputElement>('[name="name"]')?.focus();
         router.refresh();
@@ -160,6 +161,19 @@ export function ItemFormModal({
   const heading = "sm:col-span-2 font-semibold text-primary";
   const form = (
     <form onSubmit={submit} className="grid gap-4">
+      <a
+        className="link link-primary justify-self-end text-sm"
+        target="_blank"
+        rel="noopener"
+        href={
+          "/" +
+          locale +
+          "/settings/inventory?tab=choices&property=" +
+          encodeURIComponent(propertyId)
+        }
+      >
+        {t("invManageChoices")} ↗
+      </a>
       {notice && <Alert tone="success">{t("invSaved")}</Alert>}
       {!item && properties.length > 1 && (
         <label className={fieldClass}>
@@ -169,6 +183,8 @@ export function ItemFormModal({
             value={propertyId}
             onChange={(e) => {
               setPropertyId(e.target.value);
+              setPickedUnit(undefined);
+              setGroup("");
               setCurrency(
                 properties.find((p) => p.id === e.target.value)!.currency,
               );
@@ -228,10 +244,9 @@ export function ItemFormModal({
                 }
               />
               <datalist id="subgroups">
-                {groups.includes(category) &&
-                  t("invSubs" + groups.indexOf(category))
-                    .split("|")
-                    .map((s) => <option key={s}>{s}</option>)}
+                {subs.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
               </datalist>
             </label>
           </>
@@ -241,7 +256,17 @@ export function ItemFormModal({
             {" "}
             <label className={fieldClass}>
               {t("invBrand")}
-              <Input name="brand" maxLength={100} defaultValue={item?.brand} />
+              <datalist id="brands">
+                {lists?.brands?.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </datalist>
+              <Input
+                list="brands"
+                name="brand"
+                maxLength={100}
+                defaultValue={item?.brand}
+              />
             </label>
           </>
         )}
@@ -249,17 +274,22 @@ export function ItemFormModal({
           <label className={fieldClass}>
             {t("invFieldUnit")} *
             <Select
-              required
+              required={!custom}
               name="unit"
-              defaultValue={custom ? "custom" : (item?.unit ?? "Piece")}
-              onChange={(e) => setCustom(e.target.value === "custom")}
+              value={pickedUnit ?? units[0]}
+              onChange={(e) => setPickedUnit(e.target.value)}
             >
-              {units.map((u, i) => (
+              {pickedUnit && !units.includes(pickedUnit) && (
+                <option value={pickedUnit}>{pickedUnit}</option>
+              )}
+              {units.map((u) => (
                 <option key={u} value={u}>
-                  {t("invUnit" + i)}
+                  {stockUnits.includes(u)
+                    ? t("invUnit" + stockUnits.indexOf(u))
+                    : u}
                 </option>
               ))}
-              <option value="custom">{t("invCustom")}</option>
+              <option value="">{t("invCustom")}</option>
             </Select>
           </label>
           {custom && (
@@ -340,17 +370,9 @@ export function ItemFormModal({
                 defaultValue={item?.storageLocation}
               />
               <datalist id="locations">
-                {[
-                  t("invStore"),
-                  t("invCloset"),
-                  ...suggestions
-                    .filter((r) => r.propertyId === propertyId)
-                    .map((r) => r.storageLocation),
-                ]
-                  .filter(Boolean)
-                  .map((v, i) => (
-                    <option key={i}>{v}</option>
-                  ))}
+                {locations.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
               </datalist>
             </label>
           </>
@@ -368,14 +390,7 @@ export function ItemFormModal({
                 defaultValue={item?.preferredSupplier}
               />
               <datalist id="suppliers">
-                {[
-                  ...new Set(
-                    suggestions
-                      .filter((r) => r.propertyId === propertyId)
-                      .map((r) => r.preferredSupplier)
-                      .filter(Boolean),
-                  ),
-                ].map((v) => (
+                {suppliers.map((v) => (
                   <option key={v}>{v}</option>
                 ))}
               </datalist>

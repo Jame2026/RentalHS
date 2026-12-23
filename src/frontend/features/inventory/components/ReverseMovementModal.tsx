@@ -1,4 +1,5 @@
 "use client";
+import { useChoices } from "./FieldOptions";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import type {
@@ -18,6 +19,7 @@ import {
 
 export function ReverseMovementModal({
   returning = false,
+  propertyId,
   from,
   itemId,
   movement,
@@ -25,6 +27,7 @@ export function ReverseMovementModal({
   onSaved,
 }: {
   returning?: boolean;
+  propertyId?: string;
   from?: string;
   itemId: string;
   movement?: MovementRow;
@@ -32,6 +35,7 @@ export function ReverseMovementModal({
   onSaved: (result: InventoryActionResult, noticeKey: string) => void;
 }) {
   const t = useTranslations();
+  const { data: lists } = useChoices(propertyId ?? "");
   const [requestKey] = useState(() => crypto.randomUUID());
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -80,10 +84,18 @@ export function ReverseMovementModal({
           )}
         </Alert>
         {error && <Alert>{error}</Alert>}
+        <datalist id="destinations">
+          {(lists?.locations ?? [t("invStore"), t("invCloset")])
+            .filter((v) => v !== from)
+            .map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+        </datalist>
         <FormField label={t(!movement ? "invDestination" : "invFieldReason")}>
           {(props) => (
             <Input
               {...props}
+              list={movement ? undefined : "destinations"}
               maxLength={movement ? 200 : 100}
               required
               value={reason}

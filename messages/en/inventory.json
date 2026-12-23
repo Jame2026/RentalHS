@@ -283,12 +283,20 @@
   "invUnit9": "L",
   "invUnit10": "m",
   "invSettings": "Inventory settings",
-  "invSettingsHint": "Choose which stock and asset forms are available and add items with them.",
+  "invSettingsHint": "Manage stock and asset forms, storage locations and other field options.",
   "invFormsHelp": "Manage the forms you use to add stock items and assets in Settings.",
   "invFieldsHelp": "Choose which fields to show. Locked fields always stay visible.",
   "invDeleteTemplate": "Delete “{name}”? Existing stock and assets will be kept.",
   "invOpeningFields": "Opening quantity and unit cost",
   "invMaintenance": "Maintenance",
   "invNeedProperty": "You need access to a property to use this form.",
-  "invFormPicker": "Inventory form"
+  "invFormPicker": "Inventory form",
+  "invChoices": "Field options",
+  "invManageChoices": "Manage field options",
+  "invDiscardChoices": "Discard your unsaved changes?",
+  "invChoiceField": "Form field",
+  "invAddChoice": "Add option",
+  "invRemoveChoice": "Remove",
+  "invInvalidChoices": "Use unique, nonempty names. Keep at least one unit.",
+  "invNeedCategory": "Add a category first."
 }

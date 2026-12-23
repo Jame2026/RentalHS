@@ -1,4 +1,5 @@
 "use client";
+import { FieldOptions } from "./components/FieldOptions";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,16 +19,21 @@ import { ItemFormModal } from "./components/ItemFormModal";
 import type { InventoryList } from "@/shared/types/inventory.types";
 
 export type InventoryOptions = {
+  demo?: boolean;
   list: Pick<InventoryList, "managed" | "categories" | "suggestions">;
   assetManaged: InventoryList["managed"];
   assetRooms: AssetRoomOption[];
 };
 
 export function InventorySettings({
+  showChoices,
+  initialProperty,
   kind,
   formId,
   options,
 }: {
+  showChoices: boolean;
+  initialProperty?: string;
   kind: "stock" | "asset";
   formId?: string;
   options: InventoryOptions;
@@ -47,28 +53,48 @@ export function InventorySettings({
   const properties = stock ? list.managed : assetManaged;
   const active = catalog.data?.forms.filter((f) => f.enabled) ?? [];
   const template = active.find((f) => f.id === selection) ?? active[0];
+  const tabs = (
+    <nav aria-label={t("inventory")} className="flex flex-wrap gap-2">
+      {(["stock", "asset"] as const).map((tab) => (
+        <Link
+          key={tab}
+          className={
+            "btn btn-sm " +
+            (!showChoices && kind === tab ? "btn-primary" : "btn-outline")
+          }
+          aria-current={!showChoices && kind === tab ? "page" : undefined}
+          href={tab === "stock" ? base : base + "?tab=assets"}
+        >
+          {t(tab === "stock" ? "invTabStock" : "invTabAssets")}
+        </Link>
+      ))}
+      <Link
+        className={
+          "btn btn-sm " + (showChoices ? "btn-primary" : "btn-outline")
+        }
+        aria-current={showChoices ? "page" : undefined}
+        href={base + "?tab=choices"}
+      >
+        {t("invChoices")}
+      </Link>
+    </nav>
+  );
+  if (showChoices)
+    return (
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        <BackLink href={settings} label="settings" />
+        <h1 className="text-2xl font-semibold">{t("invSettings")}</h1>
+        {tabs}
+        <FieldOptions options={options} initialProperty={initialProperty} />
+      </div>
+    );
   if (!formId || !properties.length)
     return (
       <PropertyFormsManager
         kind={kind}
         settingsHref={settings}
         useDisabled={!properties.length ? t("invNeedProperty") : undefined}
-        tabs={
-          <nav aria-label={t("inventory")} className="flex flex-wrap gap-2">
-            {(["stock", "asset"] as const).map((tab) => (
-              <Link
-                key={tab}
-                className={
-                  "btn btn-sm " + (kind === tab ? "btn-primary" : "btn-outline")
-                }
-                aria-current={kind === tab ? "page" : undefined}
-                href={tab === "stock" ? base : base + "?tab=assets"}
-              >
-                {t(tab === "stock" ? "invTabStock" : "invTabAssets")}
-              </Link>
-            ))}
-          </nav>
-        }
+        tabs={tabs}
         onUse={({ id }) =>
           router.push(
             path + (stock ? "?" : "&") + "form=" + encodeURIComponent(id),

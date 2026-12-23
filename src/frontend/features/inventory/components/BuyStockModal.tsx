@@ -1,4 +1,5 @@
 "use client";
+import { useChoices } from "./FieldOptions";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { ledgerPaymentMethods } from "@/shared/schemas/tenant-ledger.schema";
@@ -33,6 +34,7 @@ export function BuyStockModal({
   onSaved: (result: InventoryActionResult, noticeKey: string) => void;
 }) {
   const t = useTranslations();
+  const { data: lists } = useChoices(item.propertyId);
   const [requestKey] = useState(() => crypto.randomUUID());
   const [quantity, setQuantity] = useState("");
   const [priceBy, setPriceBy] = useState<"unit" | "total">("unit");
@@ -204,11 +206,17 @@ export function BuyStockModal({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
+          <datalist id="purchase-suppliers">
+            {lists?.suppliers?.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </datalist>
           <FormField label={t("invFieldSupplier")}>
             {(props) => (
               <Input
                 {...props}
                 maxLength={120}
+                list="purchase-suppliers"
                 value={supplier}
                 onChange={(e) => setSupplier(e.target.value)}
               />

@@ -168,3 +168,5 @@ POST `/api/v1/inventory` accepts openingQuantity (defaults to zero) and openingU
 GET and PATCH `/api/stock-forms` and `/api/asset-forms` use the room template contract with independent personal catalogs. Both require inventory:manage. Creating assets still requires properties:update. Opening quantity and unit cost share one visibility setting.
 
 GET `/api/v1/inventory-options` returns managed properties, categories, supplier and location suggestions, and permitted asset destinations for the inventory settings page.
+
+GET and PATCH `/api/v1/inventory-options/:id` read and update suggested input values for one active property. Both require inventory:manage on that property. Send `{version, field, values}` and include `category` for subcategories. Stale writes return 409. The server audits the changed field without recording its values. Existing records and balances stay unchanged.

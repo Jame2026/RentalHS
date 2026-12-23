@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Inventory settings now supports property-specific field options for storage locations, suppliers, categories, subcategories, units and brands. Changes only affect suggestions.
+
 - Settings now supports personal stock and asset forms using the same controls as property and room forms.
 
 - Inventory now assigns stock codes, supports opening balances without expenses, records storage transfers and room returns, and accepts stock and asset images.

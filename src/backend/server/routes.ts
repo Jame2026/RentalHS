@@ -8,6 +8,10 @@ import {
 } from "../modules/properties/property.forms";
 import { Router } from "express";
 import {
+  getChoices,
+  saveChoices,
+} from "../modules/inventory/inventory.choices";
+import {
   activateUser,
   deactivateUser,
   getUser,
@@ -268,6 +272,8 @@ export function createApiRouter(): Router {
 
   // v1: Inventory
   router.get("/v1/inventory", adapt(getItems));
+  router.get("/v1/inventory-options/:id", adapt(getChoices));
+  router.patch("/v1/inventory-options/:id", adapt(saveChoices));
   router.post("/v1/inventory", adapt(postItem));
   router.get("/v1/inventory/:id", adapt(getItem));
   router.patch("/v1/inventory/:id", adapt(patchItem));

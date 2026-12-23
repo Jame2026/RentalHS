@@ -367,6 +367,7 @@ export function InventoryDetailPage({ item }: { item: InventoryDetail }) {
       {dialog?.kind === "transfer" && (
         <ReverseMovementModal
           itemId={item.id}
+          propertyId={item.propertyId}
           from={item.storageLocation}
           onClose={() => setDialog(null)}
           onSaved={saved}

@@ -28,6 +28,9 @@ An agent may be unable to see its exact usage or run `/compact` itself. It then 
 ### Inventory
 
 - Keep quantity-based stock and tracked assets in separate forms. [Inventory settings](../src/frontend/features/inventory/InventorySettings.tsx) uses the same personal form manager as Properties and Rooms. Stock and asset templates are independent. Required fields stay visible.
+- Use **Settings → Inventory settings → Field options** to manage storage locations, preferred suppliers, categories, subcategories, units and brands. The stock form also has a **Manage field options** shortcut. Choose a property and field, edit the suggestions and save. For subcategories, choose the parent category first.
+- Templates are personal. Field options are shared by inventory managers for the selected property. Changing suggestions leaves existing records, balances and movement history unchanged.
+- Store field options in the existing settings table under `inventory-choices:<propertyId>`. The [API](API.md#inventory-movements) requires `inventory:manage` for that property and rejects stale versions. Demo mode uses session storage. See the [handoff](HANDOFF.md#next-steps) for pending database and property isolation checks.
 - Opening quantity defaults to zero. A positive quantity requires a unit cost. Show or hide the two inputs together. Record opening stock without a purchase expense. See [Inventory movements](API.md#inventory-movements).
 - The current implementation transfers the entire balance within one property and returns an entire room usage once at its original cost. Partial movements would require separate design and tests.
 

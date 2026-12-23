@@ -1,4 +1,5 @@
 "use client";
+import { useChoices } from "./FieldOptions";
 import { InventoryImage } from "./InventoryImage";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
@@ -192,8 +193,16 @@ export function AssetFormModal({
     }
   }
 
+  const { data: lists } = useChoices(propertyId);
   const form = (
     <form onSubmit={submit} className="grid gap-4">
+      {(["locations", "suppliers", "brands"] as const).map((k) => (
+        <datalist key={k} id={"asset-" + k}>
+          {lists?.[k]?.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </datalist>
+      ))}
       {error && <Alert>{error}</Alert>}
       {!hidden.includes("image") && (
         <>
@@ -325,6 +334,9 @@ export function AssetFormModal({
             {(props) => (
               <Input
                 {...props}
+                list={
+                  locationType === "STORAGE" ? "asset-locations" : undefined
+                }
                 value={locationDetail}
                 maxLength={150}
                 required
@@ -468,6 +480,7 @@ export function AssetFormModal({
                 {(props) => (
                   <Input
                     {...props}
+                    list="asset-brands"
                     value={brand}
                     maxLength={80}
                     onChange={(e) => setBrand(e.target.value)}
@@ -661,6 +674,7 @@ export function AssetFormModal({
                 {(props) => (
                   <Input
                     {...props}
+                    list="asset-suppliers"
                     value={supplierName}
                     maxLength={120}
                     onChange={(e) => setSupplierName(e.target.value)}

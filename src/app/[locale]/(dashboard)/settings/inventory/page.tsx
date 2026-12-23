@@ -9,9 +9,9 @@ import {
 export default async function InventorySettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; form?: string }>;
+  searchParams: Promise<{ property?: string; tab?: string; form?: string }>;
 }) {
-  const [{ tab, form }, options] = await Promise.all([
+  const [{ tab, form, property }, options] = await Promise.all([
     searchParams,
     readApi<InventoryOptions>("inventory-options").catch((error: unknown) => {
       if (error instanceof ApiReadError && error.code === "FORBIDDEN")
@@ -27,6 +27,8 @@ export default async function InventorySettingsPage({
   return (
     <InventorySettings
       key={kind + ":" + (form ?? "")}
+      showChoices={tab === "choices"}
+      initialProperty={property}
       kind={kind}
       formId={form}
       options={options}

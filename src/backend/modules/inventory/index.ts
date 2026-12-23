@@ -149,6 +149,7 @@ export async function getInventoryOptions() {
   if (application.demo)
     return {
       list: { managed: [], categories: [] },
+      demo: true,
       assetManaged: [],
       assetRooms: [],
     };
