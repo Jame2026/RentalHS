@@ -24,9 +24,12 @@ export function reportCsv(
   { columns, rows }: Pick<ReportView, "columns" | "rows">,
   locale: Locale,
 ) {
-  const header = columns.flatMap(({ label, type }) => {
+  const header = columns.flatMap(({ label, type, khr, daysKey }) => {
     const text = textOf(label, locale);
-    return type === "money" ? [`${text} (USD)`, `${text} (KHR)`] : [text];
+    if (type === "money")
+      return [`${text} (USD)`, ...(khr ? [`${text} (KHR)`] : [])];
+    const days = locale === "km" ? "ចំនួនថ្ងៃ" : "days";
+    return daysKey ? [text, `${text} (${days})`] : [text];
   });
   const lines = rows.map((row) =>
     columns.flatMap((column) => {
@@ -34,9 +37,13 @@ export function reportCsv(
       if (column.type === "money")
         return [
           value && decimalString(BigInt(value), "USD"),
-          row[column.key + "Khr"] ?? "",
+          ...(column.khr ? [row[column.key + "Khr"] ?? ""] : []),
         ];
-      return [column.type === "text" ? safeCell(value) : value];
+      const isText = column.type === "text" || column.type === "detail";
+      return [
+        isText ? safeCell(value) : value,
+        ...(column.daysKey ? [row[column.daysKey] ?? ""] : []),
+      ];
     }),
   );
   return (
@@ -59,17 +66,22 @@ export async function reportHtml(
   const t = await getTranslations({ locale });
   const text = (key: string, values?: Record<string, string>) => t(key, values);
   const e = escapeHtml;
-  const { columns, rows, totals, cards, total } = view;
+  const { columns, rows, totals, totalCount, cards, report, notes } = view;
   const { faces, family } = await fontCss(locale);
   const printed = text("repPrinted", {
     time: formatDateTime(new Date()),
     user: by.user,
   });
   const title = textOf(view.report.title, locale);
-  const amount = ({ main, khr }: { main: string; khr?: string }) =>
-    e(main) + (khr ? `<small>${e(khr)}</small>` : "");
+  const amount = ({ main, khr, days }: ReturnType<typeof formatReportCell>) =>
+    e(main) +
+    (khr ? `<small>${e(khr)}</small>` : "") +
+    (days ? `<small>${e(days.text)}</small>` : "");
+  const isText = ({ type }: ReportColumn) =>
+    type === "text" || type === "date" || type === "detail";
+  const hasTotals = Object.keys(totals).length > 0;
   const cell = (column: ReportColumn, html: string, tag = "td") =>
-    `<${tag}${column.type === "text" || column.type === "date" ? "" : ' class="n"'}>${html}</${tag}>`;
+    `<${tag}${isText(column) ? "" : ' class="n"'}>${html}</${tag}>`;
   const info = [
     [text("repPeriod"), reportPeriod(view, locale, text)],
     ...reportFilterText(view, locale, text),
@@ -79,7 +91,11 @@ export async function reportHtml(
       return cell(column, amount(formatReportCell(totals, column, locale)));
     return cell(
       column,
-      index ? "" : e(text("repTotal", { count: String(total) })),
+      index === 0
+        ? e(text("repTotalLabel"))
+        : index === 1 && totalCount
+          ? e(textOf(totalCount, locale))
+          : "",
     );
   });
   return `<!DOCTYPE html><html lang="${locale}"><head><meta charset="utf-8">
@@ -110,7 +126,7 @@ th.n,td.n{text-align:right;white-space:nowrap}
 </style></head><body>
 <header><strong>${e(by.company)}</strong><h1>${e(title)}</h1><div class="muted">${e(printed)}</div></header>
 <dl>${info.map(([label, value]) => `<div><dt>${e(label)}:</dt><dd>${e(value)}</dd></div>`).join("")}</dl>
-<section class="cards">${cards.map(({ label, type, value, khr }) => `<div><span class="muted">${e(textOf(label, locale))}</span><strong>${amount(formatReportValue(type, value, khr, locale))}</strong></div>`).join("")}</section>
+<section class="cards">${cards.map(({ label, type, value, khr, suffix }) => `<div><span class="muted">${e(textOf(label, locale))}</span><strong>${amount(formatReportValue(type, value, khr, locale))}${suffix ? " " + e(textOf(suffix, locale)) : ""}</strong></div>`).join("")}</section>
 <table><thead><tr>${columns.map((column) => cell(column, e(textOf(column.label, locale)), "th")).join("")}</tr></thead>
 <tbody>${
     rows.length
@@ -119,9 +135,11 @@ th.n,td.n{text-align:right;white-space:nowrap}
             (row) =>
               `<tr>${columns.map((column) => cell(column, amount(formatReportCell(row, column, locale)))).join("")}</tr>`,
           )
-          .join("") + `<tr class="total">${totalCells.join("")}</tr>`
-      : `<tr><td colspan="${columns.length}" class="empty">${e(text("repEmpty"))}</td></tr>`
+          .join("") +
+        (hasTotals ? `<tr class="total">${totalCells.join("")}</tr>` : "")
+      : `<tr><td colspan="${columns.length}" class="empty">${e(report.empty ? textOf(report.empty, locale) : text("repEmpty"))}</td></tr>`
   }</tbody></table>
+${[...(report.note ? [report.note] : []), ...notes].map((note) => `<p class="muted">${e(textOf(note, locale))}</p>`).join("")}
 <script>addEventListener("load",()=>document.fonts.ready.then(()=>print()))</script>
 </body></html>`;
 }

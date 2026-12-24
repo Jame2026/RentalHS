@@ -3,6 +3,7 @@ import type {
   ReportEntry,
   ReportFilter,
   ReportGroup,
+  ReportTone,
   Text,
 } from "../types/report.types.ts";
 import type { PropertyRole } from "./permissions.ts";
@@ -15,28 +16,33 @@ export const reportGroups: { key: ReportGroup; title: Text }[] = [
   { key: "rooms", title: { en: "Rooms", km: "បន្ទប់" } },
   { key: "billing", title: { en: "Billing", km: "ការចេញវិក្កយបត្រ" } },
   { key: "collections", title: { en: "Collections", km: "ការប្រមូលប្រាក់" } },
-  { key: "development", title: { en: "Development", km: "សម្រាប់អ្នកអភិវឌ្ឍ" } },
 ];
 
 const managers: readonly PropertyRole[] = ["owner", "manager"];
 const everyone: readonly PropertyRole[] = ["owner", "manager", "staff"];
 
-const choice = (value: string, en: string, km: string): ReportChoice => ({
-  value,
-  label: { en, km },
-});
+const choice = (
+  value: string,
+  en: string,
+  km: string,
+  tone?: ReportTone,
+): ReportChoice => ({ value, label: { en, km }, ...(tone ? { tone } : {}) });
 const property: ReportFilter = { kind: "property" };
 const tenant: ReportFilter = { kind: "tenant" };
 const dates: ReportFilter = { kind: "dates" };
 
-export const paymentChoices = [
+const paymentChoices = [
   choice("unpaid", "Unpaid", "មិនទាន់បង់"),
   choice("partial", "Partly paid", "បង់មួយផ្នែក"),
   choice("paid", "Paid", "បានបង់"),
   choice("overdue", "Overdue", "ហួសកំណត់"),
 ];
 
-export const demoReportKey = "sample";
+export const actionChoices = [
+  choice("move_in", "Move in", "ចូលនៅ", "success"),
+  choice("move_out", "Move out", "ចាកចេញ", "warning"),
+  choice("transfer", "Transfer", "ប្តូរបន្ទប់", "info"),
+];
 
 export const reports: ReportEntry[] = [
   {
@@ -114,8 +120,20 @@ export const reports: ReportEntry[] = [
     },
     route: "/reports/vacant-rooms",
     filters: [property],
+    subtitle: {
+      en: "Rooms ready to rent on {date}",
+      km: "បន្ទប់ដែលអាចជួលបាន នៅថ្ងៃ {date}",
+    },
+    note: {
+      en: "Rent lost = monthly rent ÷ 30 × days empty. Rooms in maintenance are not included.",
+      km: "បាត់បង់ = ថ្លៃជួលប្រចាំខែ ÷ 30 × ចំនួនថ្ងៃទំនេរ។ មិនរាប់បញ្ចូលបន្ទប់កំពុងជួសជុលទេ។",
+    },
+    empty: {
+      en: "No vacant rooms. Every room is occupied or in maintenance.",
+      km: "គ្មានបន្ទប់ទំនេរទេ។ បន្ទប់ទាំងអស់មានអ្នកជួល ឬកំពុងជួសជុល។",
+    },
     roles: everyone,
-    ready: false,
+    ready: true,
   },
   {
     key: "room-occupancy",
@@ -127,32 +145,38 @@ export const reports: ReportEntry[] = [
     },
     route: "/reports/room-occupancy",
     filters: [property],
+    subtitle: {
+      en: "Occupancy per property on {date}",
+      km: "អត្រាជួលតាមអគារ នៅថ្ងៃ {date}",
+    },
+    note: {
+      en: "Occupancy = occupied rooms ÷ all rooms, including rooms in maintenance.",
+      km: "អត្រាជួល = បន្ទប់មានអ្នកជួល ÷ បន្ទប់ទាំងអស់ រាប់បញ្ចូលបន្ទប់កំពុងជួសជុល។",
+    },
+    empty: { en: "No properties yet.", km: "មិនទាន់មានអគារទេ។" },
     roles: everyone,
-    ready: false,
+    ready: true,
   },
   {
-    key: "assignment-history",
+    key: "room-assignment-history",
     group: "rooms",
     title: { en: "Room Assignment History", km: "ប្រវត្តិការចាត់បន្ទប់" },
     description: {
       en: "All move-ins and move-outs within a date range.",
       km: "ការចូលនៅ និងចាកចេញទាំងអស់ ក្នុងចន្លោះកាលបរិច្ឆេទ។",
     },
-    route: "/reports/assignment-history",
+    route: "/reports/room-assignment-history",
     filters: [
       property,
-      dates,
-      {
-        kind: "action",
-        choices: [
-          choice("move_in", "Move in", "ចូលនៅ"),
-          choice("transfer", "Transfer", "ប្តូរបន្ទប់"),
-          choice("move_out", "Move out", "ចាកចេញ"),
-        ],
-      },
+      { kind: "dates", start: "year" },
+      { kind: "action", choices: actionChoices },
     ],
+    empty: {
+      en: "No records for these filters.",
+      km: "មិនមានទិន្នន័យសម្រាប់លក្ខខណ្ឌនេះទេ។",
+    },
     roles: everyone,
-    ready: false,
+    ready: true,
   },
   {
     key: "monthly-billing",
@@ -260,25 +284,6 @@ export const reports: ReportEntry[] = [
     ],
     roles: managers,
     ready: false,
-  },
-  // Sample data that proves the layout. The API lists it in development only.
-  {
-    key: demoReportKey,
-    group: "development",
-    title: { en: "Sample Report", km: "របាយការណ៍គំរូ" },
-    description: {
-      en: "60 made-up payments that show the shared report layout.",
-      km: "ការបង់ប្រាក់សាកល្បង 60 ដើម្បីបង្ហាញទម្រង់របាយការណ៍រួម។",
-    },
-    route: "/reports/" + demoReportKey,
-    filters: [
-      property,
-      tenant,
-      dates,
-      { kind: "status", choices: paymentChoices },
-    ],
-    roles: managers,
-    ready: true,
   },
 ];
 

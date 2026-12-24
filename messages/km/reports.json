@@ -10,7 +10,6 @@
   "repToDate": "រហូតដល់ {date}",
   "repPeriod": "រយៈពេល",
   "repPrinted": "បោះពុម្ព {time} ដោយ {user}",
-  "repTotal": "សរុប ({count} ជួរ)",
   "repEmpty": "គ្មានទិន្នន័យត្រូវនឹងតម្រងនេះទេ។",
   "repPages": "ទំព័រ",
   "repPrevious": "មុន",
@@ -34,5 +33,11 @@
   "repProblem_filters": "តម្រងក្នុងតំណនេះមិនត្រឹមត្រូវទេ។",
   "repProblem_failed": "មិនអាចផ្ទុករបាយការណ៍បានទេ។",
   "repDenied": "គ្មានសិទ្ធិចូល",
-  "repBack": "ត្រឡប់ទៅរបាយការណ៍"
+  "repBack": "ត្រឡប់ទៅរបាយការណ៍",
+  "repAll_property": "អគារទាំងអស់",
+  "repAll_action": "សកម្មភាពទាំងអស់",
+  "repTotalLabel": "សរុប",
+  "repTabs": "របាយការណ៍ក្នុងក្រុមនេះ",
+  "repAddProperty": "បន្ថែមអគារ",
+  "repProblem_dates": "ថ្ងៃចាប់ផ្តើម មិនអាចក្រោយថ្ងៃបញ្ចប់ទេ។"
 }

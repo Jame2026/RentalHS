@@ -126,10 +126,11 @@ export async function createRoom(
           meters: { create: meters },
           contracts: input.tenant
             ? {
-                create: newContract(input.tenant, {
-                  rent,
-                  currency: input.currency,
-                }),
+                create: newContract(
+                  input.tenant,
+                  { rent, currency: input.currency },
+                  actor.userId,
+                ),
               }
             : undefined,
         },

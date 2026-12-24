@@ -17,9 +17,12 @@
 
 ### Reports
 
-- **Reports & Analytics** lists 13 reports in four groups, in English and Khmer. None is built yet, so each shows "Coming soon". Staff see only the room reports and the Current Tenant List.
+- **Reports & Analytics** lists 13 reports in four groups, in English and Khmer. The three room reports are open; the others show "Coming soon". Staff see only the room reports and the Current Tenant List.
 - Added the shared report layout: filters kept in the address, summary cards, a chart, a sortable table with totals over every row, an A4 print page and a CSV that Excel opens with Khmer text.
-- A sample report with 60 made-up payments shows the layout in development only.
+- **Vacant Room List** shows each room ready to rent, how long it has been empty and the rent lost.
+- **Room Occupancy Report** shows rooms by status and full and current rent for each property, with a bar for each.
+- **Room Assignment History** lists every move-in, move-out and transfer between two dates, with the user who saved it.
+- Each change of a room's status is now saved with its time and user. Run `prisma migrate deploy` to add the table.
 - Opening a report without permission answers 403, for the page, its data, CSV and print.
 
 ### Room Assignments

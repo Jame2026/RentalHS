@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
 
-export type ReportFailure = "denied" | "filters" | "failed";
+export type ReportFailure = "denied" | "filters" | "dates" | "failed";
 
 export function ReportProblem({ problem }: { problem: ReportFailure }) {
   const t = useTranslations();
@@ -19,7 +19,7 @@ export function ReportProblem({ problem }: { problem: ReportFailure }) {
           {t("depRetry")}
         </Button>
       )}
-      {problem === "filters" && (
+      {(problem === "filters" || problem === "dates") && (
         <Link className="btn btn-sm" href={pathname}>
           {t("repClear")}
         </Link>

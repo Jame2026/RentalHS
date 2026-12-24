@@ -39,6 +39,6 @@ The interactive TenantForm uses React Hook Form and the shared Zod schema. On su
 
 Keep tenant.service.ts, tenant.policy.ts, tenant.repository.ts and tenant.mapper.ts together under src/backend/modules/tenants. Expose a narrow service interface to other modules. Add a controller only when multiple handlers share transport logic.
 
-To add a report, set its entry in [reports.ts](../src/shared/constants/reports.ts), add its query, columns and totals to [report.sources.ts](../src/backend/modules/reports/report.sources.ts), then set `ready` to true. The layout does the sorting, paging, totals, CSV and print. PostgreSQL adds up every figure.
+To add a report, set its entry in [reports.ts](../src/shared/constants/reports.ts), add its query, columns and totals to [report.sources.ts](../src/backend/modules/reports/report.sources.ts), then set `ready` to true. Wrap any new code that changes a room's status in `recordRoomStatus` from [room-status.ts](../src/backend/database/room-status.ts), or the Vacant Room List may show a wrong date. The layout does the sorting, paging, totals, CSV and print. PostgreSQL adds up every figure.
 
 Billing reads signed contract terms and meter data. Payments allocate against issued invoices. Reports read committed entries. Queue external delivery after a successful commit using a transactional outbox. Include property and account scope in private cache keys and clear them on logout.

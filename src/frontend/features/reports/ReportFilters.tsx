@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReportFilter, ReportView } from "@/shared/types/report.types";
 import { localName } from "@/shared/utils/localized";
-import { textOf } from "@/shared/utils/report-text";
+import { reportAllKey, textOf } from "@/shared/utils/report-text";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -27,6 +27,7 @@ export function ReportFilters({ view }: { view: ReportView }) {
     name: string,
     label: string,
     choices: { value: string; label: string }[],
+    kind: string,
   ) => (
     <FormField key={name} label={label}>
       {({ id }) => (
@@ -36,7 +37,7 @@ export function ReportFilters({ view }: { view: ReportView }) {
           name={name}
           defaultValue={filters[name] ?? ""}
         >
-          <option value="">{t("repAll")}</option>
+          <option value="">{t(reportAllKey(kind))}</option>
           {choices.map((choice) => (
             <option key={choice.value} value={choice.value}>
               {choice.label}
@@ -59,6 +60,7 @@ export function ReportFilters({ view }: { view: ReportView }) {
               label: localName(name, nameKm, locale),
             }),
           ),
+          filter.kind,
         );
       case "dates":
         return [input("from", "date"), input("to", "date")];
@@ -74,6 +76,7 @@ export function ReportFilters({ view }: { view: ReportView }) {
             value: choice.value,
             label: textOf(choice.label, locale),
           })),
+          filter.kind,
         );
     }
   };

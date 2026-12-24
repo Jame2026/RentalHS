@@ -1,10 +1,6 @@
 import { systemName } from "@/shared/constants/brand";
 import { locales, type Locale } from "@/shared/constants/locales";
-import {
-  demoReportKey,
-  mayOpenReport,
-  reports,
-} from "@/shared/constants/reports";
+import { mayOpenReport, reports } from "@/shared/constants/reports";
 import { readReportFilters } from "@/shared/schemas/report.schema";
 import type {
   ReportCard,
@@ -12,12 +8,14 @@ import type {
   ReportView,
 } from "@/shared/types/report.types";
 import { localDate } from "@/shared/utils/date";
+import { mayCreateProperty, permittedProperties } from "../../auth/authorize";
 import type { Principal } from "../../auth/roles";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
 import { requireAuth } from "../../guards/require-auth";
+import { startDueRenewals } from "../contracts/contract.rollover";
 import { reportCsv, reportFileName, reportHtml } from "./report.export";
 import { runReport } from "./report.query";
 import { reportSources } from "./report.sources";
@@ -25,13 +23,9 @@ import { reportSources } from "./report.sources";
 type Context = { params: Promise<{ key: string }> };
 const headers = { "Cache-Control": "private, no-store" };
 
-const showSample = () =>
-  process.env.NODE_ENV !== "production" || process.env.SAMPLE_REPORT === "true";
-const listed = () =>
-  reports.filter((report) => report.key !== demoReportKey || showSample());
 const viewer = async () => (application.demo ? null : await requireAuth());
-const isReady = (report: ReportEntry) =>
-  report.ready && (!application.demo || report.key === demoReportKey);
+// Reports read real records, so demo mode has none.
+const isReady = (report: ReportEntry) => report.ready && !application.demo;
 
 const allowed = (report: ReportEntry, actor: Principal | null) =>
   !actor ||
@@ -45,23 +39,20 @@ const allowed = (report: ReportEntry, actor: Principal | null) =>
 export const getReports = () =>
   handleRequest(async () => {
     const actor = await viewer();
-    const cards = listed()
+    const cards = reports
       .filter((report) => allowed(report, actor))
-      .map(({ key, group, title, description, route, ...report }) => ({
-        key,
-        group,
-        title,
-        description,
-        route,
-        ready: isReady({ key, group, title, description, route, ...report }),
-      })) satisfies ReportCard[];
+      .map((report): ReportCard => {
+        const { key, group, title, description, route } = report;
+        const ready = isReady(report);
+        return { key, group, title, description, route, ready };
+      });
     return Response.json({ reports: cards }, { headers });
   });
 
 async function open({ params }: Context) {
   const actor = await viewer();
   const { key } = await params;
-  const report = listed().find((entry) => entry.key === key);
+  const report = reports.find((entry) => entry.key === key);
   if (!report) throw new AppError("NOT_FOUND");
   if (!allowed(report, actor)) throw new AppError("FORBIDDEN");
   const source = reportSources[key];
@@ -76,7 +67,7 @@ async function loadOptions(report: ReportEntry, actor: Principal | null) {
   const select = { id: true, name: true, nameKm: true } as const;
   const [properties, tenants] = await Promise.all([
     prisma.property.findMany({
-      where: { id: { in: propertyIds } },
+      where: { id: { in: propertyIds }, archivedAt: null, deletedAt: null },
       select,
       orderBy: { name: "asc" },
     }),
@@ -110,7 +101,7 @@ async function loadReport(request: Request, context: Context, all = false) {
   const today = localDate();
   const filters = readReportFilters(report, params, today);
   if (!filters) throw new AppError("INVALID_INPUT");
-  const options = source.options ?? (await loadOptions(report, actor));
+  const options = await loadOptions(report, actor);
   const { propertyId, tenantId } = filters;
   const has = (rows: { id: string }[], id: string) =>
     rows.some((row) => row.id === id);
@@ -119,10 +110,13 @@ async function loadReport(request: Request, context: Context, all = false) {
     (tenantId && !has(options.tenants, tenantId))
   )
     throw new AppError("NOT_FOUND");
+  // Renewals whose day has come start first, as on every page with contracts.
+  await startDueRenewals(prisma, today);
   const scope = {
     propertyIds: propertyId
       ? [propertyId]
       : options.properties.map((row) => row.id),
+    ledgerIds: actor ? permittedProperties(actor, "invoices:read") : [],
     filters,
     today,
   };
@@ -130,6 +124,15 @@ async function loadReport(request: Request, context: Context, all = false) {
   void _roles;
   const view: ReportView = {
     report: shown,
+    siblings: reports
+      .filter(
+        (entry) =>
+          entry.group === report.group &&
+          isReady(entry) &&
+          allowed(entry, actor),
+      )
+      .map(({ key, title, route }) => ({ key, title, route })),
+    canAddProperty: !!actor && mayCreateProperty(actor),
     today,
     filters,
     options,

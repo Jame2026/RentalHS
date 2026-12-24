@@ -15,8 +15,13 @@ export async function load<T>(
       if (error.code === "NOT_FOUND") notFound();
       if (error.code === "FORBIDDEN")
         return { problem: <ReportProblem problem="denied" /> };
-      if (error.code === "INVALID_INPUT")
-        return { problem: <ReportProblem problem="filters" /> };
+      if (error.code === "INVALID_INPUT") {
+        const { from, to } = query ?? {};
+        const crossed = !!from && !!to && from > to;
+        return {
+          problem: <ReportProblem problem={crossed ? "dates" : "filters"} />,
+        };
+      }
       return { problem: <ReportProblem problem="failed" /> };
     }
     // fetch fails with a TypeError when the API cannot be reached.

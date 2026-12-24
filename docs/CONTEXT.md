@@ -75,11 +75,14 @@ Built on 2026-12-24 and committed in `ee3689a`. The migration `20261224000100_kh
 
 ## Reports
 
-Added on 2026-12-24, not committed. Only the main page and the shared layout exist; the owner sends each report as its own step.
+Added on 2026-12-24, not committed. The main page, the shared layout and the three room reports exist; the owner sends each further report as its own step. Reports use real records only, so do not add sample data.
 
-- A money column needs two fields: US cents, and whole riel under the same name plus `Khr`, at the rate saved on that record.
+- A money field is in US cents. A column marked `khr` also needs whole riel under the same name plus `Khr`, at the rate saved on that record. The room reports show USD only.
 - The status, action, group and overdue choices in the report list are a first draft. Confirm them when building each report.
-- The sample report is hidden when `NODE_ENV` is production. Tests show it with `SAMPLE_REPORT=true`. It needs PostgreSQL but reads no table.
+- Room status follows `roomStatus()`. A reserved room counts in Rooms but not as Occupied, Available or Maintenance, and a note says how many there are. Current rent leaves out contracts that have not started.
+- A rent in riel is converted at the newest exchange rate. Without a rate it is left out and a note says so.
+- A move-out replaces the contract's end date. The date first agreed comes from audit_logs (`contract.checkout` or `contract.end`). When it was never saved, Details shows a dash.
+- The history links a current tenant to the tenant page, and a past tenant to the ledger if the user may open it.
 - Demo mode keeps real reports closed, because it has no signed-in user.
 - The 403 page uses the experimental `authInterrupts` setting of Next.js. `refuseClosedReport` runs in the dashboard layout, before the page starts streaming.
 

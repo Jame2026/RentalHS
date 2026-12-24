@@ -1,7 +1,13 @@
-import { demoReportKey } from "@/shared/constants/reports";
 import type { ReportSource } from "./report.query";
-import { sampleReport } from "./report.sample";
+import {
+  roomAssignmentHistory,
+  roomOccupancy,
+  vacantRooms,
+} from "./report.rooms";
 
+// The query of each ready report, by its key.
 export const reportSources: Record<string, ReportSource> = {
-  [demoReportKey]: sampleReport,
+  "vacant-rooms": vacantRooms,
+  "room-occupancy": roomOccupancy,
+  "room-assignment-history": roomAssignmentHistory,
 };

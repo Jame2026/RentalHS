@@ -10,7 +10,6 @@
   "repToDate": "Up to {date}",
   "repPeriod": "Period",
   "repPrinted": "Printed {time} by {user}",
-  "repTotal": "Total ({count} rows)",
   "repEmpty": "Nothing matches these filters.",
   "repPages": "Pages",
   "repPrevious": "Previous",
@@ -34,5 +33,11 @@
   "repProblem_filters": "A filter in this link is not valid.",
   "repProblem_failed": "The report could not be loaded.",
   "repDenied": "Access denied",
-  "repBack": "Back to reports"
+  "repBack": "Back to reports",
+  "repAll_property": "All properties",
+  "repAll_action": "All actions",
+  "repTotalLabel": "Total",
+  "repTabs": "Reports in this group",
+  "repAddProperty": "Add property",
+  "repProblem_dates": "The From date must not be after the To date."
 }

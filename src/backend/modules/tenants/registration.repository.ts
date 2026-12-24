@@ -6,6 +6,7 @@ import type {
 } from "../../../shared/types/tenant-registration.types.ts";
 import { localDate } from "../../../shared/utils/date.ts";
 import type { Currency } from "../../../shared/types/currency.types.ts";
+import { recordRoomStatus } from "../../database/room-status.ts";
 import { listedRooms, rentable } from "../../database/rentals.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { asDate, dayOf } from "../billing/billing.repository.ts";
@@ -337,43 +338,49 @@ export async function registerTenant(
         if (taken) throw new AppError("CONFLICT");
         const tenant = await savePerson(tx, actor, input, room.propertyId);
         await addPhoto(tx, tenant.id);
-        const contract = await tx.contract.create({
-          data: {
-            id: input.requestKey,
-            roomId: room.id,
-            status: "active",
-            startDate,
-            endDate: input.endDate ? asDate(input.endDate) : null,
-            rent: decimal(input.rent),
-            currency,
-            motorbikes: Number(input.motorbikes || 0),
-            cars: Number(input.cars || 0),
-            createdById: actor.userId,
-            tenants: {
-              create: {
-                isPrimary: true,
-                tenantId: tenant.id,
-              },
-            },
-            fees: {
-              create: input.fees.map((fee) => ({
-                kind: fee.kind,
-                description:
-                  fixedFees.find((item) => item.kind === fee.kind)
-                    ?.description ?? fee.description,
-                amountMinor: parseAmount(fee.amount, currency),
+        const contract = await recordRoomStatus(
+          tx,
+          [room.id],
+          actor.userId,
+          () =>
+            tx.contract.create({
+              data: {
+                id: input.requestKey,
+                roomId: room.id,
+                status: "active",
+                startDate,
+                endDate: input.endDate ? asDate(input.endDate) : null,
+                rent: decimal(input.rent),
                 currency,
-                startsOn: startDate,
-              })),
-            },
-          },
-          select: {
-            id: true,
-            number: true,
-            startDate: true,
-            tenants: { select: { tenantId: true } },
-          },
-        });
+                motorbikes: Number(input.motorbikes || 0),
+                cars: Number(input.cars || 0),
+                createdById: actor.userId,
+                tenants: {
+                  create: {
+                    isPrimary: true,
+                    tenantId: tenant.id,
+                  },
+                },
+                fees: {
+                  create: input.fees.map((fee) => ({
+                    kind: fee.kind,
+                    description:
+                      fixedFees.find((item) => item.kind === fee.kind)
+                        ?.description ?? fee.description,
+                    amountMinor: parseAmount(fee.amount, currency),
+                    currency,
+                    startsOn: startDate,
+                  })),
+                },
+              },
+              select: {
+                id: true,
+                number: true,
+                startDate: true,
+                tenants: { select: { tenantId: true } },
+              },
+            }),
+        );
         const { tenantId } = contract.tenants[0];
         for (const utility of ["electricity", "water"] as const)
           await openMeter(

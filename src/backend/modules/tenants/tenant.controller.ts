@@ -1,3 +1,4 @@
+import { requireAuth } from "../../guards/require-auth";
 import {
   tenantAssignmentSchema,
   tenantRemovalSchema,
@@ -42,9 +43,10 @@ export function getTenant(_request: Request, { params }: Context) {
 export function patchTenant(request: Request, { params }: Context) {
   return handleRequest(async () => {
     const { id } = await params;
+    const { userId } = await requireAuth();
     const { propertyIds } = await requireRoomAccess("tenants:update", id);
     await updateTenant(
-      tenantRepository(propertyIds),
+      tenantRepository(propertyIds, userId),
       id,
       await readJson(request),
     );
@@ -54,12 +56,13 @@ export function patchTenant(request: Request, { params }: Context) {
 
 export function createTenant(request: Request) {
   return handleRequest(async () => {
+    const { userId } = await requireAuth();
     const propertyIds = await requireScope("tenants:update");
     const result = tenantAssignmentSchema.safeParse(await readJson(request));
     if (!result.success) throw new AppError("INVALID_INPUT");
     const { id, tenant } = result.data;
     if (!(await rentals.find(id, propertyIds))) throw new AppError("NOT_FOUND");
-    await updateTenant(tenantRepository(propertyIds), id, {
+    await updateTenant(tenantRepository(propertyIds, userId), id, {
       previous: "",
       tenant,
     });
@@ -70,10 +73,11 @@ export function createTenant(request: Request) {
 export function removeTenant(request: Request, { params }: Context) {
   return handleRequest(async () => {
     const { id } = await params;
+    const { userId } = await requireAuth();
     const { propertyIds } = await requireRoomAccess("tenants:update", id);
     const result = tenantRemovalSchema.safeParse(await readJson(request));
     if (!result.success) throw new AppError("INVALID_INPUT");
-    await updateTenant(tenantRepository(propertyIds), id, {
+    await updateTenant(tenantRepository(propertyIds, userId), id, {
       previous: result.data.previous,
       tenant: "",
     });

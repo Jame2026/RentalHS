@@ -44,7 +44,9 @@ export function readReportFilters(
         valid = take("tenantId", isId);
         break;
       case "dates":
-        valid = take("from", isDay) && take("to", isDay);
+        valid =
+          take("from", isDay, filter.start && today.slice(0, 4) + "-01-01") &&
+          take("to", isDay, filter.start && today);
         if (result.from && result.to && result.from > result.to) valid = false;
         break;
       case "month":

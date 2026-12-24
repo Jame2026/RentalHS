@@ -3,6 +3,7 @@ import type { Rental } from "../../shared/schemas/room.schema.ts";
 import type { TenantUpdate } from "../modules/tenants/tenant.types.ts";
 import { localDate } from "../../shared/utils/date.ts";
 import { movesInOn, roomStatus } from "../../shared/utils/room.ts";
+import { recordRoomStatus } from "./room-status.ts";
 import { minorOf } from "../modules/tenant-ledger/tenant-ledger.repository.ts";
 
 const select = {
@@ -72,10 +73,12 @@ function today() {
 export function newContract(
   name: string,
   { rent, currency }: { rent: Prisma.Decimal | string; currency: Currency },
+  createdById: string | null = null,
 ) {
   return {
     status: "active" as const,
     startDate: today(),
+    createdById,
     rent,
     currency,
     tenants: { create: { isPrimary: true, tenant: { create: { name } } } },
@@ -106,7 +109,6 @@ export async function rentable(tx: Prisma.TransactionClient, roomId: string) {
 
 export function createRentalStore(db: PrismaClient) {
   return {
-
     async list(
       propertyIds: readonly string[],
       ledgerIn: readonly string[] = [],
@@ -139,6 +141,7 @@ export function createRentalStore(db: PrismaClient) {
     async changeTenant(
       { where, data }: TenantUpdate,
       propertyIds: readonly string[],
+      userId: string | null = null,
     ) {
       return db.$transaction(async (tx) => {
         // Serialize assignments so two sessions cannot claim the same vacancy.
@@ -156,18 +159,41 @@ export function createRentalStore(db: PrismaClient) {
         if (!active) {
           if (!data.tenant) return 1;
           if (!(await rentable(tx, room.id))) return 0;
-          await tx.contract.create({
-            data: { roomId: room.id, ...newContract(data.tenant, room) },
-          });
+          await recordRoomStatus(tx, [room.id], userId, () =>
+            tx.contract.create({
+              data: {
+                roomId: room.id,
+                ...newContract(data.tenant, room, userId),
+              },
+            }),
+          );
           return 1;
         }
         if (active.tenants.length !== 1) return 0;
         if (!data.tenant) {
           const endDate = today();
           if (endDate < active.startDate) return 0;
-          await tx.contract.update({
+          const { endDate: agreed } = await tx.contract.findUniqueOrThrow({
             where: { id: active.id },
-            data: { status: "terminated", endDate },
+            select: { endDate: true },
+          });
+          await recordRoomStatus(tx, [room.id], userId, () =>
+            tx.contract.update({
+              where: { id: active.id },
+              data: { status: "terminated", endDate },
+            }),
+          );
+          // The end date is replaced, so the agreed one is kept here.
+          await tx.auditLog.create({
+            data: {
+              userId,
+              action: "contract.end",
+              entity: "contract",
+              entityId: active.id,
+              metadata: {
+                agreedEndDate: agreed?.toISOString().slice(0, 10) ?? null,
+              },
+            },
           });
           await tx.contract.updateMany({
             where: { renewedFromId: active.id, status: "scheduled" },
