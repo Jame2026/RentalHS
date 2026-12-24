@@ -37,8 +37,6 @@ export function roomRate(room: RoomTerms, kind: "electricity" | "water") {
     : null;
 }
 
-// Fixed monthly fees and the name each carries on invoices. Water has no
-// property default here: its flat charge is a utility rate.
 export const feeNames = {
   water: "ទឹក · Water (fixed)",
   trash: "សំរាម · Trash",
@@ -55,9 +53,6 @@ const parking = [
   ["cars", "carFee", "ចតឡាន · Car parking"],
 ] as const;
 
-// What a contract pays each month beside rent and usage: its own fee first,
-// then the property's default, then nothing. A fee of 0 on the contract
-// cancels the default.
 export function monthlyFees(
   contract: {
     motorbikes: number;
@@ -114,8 +109,6 @@ export function monthlyFees(
 
 type Rule = Omit<PenaltyRule, "approvedAt">;
 
-// The property's late fee. Undefined when it was never set, so the rule in
-// settings applies; null when the property charges none.
 export function propertyPenalty(
   property: BillingDefaults,
 ): Rule | null | undefined {
@@ -124,7 +117,6 @@ export function propertyPenalty(
   if (lateFeeType === "none" || !lateFeeValue?.gt(0)) return null;
   return {
     method: lateFeeType === "fixed" ? "fixed" : "percent",
-    // Hundredths of a percent, or minor units.
     amount: Number(
       lateFeeType === "fixed"
         ? toMinor(lateFeeValue.toString(), currency)

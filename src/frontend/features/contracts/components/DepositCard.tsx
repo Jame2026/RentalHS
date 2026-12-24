@@ -40,7 +40,8 @@ export function DepositCard({ contract, onSaved }: Props) {
     // On a renewal the deposit follows the tenant to the running contract.
     let text = "conNoDeposit";
     if (state === "scheduled") text = "conDepositLater";
-    else if (state === "renewed" && renewedBy) text = "conDepositMoved";
+    else if ((state === "renewed" || state === "transferred") && renewedBy)
+      text = "conDepositMoved";
     return (
       <ContractCard title={t("conDeposit")}>
         <p className="border-t border-base-300 p-4 text-sm text-secondary-text khmer-safe sm:px-5">

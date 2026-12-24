@@ -10,6 +10,7 @@ const pages = [
   "tenants/create",
   "tenants/sample-tenant/ledger",
   "room-assignments",
+  "room-assignments/history",
   "contracts",
   "meter-readings?period=2026-11",
   "billing?period=2026-11",

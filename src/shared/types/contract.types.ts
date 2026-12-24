@@ -18,6 +18,7 @@ export const contractStates = [
   "expired",
   "renewed",
   "ended",
+  "transferred",
   "cancelled",
   "draft",
 ] as const;
@@ -102,7 +103,13 @@ export type ContractDepositView = {
   heldMinor: Minor;
 };
 
-export type ContractLink = { id: string; reference: string; startDate: string };
+export type ContractLink = {
+  id: string;
+  reference: string;
+  startDate: string;
+  // The tenant changed rooms, so this is not a renewal.
+  transferred?: boolean;
+};
 
 export type ContractEmail = {
   recipient: string;

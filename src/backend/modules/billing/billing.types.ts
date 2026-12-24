@@ -7,17 +7,14 @@ export type Utility = "electricity" | "water";
 export type MeterInput = {
   meterId: string;
   serial: string;
-  // Decimal strings. Previous is the reading before current on the same meter.
   previous: string | null;
   current: string | null;
-  // Taken out of service during the period.
   removed?: boolean;
 };
 
 export type UtilityInput = {
   meters: MeterInput[];
   rate: { unitPrice: string; currency: Currency } | null;
-  // Charged by this quantity instead of by meter.
   flat?: { unit: "person" | "room"; quantity: number };
 };
 
@@ -31,9 +28,6 @@ export type ChargeInput = FeeInput & {
   id: string;
   kind: "charge" | "discount";
 };
-
-// Everything the calculator needs for one contract and period, already
-// loaded and scoped by the repository.
 export type ContractInput = {
   id: string;
   reference: string;
@@ -54,13 +48,10 @@ export type ContractInput = {
   electricity: UtilityInput;
   water: UtilityInput;
   invoice: { id: string; number: string } | null;
-  // Day of the month payment is due; the policy decides when empty.
   dueDay?: number | null;
-  // The business's own rate for the period. Without one the default applies.
   exchangeRate?: ExchangeRateInput;
-  // The contract was renewed during this month, so it is billed by the day.
-  // The new contract carries the month's fees and utilities.
   changeover?: boolean;
+  rentUntil?: string;
 };
 
 export type ExchangeRateInput = { rate: string; date: string } | null;
@@ -81,7 +72,6 @@ export type Line = {
   unitPrice: string;
   sourceMinor: bigint;
   sourceCurrency: Currency;
-  // Signed amount in the invoice currency; discounts are negative.
   amountMinor: bigint;
   snapshot: Record<string, string | number | null>;
 };

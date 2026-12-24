@@ -3,6 +3,7 @@ export const ContractStatus = {
   ACTIVE: "active",
   EXPIRED: "expired",
   TERMINATED: "terminated",
+  TRANSFERRED: "transferred",
   SCHEDULED: "scheduled",
 } as const;
 export type ContractStatus =

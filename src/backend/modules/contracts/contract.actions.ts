@@ -275,6 +275,11 @@ export async function addOccupant(
           createdById: actor.userId,
         },
       });
+      // Naming someone already counted at move-in adds nobody.
+      await tx.roomAssignment.updateMany({
+        where: { contractId: id, people: { lt: living + 1 } },
+        data: { people: living + 1 },
+      });
       await audit(tx, actor.userId, "occupant.add", id, {
         occupantId: requestKey,
       });
@@ -369,6 +374,10 @@ export function moveOutOccupant(
     await tx.contractOccupant.update({
       where: { id: occupantId },
       data: { movedOutOn: asDate(date) },
+    });
+    await tx.roomAssignment.updateMany({
+      where: { contractId: id, people: { gt: 1 } },
+      data: { people: { decrement: 1 } },
     });
     await audit(tx, actor.userId, "occupant.moveOut", id, { occupantId, date });
     return done(id);

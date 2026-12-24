@@ -11,7 +11,6 @@ import {
   listBillableContracts,
 } from "./billing.service";
 
-// Initial data for the billing page, so the first paint needs no client fetch.
 export async function getBillingPage(
   query: BillingQuery,
 ): Promise<BillingPageData> {

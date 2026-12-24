@@ -8,7 +8,8 @@ export async function loadContract(id: string) {
     return await readApi<ContractDetail>(`contracts/${encodeURIComponent(id)}`);
   } catch (error) {
     if (error instanceof ApiReadError && error.code === "NOT_FOUND") notFound();
-    if (error instanceof ApiReadError && error.code === "FORBIDDEN") return null;
+    if (error instanceof ApiReadError && error.code === "FORBIDDEN")
+      return null;
     throw error;
   }
 }

@@ -112,8 +112,11 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | POST, PATCH | /contracts/{id}/occupants, /{occupantId}, /{occupantId}/move-out, /{occupantId}/reveal-id | Add, edit or close a stay, or show one full ID number. A full room returns 409 |
 | GET, POST | /contracts/{id}/invoices | Preview or create one month's invoice. A billed month returns 409 |
 | POST | /contracts/{id}/deposit | Settle the whole held deposit: apply, refund, forfeit or split |
-| POST | /contracts/{id}/checkout/preview, /contracts/{id}/checkout | Work out a move-out without saving, then confirm the same totals |
+| POST | /contracts/{id}/checkout/preview, /contracts/{id}/checkout | Work out a move-out without saving, then confirm the same totals. Optional `notes` and `roomAfter` (available or maintenance) |
 | POST, GET | /contracts/{id}/documents, /{documentId} | Upload a signed copy (multipart: file, requestKey), or stream one after an access check |
+| GET, POST | /room-assignments | One property's rooms, stays, recent history and waiting tenants, or move a tenant in. Moving in needs contracts:manage and payments:record. A taken room returns ROOM_OCCUPIED, one under repair ROOM_MAINTENANCE and too many people ROOM_TOO_SMALL, all 409 |
+| GET | /room-assignments/history | Move-ins, transfers and move-outs (propertyId, action, q, from, to, page) |
+| POST | /room-assignments/{id}/transfer/preview, /room-assignments/{id}/transfer | Work out a transfer without saving, then confirm the same amounts. Resending a requestKey returns the first result |
 | GET, POST | /contracts/{id}/agreement, /contracts/{id}/email | Agreement PDF, or email it to the tenant's saved address |
 | GET, PATCH | /contracts/terms | Agreement terms in Khmer and English |
 | GET, POST | /deposits | List deposits with totals (q, status, page, limit), or record one for an active contract |
@@ -138,7 +141,9 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | POST | /payments/{id}/reversals | Correct a posted payment with a reason |
 | GET | /receipts/{id}/pdf | Reprint a receipt |
 | GET, POST | /expenses | List or record costs |
-| GET | /reports/collections | Filter by property, currency and date range |
+| GET | /reports | Reports the user's role may open, and whether each is built |
+| GET | /reports/{key}, /reports/{key}/csv | One page of a report with totals over all rows, or every row as CSV. Takes that report's filters plus sort, dir and page. No permission returns 403, a report not built yet 404 and a wrong filter 400 |
+| GET | /reports/{key}/access | Permission check used before the page is sent |
 
 ## Partial payment
 

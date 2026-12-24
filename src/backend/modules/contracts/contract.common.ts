@@ -82,7 +82,7 @@ export async function roomTaken(
           OR: [{ endDate: null }, { endDate: { gte: start } }],
         },
         {
-          status: { in: ["expired", "terminated"] },
+          status: { in: ["expired", "terminated", "transferred"] },
           endDate: { gt: start },
         },
       ],

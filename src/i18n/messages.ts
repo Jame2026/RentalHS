@@ -11,6 +11,8 @@ export const sections = [
   "rooms",
   "tenants",
   "contracts",
+  "assignments",
+  "reports",
   "invoices",
   "payments",
   "deposits",

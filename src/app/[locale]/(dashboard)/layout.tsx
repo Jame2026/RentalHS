@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getLocale } from "next-intl/server";
 import { getViewer } from "@/frontend/lib/server-api";
+import { refuseClosedReport } from "@/frontend/lib/report-access";
 import { DashboardLayout } from "@/frontend/components/layouts/DashboardLayout";
 import { SignOutButton } from "@/frontend/features/auth/SignOutButton";
 import { RecordPaymentButton } from "@/frontend/features/payments/components/RecordPaymentButton";
@@ -17,6 +18,7 @@ export default async function OwnerLayout({
   const { session, demo, profile, notifications } = await getViewer();
   if (!profile) redirect(`/${locale}/login`);
   if (!profile.workspace) redirect(`/${locale}/portal/dashboard`);
+  await refuseClosedReport();
   const collapsed = (await cookies()).get("sidebar")?.value === "collapsed";
   return (
     <SessionProvider demo={demo} session={session}>

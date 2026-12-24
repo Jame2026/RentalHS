@@ -65,7 +65,6 @@ export function toBillableContract(
   };
 }
 
-// Sums per currency; amounts in different currencies are never added.
 export class CurrencyTotals {
   private readonly sums = new Map<Currency, bigint>();
   add(currency: Currency, minor: bigint) {

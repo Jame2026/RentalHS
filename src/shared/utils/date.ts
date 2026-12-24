@@ -54,6 +54,45 @@ export function formatDateTime(value: Date | string) {
   return `${day}/${month}/${year} ${hour}:${minute}`;
 }
 
+// Not every browser knows Khmer month names, so they are kept here. Otherwise
+// the server and the browser would show different text.
+const khmerMonths = [
+  "មករា",
+  "កុម្ភៈ",
+  "មីនា",
+  "មេសា",
+  "ឧសភា",
+  "មិថុនា",
+  "កក្កដា",
+  "សីហា",
+  "កញ្ញា",
+  "តុលា",
+  "វិច្ឆិកា",
+  "ធ្នូ",
+];
+
+// "2026-11-01" to "Nov" or "វិច្ឆិកា".
+export function formatMonthName(day: string, locale: string) {
+  const date = new Date(day + "T00:00:00Z");
+  return locale === "km"
+    ? khmerMonths[date.getUTCMonth()]
+    : new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        timeZone: "UTC",
+      }).format(date);
+}
+
+// "2026-11-01" to "Nov 1, 2026", or "1 វិច្ឆិកា 2026" in Khmer.
+export function formatDay(day: string, locale: string) {
+  const date = new Date(day + "T00:00:00Z");
+  if (locale === "km")
+    return `${date.getUTCDate()} ${khmerMonths[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 export function formatWeekday(date: Date, locale: string) {
   return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone }).format(
     date,

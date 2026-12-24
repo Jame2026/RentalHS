@@ -1,5 +1,6 @@
 import express from "express";
 import { printAgreement } from "../modules/contracts";
+import { printReport } from "../modules/reports";
 import { printTenantLedger } from "../modules/tenant-ledger";
 import { createApiRouter } from "./routes";
 import { adapt } from "./web-adapter";
@@ -7,14 +8,13 @@ import { trustProxySetting } from "../lib/client-ip";
 
 export const app = express();
 app.disable("x-powered-by");
-// Only a trusted proxy may report the client address; see TRUST_PROXY.
 app.set("trust proxy", trustProxySetting());
 
 app.use("/api", createApiRouter());
 
-// Localized print routes served by Express
 app.get("/:locale/contracts/:id/agreement/print", adapt(printAgreement));
 app.get("/:locale/tenants/:id/ledger/print", adapt(printTenantLedger));
+app.get("/:locale/reports/:key/print", adapt(printReport));
 
 app.use((_req, res) => {
   res.status(404).json({ error: "NOT_FOUND" });

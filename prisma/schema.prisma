@@ -19,6 +19,14 @@ enum ContractStatus {
   terminated
   // A renewal waiting for its start date.
   scheduled
+  // The tenant moved to another room, under a linked contract.
+  transferred
+}
+
+enum AssignmentStatus {
+  active
+  transferred
+  ended
 }
 
 enum ContractFeeKind {
@@ -176,6 +184,7 @@ model User {
   createdAssets     AssetItem[]          @relation("AssetCreator")
   assetInspections  AssetInspection[]    @relation("AssetInspector")
   assetTransfers    AssetTransferLog[]   @relation("AssetMover")
+  roomStatusChanges RoomStatusHistory[]
 
   @@map("users")
 }
@@ -596,6 +605,8 @@ model Room {
   trashFeeOverride        Decimal?             @map("trash_fee_override") @db.Decimal(10, 2)
   wifiFeeOverride         Decimal?             @map("wifi_fee_override") @db.Decimal(10, 2)
   contracts               Contract[]
+  assignments             RoomAssignment[]
+  statusHistory           RoomStatusHistory[]
   meters                  Meter[]
   requests                MaintenanceRequest[]
   createdAt               DateTime             @default(now()) @map("created_at")
@@ -649,6 +660,7 @@ model Tenant {
   photoType             String?             @map("photo_type")
   documents             TenantDocument[]
   contracts             ContractTenant[]
+  assignments           RoomAssignment[]
   payments              Payment[]
   ledger                TenantLedgerEntry[]
   occupancy             ContractOccupant[]
@@ -702,6 +714,7 @@ model Contract {
   renewedBy       Contract?           @relation("ContractRenewal")
   createdById     String?             @map("created_by")
   createdBy       User?               @relation(fields: [createdById], references: [id])
+  assignment      RoomAssignment?
   occupants       ContractOccupant[]
   documents       ContractDocument[]
   emails          EmailLog[]
@@ -719,6 +732,54 @@ model Contract {
   @@index([createdById])
   @@unique([organizationId, number])
   @@map("contracts")
+}
+
+// Who stayed in which room, and when. A trigger adds the row when a contract
+// becomes active and closes it when the contract ends. A partial unique index
+// allows one active row per room.
+// Written by the app on every change of a room's status.
+model RoomStatusHistory {
+  id          String   @id @default(cuid())
+  roomId      String   @map("room_id")
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  oldStatus   String   @map("old_status")
+  newStatus   String   @map("new_status")
+  changedAt   DateTime @default(now()) @map("changed_at")
+  // Null when the system made the change.
+  changedById String?  @map("changed_by")
+  changedBy   User?    @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([roomId, changedAt])
+  @@index([changedById])
+  @@map("room_status_history")
+}
+
+model RoomAssignment {
+  id          String           @id @default(cuid())
+  roomId      String           @map("room_id")
+  room        Room             @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  tenantId    String           @map("tenant_id")
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  contractId  String           @unique @map("contract_id")
+  contract    Contract         @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  people      Int              @default(1)
+  startDate   DateTime         @map("start_date") @db.Date
+  // Empty while the tenant lives there.
+  endDate     DateTime?        @map("end_date") @db.Date
+  status      AssignmentStatus @default(active)
+  // The room the tenant came from, or the contract this one renewed.
+  previousId  String?          @unique @map("previous_assignment_id")
+  previous    RoomAssignment?  @relation("AssignmentHistory", fields: [previousId], references: [id], onDelete: Restrict)
+  next        RoomAssignment?  @relation("AssignmentHistory")
+  // Condition of the room at move-out.
+  notes       String?
+  readings    MeterReading[]
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @default(now()) @updatedAt @map("updated_at")
+
+  @@index([roomId, startDate])
+  @@index([tenantId])
+  @@map("room_assignments")
 }
 
 model ContractTenant {
@@ -944,8 +1005,12 @@ model MeterReading {
   meter       Meter    @relation(fields: [meterId], references: [id])
   readingDate DateTime @map("reading_date") @db.Date
   value       Decimal  @db.Decimal(18, 4)
+  // Set for readings taken at move-in, transfer or move-out.
+  assignmentId String?         @map("assignment_id")
+  assignment   RoomAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now()) @map("created_at")
 
+  @@index([assignmentId])
   @@unique([meterId, readingDate])
   @@map("meter_readings")
 }

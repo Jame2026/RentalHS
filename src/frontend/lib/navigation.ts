@@ -84,9 +84,7 @@ export const navigation: NavGroup[] = [
 export const plannedSections: Record<string, string> = {
   maintenance: "maintenance",
   payments: "payments",
-  reports: "reports",
   utilities: "utilities",
-  "room-assignments": "roomAssignments",
   notifications: "notificationLogs",
   "activity-logs": "activityLogs",
 };

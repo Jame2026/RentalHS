@@ -5,7 +5,6 @@ import { lockUser, revokeAll } from "./security";
 export async function disableAccount(actorId: string, targetId: string) {
   if (actorId === targetId) throw new AppError("FORBIDDEN");
   await prisma.$transaction(async (tx) => {
-    // Consistent lock order also covers two administrators acting concurrently.
     for (const id of [actorId, targetId].sort()) await lockUser(tx, id);
     const admin = await tx.user.findFirst({
       where: {

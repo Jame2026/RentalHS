@@ -15,6 +15,24 @@
 - Needs the [khmer_billing migration](../prisma/migrations/20261224000100_khmer_billing/migration.sql), which only adds columns.
 - The Excel form on the Properties list has no Khmer name yet; importing one leaves it empty.
 
+### Reports
+
+- **Reports & Analytics** lists 13 reports in four groups, in English and Khmer. None is built yet, so each shows "Coming soon". Staff see only the room reports and the Current Tenant List.
+- Added the shared report layout: filters kept in the address, summary cards, a chart, a sortable table with totals over every row, an A4 print page and a CSV that Excel opens with Khmer text.
+- A sample report with 60 made-up payments shows the layout in development only.
+- Opening a report without permission answers 403, for the page, its data, CSV and print.
+
+### Room Assignments
+
+- **Room Assignments** lists every room by floor with its tenant, people, contract and status. Owners and managers move tenants in, transfer them and move them out from a panel beside the list, which moves below it on phones. Staff can only look. Available in English and Khmer.
+- A transfer bills the old room, closes its contract as **Transferred** and opens a linked one with the same end date. The deposit follows the tenant and changes in proportion to the rent.
+- **Checkout** on a contract now opens the same one-page Move out form, replacing the six steps. It also takes notes on the room and its next status.
+- Checkout no longer gives back rent for unused days when that month is already billed. A last month not billed yet is still charged by the day.
+- **Calendar** beside List shows twelve months of stays, one bar per room, with a line for today. Clicking a bar opens the room's details.
+- The full history can be filtered by action, tenant or room, and date.
+- `pnpm db:sample` now adds HG Residence with nine rooms and two waiting tenants.
+- Needs two migrations, [contract_transferred](../prisma/migrations/20261224000300_contract_transferred/migration.sql) and [room_assignments](../prisma/migrations/20261224000400_room_assignments/migration.sql). They add to the database and create one assignment for every existing stay.
+
 ### Other changes
 
 - Room photos can be uploaded in the Add and Edit room forms, as well as linked. The browser makes large photos smaller first. They are private: only people who may read the room can open them.

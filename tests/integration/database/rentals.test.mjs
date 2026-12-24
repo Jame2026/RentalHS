@@ -36,7 +36,7 @@ async function ownerMembership(db) {
 async function verifyFresh(db, url) {
   const tables =
     await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-  assert.equal(tables.length, 56);
+  assert.equal(tables.length, 57);
   assert.equal(await db.authThrottle.count(), 0);
   const owner = await db.user.findUniqueOrThrow({
     where: { id: "default-owner" },
@@ -56,7 +56,7 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
   await withTestDatabase(verifyFresh, async (db) => {
     const tables =
       await db.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`;
-    assert.equal(tables.length, 56);
+    assert.equal(tables.length, 57);
     assert.equal(await db.userRole.count(), 0);
     await ownerMembership(db);
     assert.equal(await db.rolePermission.count(), 46);

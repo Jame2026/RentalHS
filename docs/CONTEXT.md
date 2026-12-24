@@ -73,6 +73,28 @@ Built on 2026-12-24 and committed in `ee3689a`. The migration `20261224000100_kh
 - The Excel form on the Properties list has no Khmer name (the v4 workbook does), and the billing table and invoice list show property names in English only.
 - Five older browser tests fail in `form-excel.spec.ts` (1), `interface.spec.ts` (1) and `properties.spec.ts` (3). They failed before this work and expect earlier versions of those screens.
 
+## Reports
+
+Added on 2026-12-24, not committed. Only the main page and the shared layout exist; the owner sends each report as its own step.
+
+- A money column needs two fields: US cents, and whole riel under the same name plus `Khr`, at the rate saved on that record.
+- The status, action, group and overdue choices in the report list are a first draft. Confirm them when building each report.
+- The sample report is hidden when `NODE_ENV` is production. Tests show it with `SAMPLE_REPORT=true`. It needs PostgreSQL but reads no table.
+- Demo mode keeps real reports closed, because it has no signed-in user.
+- The 403 page uses the experimental `authInterrupts` setting of Next.js. `refuseClosedReport` runs in the dashboard layout, before the page starts streaming.
+
+## Room Assignments
+
+Added on 2026-12-24, not committed. Migrations `20261224000300` and `20261224000400` are applied to local RentalHS. No sample data was added.
+
+- A contract holds the terms; an assignment records who stayed where. Database triggers write the assignment rows, so code changes contracts only.
+- A transfer reuses the renewal chain: the new contract points to the old one through `renewed_from_id`. The deposit can still pay old bills.
+- The deposit on a transfer is what is held × new rent ÷ old rent.
+- Checkout gives no rent back for a month already billed. The owner's example (a $64.00 refund for room 103) needs this.
+- The calendar shows the current stay only, from two months before today. Past and booked stays are not drawn. An expired stay runs to today.
+- Closed floors are remembered per user in the browser, not on the server.
+- `formatDay` keeps its own Khmer month names because some browsers have none.
+
 ## Room editing and deletion
 
 Added on 2026-12-24. `updateRoom` and `deleteRoom` in `room.actions.ts` lock the property, then the room. Both use the existing `rooms:create` permission. Deleting sets `archived_at` when the room has any past record, otherwise it removes the row and its meters. No migration was needed.

@@ -56,9 +56,15 @@ The [registration form](../src/frontend/features/tenants/components/TenantRegist
 
 Renew from the contract page. The new contract waits as scheduled. On its start date the next person to open rentals, contracts or billing starts it: occupants and the deposit move over, and the old contract closes. The deposit can still pay the old contract's bills.
 
+## Move in and transfer
+
+Both are on **Room Assignments**. Moving in takes the tenant, dates, rent, deposit, first month's rent and starting readings, and makes the room Occupied. Only people who never had a contract can be picked; add a returning tenant as new.
+
+A transfer takes final readings of the old room and starting readings of the new one. If the month is already billed, the new rent starts on the 1st of the next month. Otherwise each room is charged for its own days, and the transfer day belongs to the new room.
+
 ## Move-out
 
-Use Checkout on the contract page. It takes final readings and damage charges, bills the last month by the day, uses the advance and then the deposit, closes every stay and frees the room. Unused advance stays as credit on the tenant ledger. Earlier months without an invoice are listed but not billed, so bill them first.
+Use Move out on Room Assignments or Checkout on the contract page; both open one form. It takes final readings, damage charges, notes and the room's next status. It bills the last month by the day unless that month is already billed, uses the advance and then the deposit, closes every stay and frees the room. Unused advance stays as credit on the tenant ledger. Earlier months without an invoice are listed but not billed, so bill them first.
 
 Without Checkout, do the steps by hand. Take final readings, settle approved final charges and record deductions with evidence. On [Security Deposits](../src/frontend/features/deposits/DepositsPage.tsx), apply the deposit to unpaid invoices, forfeit what covers damage and refund the rest. Close the contract. Retain outstanding debt on the tenant ledger. Release the room after inspection or place it in maintenance.
 

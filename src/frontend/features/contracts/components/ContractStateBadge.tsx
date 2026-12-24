@@ -9,6 +9,7 @@ const tones: Record<ContractState, BadgeTone> = {
   expired: "error",
   renewed: "info",
   ended: "neutral",
+  transferred: "info",
   cancelled: "neutral",
   draft: "neutral",
 };

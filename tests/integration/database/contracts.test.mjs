@@ -613,11 +613,11 @@ async function leavingBilledMonth(db) {
   const none = await look([]);
   assert.equal(none.totals.invoiceMinor, "0");
   assert.equal(none.totals.debtMinor, "21000");
-  // 16 unused days are worth 160. They come off the 200 of damage.
+  // Rent already billed is not given back for the 16 days left.
   const charges = [{ description: "Door", amount: "200" }];
   const preview = await look(charges);
-  assert.equal(preview.totals.invoiceMinor, "4000");
-  assert.equal(preview.totals.debtMinor, "25000");
+  assert.equal(preview.totals.invoiceMinor, "20000");
+  assert.equal(preview.totals.debtMinor, "41000");
   assert.ok(preview.cancelsRenewal);
   await checkout(
     db,
@@ -636,7 +636,7 @@ async function leavingBilledMonth(db) {
     (await db.contract.findUniqueOrThrow({ where: { id: renewal } })).status,
     "draft",
   );
-  assert.deepEqual(await balance(db, c), { owed: 25000n, held: 0n });
+  assert.deepEqual(await balance(db, c), { owed: 41000n, held: 0n });
   // A move-out before a month that is billed already is refused.
   const late = await contract(db, "CL");
   await bill(db, late, "2026-11");

@@ -8,7 +8,6 @@ type WebHandler =
   | ((request: Request) => Promise<Response> | Response)
   | ((
       request: Request,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       context: { params: Promise<any> },
     ) => Promise<Response> | Response);
 
@@ -39,8 +38,6 @@ function toWebRequest(req: ExpressRequest): Request {
   return new NextRequest(url, init);
 }
 
-// Adapts a standard Web Request/Response handler to Express while keeping
-// headers, cookies, streaming bodies, and route params intact.
 export function adapt(handler: WebHandler): RequestHandler {
   return async (req, res, next) => {
     try {

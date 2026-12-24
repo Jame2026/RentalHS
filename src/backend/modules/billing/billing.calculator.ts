@@ -11,7 +11,6 @@ import type {
   UtilityResult,
 } from "./billing.types";
 
-// Exact decimal arithmetic on BigInt. A decimal is units / 10^scale.
 type Decimal = { units: bigint; scale: number };
 
 const pow10 = (n: number) => 10n ** BigInt(n);
@@ -43,7 +42,6 @@ export function formatDecimal({ units, scale }: Decimal) {
   return (negative ? "-" : "") + whole + (fraction ? "." + fraction : "");
 }
 
-// Division rounding half away from zero (half-up for positive amounts).
 export function divideRounded(numerator: bigint, denominator: bigint) {
   if (denominator <= 0n) throw new RangeError("Denominator must be positive");
   const negative = numerator < 0n;
@@ -52,7 +50,6 @@ export function divideRounded(numerator: bigint, denominator: bigint) {
   return negative ? -result : result;
 }
 
-// A decimal amount in major units to minor units of the currency.
 export function toMinor(value: string, currency: Currency) {
   const { units, scale } = parseDecimal(value);
   return divideRounded(units * pow10(minorDigits[currency]), pow10(scale));
@@ -62,7 +59,6 @@ export function fromMinor(minor: bigint, currency: Currency) {
   return formatDecimal({ units: minor, scale: minorDigits[currency] });
 }
 
-// quantity × unit price, rounded once to the currency's minor unit.
 export function multiplyToMinor(
   quantity: string,
   unitPrice: string,
@@ -76,8 +72,6 @@ export function multiplyToMinor(
   );
 }
 
-// Converts with a rate quoted as KHR per 1 USD. Returns null when a
-// conversion is needed but no rate is available.
 export function convert(
   minor: bigint,
   from: Currency,
@@ -88,7 +82,6 @@ export function convert(
   if (!rate) return null;
   const r = parseDecimal(rate);
   if (r.units <= 0n) return null;
-  // major(to) = major(from) × rate (USD→KHR) or ÷ rate (KHR→USD).
   const fromScale = pow10(minorDigits[from]);
   const toScale = pow10(minorDigits[to]);
   if (from === "USD")
@@ -101,7 +94,6 @@ export function subtract(current: string, previous: string): Decimal {
   return { units: a - b, scale };
 }
 
-// Calendar bounds of a "YYYY-MM" period as YYYY-MM-DD strings.
 export function periodBounds(period: string) {
   const [year, month] = period.split("-").map(Number);
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -114,7 +106,6 @@ export function periodBounds(period: string) {
 
 const dayNumber = (date: string) => Date.parse(date + "T00:00:00Z") / 864e5;
 
-// Days of the period covered by the lease, inclusive.
 export function occupiedDays(
   period: string,
   startDate: string,
@@ -194,8 +185,6 @@ function utilityCharge(
   };
 }
 
-// Invoice total = rent + fixed fees + electricity + water + approved charges
-// − approved discounts, every line rounded in the invoice currency.
 export function calculateContract(
   contract: ContractInput,
   { period, exchangeRate, policy }: CalculationContext,
@@ -208,7 +197,11 @@ export function calculateContract(
 
   const fullRent = toMinor(contract.rent, currency);
   const { days } = periodBounds(period);
-  const occupied = occupiedDays(period, contract.startDate, contract.endDate);
+  const occupied = occupiedDays(
+    period,
+    contract.startDate,
+    contract.rentUntil ?? contract.endDate,
+  );
   const rentMinor =
     (policy.proration === "daily" || contract.changeover) && occupied < days
       ? divideRounded(fullRent * BigInt(occupied), BigInt(days))
@@ -303,7 +296,6 @@ export function calculateContract(
   };
 }
 
-// Days between the due date and today, after the grace period.
 export function penaltyFor(
   rule: {
     method: "fixed" | "percent" | "daily";

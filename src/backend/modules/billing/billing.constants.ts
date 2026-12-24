@@ -1,6 +1,5 @@
 import type { Currency } from "@/shared/types/currency.types";
 
-// Minor-unit digits: USD cents, whole riel.
 export const minorDigits: Record<Currency, number> = { USD: 2, KHR: 0 };
 
 export const utilityUnits = { electricity: "kWh", water: "m3" } as const;
@@ -19,11 +18,11 @@ export const auditActions = {
   automationRun: "billing.automation.run",
 } as const;
 
-// Contracts that may still owe rent for a period. Draft leases never bill.
 export const billableContractStatuses = [
   "active",
   "expired",
   "terminated",
+  "transferred",
 ] as const;
 
 export const defaultAutomation = { enabled: false, day: 1, time: "08:00" };

@@ -9,7 +9,7 @@ process.env.API_URL = `http://${hostname}:${port}`;
 const frontend = next({ dev: false, hostname, port });
 const handle = frontend.getRequestHandler();
 const printPage =
-  /^\/(en|km)\/(contracts\/[^/]+\/agreement|tenants\/[^/]+\/ledger)\/print\/?$/;
+  /^\/(en|km)\/(contracts\/[^/]+\/agreement|tenants\/[^/]+\/ledger|reports\/[^/]+)\/print\/?$/;
 
 async function start() {
   await frontend.prepare();

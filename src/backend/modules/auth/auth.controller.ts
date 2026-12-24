@@ -37,7 +37,6 @@ export function forgotPassword(request: Request) {
     if (!(await throttle("forgot", "global", 60, 60)))
       throw new AppError("TOO_MANY_REQUESTS");
     const locale = requestLocale(request);
-    // Delivery and account lookup happen after the same response for every address.
     setImmediate(async () => {
       try {
         await requestRecovery(input.data.email, locale);
@@ -55,7 +54,6 @@ export function forgotPassword(request: Request) {
 export function register(request: Request) {
   return handleRequest(async () => {
     checkOrigin(request);
-    // Without email nobody could finish; the page says so instead of a form.
     if (!mailSender()) throw new AppError("FORBIDDEN");
     const input = signUpSchema.safeParse(await readJson(request));
     if (!input.success) throw new AppError("INVALID_INPUT");
@@ -65,7 +63,6 @@ export function register(request: Request) {
     )
       throw new AppError("TOO_MANY_REQUESTS");
     const locale = requestLocale(request);
-    // As for recovery: every address gets the same response, equally fast.
     setImmediate(() =>
       signUp(prisma, input.data, locale).catch((error) =>
         logger.error("Sign-up failed", error),
@@ -90,7 +87,6 @@ export function reset(request: Request) {
   });
 }
 
-// The invited user sets their own password from the emailed link.
 export function acceptInvite(request: Request) {
   return handleRequest(async () => {
     checkOrigin(request);

@@ -26,7 +26,6 @@ type Result = SaveReadingsResult["results"][number];
 const letters = { electricity: "E", water: "W" } as const;
 const below = (a: string, b: string) => subtract(a, b).units < 0n;
 
-// Readings, replacements and registrations of one room wait for each other.
 async function lockRoom(
   tx: Db,
   propertyIds: readonly string[],
@@ -42,8 +41,7 @@ async function lockRoom(
   return room;
 }
 
-// Serials are unique within a property, so a made-up one takes the next free.
-async function freeSerial(tx: Db, propertyId: string, base: string) {
+export async function freeSerial(tx: Db, propertyId: string, base: string) {
   const used = new Set(
     (
       await tx.meter.findMany({
@@ -94,13 +92,11 @@ async function saveOne(
   if (contract.invoice) return { outcome: "billed" };
   if (contract[utility].flat) return { outcome: "failed" };
   const { start, end } = periodDates(period);
-  // The day of the entry, but never after the month or the tenant's last day.
   const day = [today, dayOf(end), contract.endDate ?? "9999-12-31"].sort()[0];
   if (day <= contract.startDate || day < dayOf(start))
     return { outcome: "tooEarly" };
 
   let meterId = contract[utility].meters.find((row) => !row.removed)?.meterId;
-  // A new meter reads zero when the tenant moves in, or before this month.
   const opening = async (id: string) => {
     const before = new Date(start.getTime() - 864e5);
     const from =
@@ -134,7 +130,6 @@ async function saveOne(
       orderBy: { readingDate: order },
     });
   const known = contract[utility].meters.find((row) => row.meterId === meterId);
-  // A second entry in the same month corrects the first one.
   const saved =
     known?.current != null ? await near({ gte: start, lte: end }) : null;
   const readingDate = saved?.readingDate ?? asDate(day);
@@ -153,7 +148,6 @@ async function saveOne(
     if (saved.value.equals(value)) return { outcome: "unchanged" };
     await tx.meterReading.update({ where: { id: saved.id }, data: { value } });
   } else {
-    // The day already holds an opening reading.
     if (await near({ equals: readingDate })) return { outcome: "tooEarly" };
     await tx.meterReading.create({ data: { meterId, readingDate, value } });
   }
@@ -166,8 +160,6 @@ async function saveOne(
   return { outcome: "saved" };
 }
 
-// Each reading is saved on its own, so one wrong number does not lose the
-// others. The answer names the ones to look at again.
 export async function saveReadings(
   db: PrismaClient,
   actor: MeterActor,
@@ -191,8 +183,6 @@ export async function saveReadings(
   return { results };
 }
 
-// Closes the old meter with its last number and starts the new one on the same
-// day. The month's usage is then the sum of both.
 export async function replaceMeter(
   db: PrismaClient,
   actor: MeterActor,

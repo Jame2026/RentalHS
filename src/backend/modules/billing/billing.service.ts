@@ -91,7 +91,6 @@ async function contractsFor(
   return loadContracts(prisma, actor.propertyIds, period, ids);
 }
 
-// Demo requests need no session; real ones resolve the caller's scope first.
 const scopeFor = (
   permission: Parameters<typeof requireBillingScope>[0],
   propertyId?: string,
@@ -132,7 +131,6 @@ export async function getBillingSummary(
     ? await loadPeriodInvoices(prisma, actor.propertyIds, query.period)
     : [];
   for (const invoice of invoices) {
-    // A deposit applied to a bill settles it but was not received as income.
     let paid = 0n;
     let cash = 0n;
     for (const { amount, payment } of invoice.allocations) {
@@ -289,7 +287,6 @@ export async function billingHistory(
       propertyIds?: string[];
       counts?: Record<GenerationOutcome, number>;
     } | null;
-    // Show only runs that touched no property outside the caller's scope.
     if (
       !meta?.period ||
       !meta.propertyIds?.every((id) => actor.propertyIds.includes(id))
@@ -437,7 +434,6 @@ export async function applyOverdue(body: {
   return { applied, skipped: body.invoiceIds.length - applied, sample: false };
 }
 
-// The next scheduled run in Phnom Penh time (UTC+7, no daylight saving).
 export function nextRun(
   settings: AutomationSettings,
   now = new Date(),

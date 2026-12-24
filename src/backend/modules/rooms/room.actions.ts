@@ -6,6 +6,7 @@ import {
 } from "../../../shared/schemas/room.schema.ts";
 import { localDate } from "../../../shared/utils/date.ts";
 import { newContract } from "../../database/rentals.ts";
+import { recordRoomStatus } from "../../database/room-status.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { asDate } from "../billing/billing.repository.ts";
 import {
@@ -257,7 +258,9 @@ export async function updateRoom(
           });
         changed.push(utility + "Meter");
       }
-      await tx.room.update({ where: { id }, data });
+      await recordRoomStatus(tx, [id], actor.userId, () =>
+        tx.room.update({ where: { id }, data }),
+      );
       await tx.auditLog.create({
         data: {
           userId: actor.userId,
@@ -363,7 +366,9 @@ export async function setMaintenance(
     )
       throw new AppError("CONFLICT");
     if (room.maintenance === maintenance) return;
-    await tx.room.update({ where: { id }, data: { maintenance } });
+    await recordRoomStatus(tx, [id], actor.userId, () =>
+      tx.room.update({ where: { id }, data: { maintenance } }),
+    );
     await tx.auditLog.create({
       data: {
         userId: actor.userId,

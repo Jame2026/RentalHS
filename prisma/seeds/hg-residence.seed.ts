@@ -245,18 +245,3 @@ async function enter(
   const wrong = results.find((row) => row.outcome !== "saved");
   if (wrong) throw new Error("Sample reading refused: " + wrong.outcome);
 }
-
-// HG Residence for the default owner, up to December 2026.
-export async function addHgSample(db: PrismaClient) {
-  const { organizationId } = await db.organizationMember.findFirstOrThrow({
-    where: { userId: "default-owner", role: "owner" },
-  });
-  const owner = { id: "default-owner", organizationId };
-  const { propertyId, roomId, created } = await createHgResidence(db, owner);
-  if (!created) return false;
-  const { contractId } = await arrive(db, owner, propertyId, sokDara(roomId));
-  const first = [{ contractId, electricity: "56", water: "8" }];
-  await enter(db, owner, propertyId, "2026-11", first, "2026-11-30");
-  await fillHgResidence(db, owner, propertyId, contractId, "2026-12-24");
-  return true;
-}

@@ -115,6 +115,8 @@ function stateWhere(
       return { status: "expired", ...renewed };
     case "ended":
       return { status: "terminated" };
+    case "transferred":
+      return { status: "transferred" };
     case "scheduled":
       return { status: "scheduled" };
     case "cancelled":
@@ -299,7 +301,9 @@ export async function contractDetail(
       updatedAt: true,
       createdBy: by,
       fees: { orderBy: { createdAt: "asc" } },
-      renewedFrom: { select: { id: true, number: true, startDate: true } },
+      renewedFrom: {
+        select: { id: true, number: true, startDate: true, status: true },
+      },
       documents: {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         include: { uploadedBy: by },
@@ -376,11 +380,13 @@ export async function contractDetail(
   };
   const link = (
     contract: { id: string; number: string; startDate: Date } | null,
+    transferred: boolean,
   ) =>
     contract && {
       id: contract.id,
       reference: contract.number,
       startDate: dayOf(contract.startDate),
+      ...(transferred ? { transferred } : {}),
     };
   const tenant = found.tenants[0]?.tenant;
   const [email] = found.emails;
@@ -446,8 +452,11 @@ export async function contractDetail(
     deposit,
     invoices,
     meters,
-    renewedFrom: link(found.renewedFrom),
-    renewedBy: link(liveRenewal(found)),
+    renewedFrom: link(
+      found.renewedFrom,
+      found.renewedFrom?.status === "transferred",
+    ),
+    renewedBy: link(liveRenewal(found), found.status === "transferred"),
     lastEmail: email
       ? {
           recipient: email.recipient,

@@ -159,6 +159,9 @@ const checkout = {
     .max(20),
   // Null when the contract holds no deposit.
   settlement: settlementSchema.nullable(),
+  // Condition of the room, and whether it can be rented again at once.
+  notes: reason.optional(),
+  roomAfter: z.enum(["available", "maintenance"]).optional(),
 };
 export const checkoutPreviewSchema = z.strictObject(checkout);
 export type CheckoutInput = z.infer<typeof checkoutPreviewSchema>;

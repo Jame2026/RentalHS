@@ -20,6 +20,7 @@ import {
   billingDefaults,
   monthlyFees,
 } from "./billing.fees.ts";
+import { addDays } from "../../../shared/utils/contract.ts";
 import { periodBounds } from "./billing.calculator.ts";
 import type {
   ContractInput,
@@ -30,7 +31,6 @@ import type {
 
 export type Db = Prisma.TransactionClient;
 
-// Prisma maps PostgreSQL DATE to midnight UTC.
 export const asDate = (day: string) => new Date(day + "T00:00:00Z");
 export const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -57,9 +57,11 @@ function contractSelect(start: Date, end: Date) {
     motorbikes: true,
     cars: true,
     occupants: { select: { stayFrom: true, movedOutOn: true } },
-    renewedBy: { select: { startDate: true, status: true } },
+    assignment: { select: { people: true } },
+    renewedBy: { select: { startDate: true, status: true, roomId: true } },
     renewedFrom: {
       select: {
+        roomId: true,
         endDate: true,
         invoices: {
           where: { period: start },
@@ -103,7 +105,6 @@ function contractSelect(start: Date, end: Date) {
               { OR: [{ removedOn: null }, { removedOn: { gte: start } }] },
             ],
           },
-          // A replaced meter comes before the one that followed it.
           orderBy: [
             { installedOn: { sort: "asc", nulls: "first" } },
             { serial: "asc" },
@@ -114,8 +115,6 @@ function contractSelect(start: Date, end: Date) {
             utility: true,
             installedOn: true,
             removedOn: true,
-            // Enough to reach past the period's own readings to the one the
-            // usage starts from.
             readings: {
               where: { readingDate: { lte: end } },
               orderBy: { readingDate: "desc" },
@@ -166,10 +165,9 @@ export type Rate = {
   basis: RateBasis;
 };
 
-// People living in the room at the end of the month, or on the contract's last
-// day when it ends sooner.
 function residents(
   row: {
+    assignment: { people: number } | null;
     endDate: Date | null;
     occupants: { stayFrom: Date; movedOutOn: Date | null }[];
   },
@@ -180,7 +178,7 @@ function residents(
     ({ stayFrom, movedOutOn }) =>
       stayFrom <= day && (!movedOutOn || movedOutOn >= day),
   );
-  return Math.max(1, living.length);
+  return Math.max(1, living.length, row.assignment?.people ?? 1);
 }
 
 function meterInput(
@@ -195,9 +193,6 @@ function meterInput(
   leaseStart: Date | null,
 ): MeterInput {
   const [latest] = meter.readings;
-  // A reading on the move-in day opens the lease, and one on the day a meter
-  // is installed opens the meter. Alone it shows no usage by this tenant, so
-  // the period still needs a later reading.
   const from = Math.max(
     leaseStart?.getTime() ?? 0,
     meter.installedOn?.getTime() ?? 0,
@@ -252,38 +247,38 @@ export async function loadContracts(
   return rows.map((row) => {
     const { room } = row;
     const property = room.floor.property;
-    const { leaves, enters, invoice } = renewalMonth(row, start, end);
+    const { leaves, enters, moved, invoice } = renewalMonth(row, start, end);
     const custom = { electricity: row.electricityRate, water: row.waterRate };
     const fixedWater = row.fees.some(
       (fee) => fee.kind === "water" && fee.amountMinor > 0n,
     );
     const waterRate = rates.get(property.id + ":water");
-    // The contract's own water rate is always by meter.
-    const flat =
-      !leaves && !fixedWater && !custom.water && waterRate
-        ? waterRate.basis
-        : "metered";
+    const basis =
+      !fixedWater && !custom.water && waterRate ? waterRate.basis : "metered";
+    const flat = leaves ? "metered" : basis;
     const utility = (kind: Utility) => ({
-      // Water is charged one way only: a fixed fee, by person or room, or by
-      // meter.
       flat:
         kind === "water" && flat !== "metered"
           ? { unit: flat, quantity: flat === "room" ? 1 : residents(row, end) }
           : undefined,
       meters:
-        leaves || (kind === "water" && (fixedWater || flat !== "metered"))
+        (leaves && !moved) ||
+        (kind === "water" && (fixedWater || basis !== "metered"))
           ? []
           : room.meters
               .filter(
                 (meter) =>
                   meter.utility === kind &&
-                  // Replaced before this tenant moved in.
-                  (enters ||
+                  ((enters && !moved) ||
                     !meter.removedOn ||
                     meter.removedOn > row.startDate),
               )
               .map((meter) =>
-                meterInput(meter, start, enters ? null : row.startDate),
+                meterInput(
+                  meter,
+                  start,
+                  enters && !moved ? null : row.startDate,
+                ),
               ),
       rate: custom[kind]
         ? { unitPrice: custom[kind].toString(), currency: row.currency }
@@ -325,6 +320,9 @@ export async function loadContracts(
       dueDay: row.dueDay ?? property.dueDay,
       exchangeRate: exchangeRates.get(property.organizationId),
       changeover: leaves || enters,
+      ...(leaves && moved
+        ? { rentUntil: addDays(dayOf(row.renewedBy!.startDate), -1) }
+        : {}),
     };
   });
 }
@@ -332,10 +330,6 @@ export async function loadContracts(
 type RenewalRow = Prisma.ContractGetPayload<{
   select: ReturnType<typeof contractSelect>;
 }>;
-
-// A renewal can start inside a month. Then the old contract (leaves) bills its
-// days of rent, and the new one (enters) bills the rest with the month's fees
-// and usage. A month the old contract billed in full is not billed again.
 function renewalMonth(row: RenewalRow, start: Date, end: Date) {
   const next = row.renewedBy;
   const leaves =
@@ -346,6 +340,8 @@ function renewalMonth(row: RenewalRow, start: Date, end: Date) {
   const before = row.renewedFrom;
   const enters =
     !!before?.endDate && before.endDate >= start && row.startDate >= start;
+  const other = leaves ? next : enters ? before : null;
+  const moved = !!other && other.roomId !== row.room.id;
   let invoice = row.invoices[0] ?? null;
   const earlier = enters ? before.invoices[0] : undefined;
   if (!invoice && earlier) {
@@ -355,10 +351,9 @@ function renewalMonth(row: RenewalRow, start: Date, end: Date) {
     );
     if (!shared) invoice = { id: earlier.id, number: earlier.number };
   }
-  return { leaves, enters, invoice };
+  return { leaves, enters, moved, invoice };
 }
 
-// The tariff in force on the last day of the period, per property and utility.
 export async function loadRates(db: Db, propertyIds: string[], end: Date) {
   const rates = new Map<string, Rate>();
   if (!propertyIds.length) return rates;
@@ -392,7 +387,6 @@ const usdToKhr = (end: Date) =>
     effectiveDate: { lte: end },
   }) as const;
 
-// The rate each business set for itself, in force on the given day.
 export async function loadOwnRates(
   db: Db,
   organizationIds: string[],
@@ -413,7 +407,6 @@ export async function loadOwnRates(
   return rates;
 }
 
-// The default KHR per USD on the period end, for businesses without their own.
 export async function loadExchangeRate(
   db: Db,
   period: string,
@@ -439,7 +432,6 @@ export async function loadPolicy(db: Db): Promise<BillingPolicy> {
   return parsed.success ? parsed.data : billingPolicySchema.parse({});
 }
 
-// Null unless an owner stored a complete, approved rule.
 export async function loadPenaltyRule(db: Db): Promise<PenaltyRule | null> {
   const parsed = penaltyRuleSchema.safeParse(
     await setting(db, settingKeys.penalty),
@@ -472,7 +464,6 @@ export async function loadProperties(db: Db, propertyIds: readonly string[]) {
   });
 }
 
-// Issued and paid regular invoices of the period with confirmed allocations.
 export async function loadPeriodInvoices(
   db: Db,
   propertyIds: readonly string[],

@@ -17,6 +17,8 @@ Owner, manager and staff apply per property through memberships. Owners hold eve
 ## Controls to implement
 
 - Use expiring sessions and single-use recovery tokens. Invalidate sessions after account disabling. Rate-limit sign-in and recovery. Use secure, HTTP-only cookies and check request origin on state changes.
+- Moving a tenant in or transferring them needs contracts:manage and payments:record in that property, checked on the server. Staff see Room Assignments without deposits or buttons.
+- Each report lists the roles that may open it. A user sees only the properties where they hold one of those roles. The server checks this for the page, data, CSV and print.
 - Signed copies sit outside the web root under random names. The server checks the real file type and a 10 MB limit, and streams a file only after a contracts:read check in its property.
 - Property photos and documents follow the same rules. Legal documents need properties:update. Rates, fees, bank details and the payment QR code need billing:configure, because tenants pay to them. Staff do not see billing details or owner contacts.
 - Keep secrets out of client code and source control. Redact tokens, identity numbers, attachments and personal contact data from logs.

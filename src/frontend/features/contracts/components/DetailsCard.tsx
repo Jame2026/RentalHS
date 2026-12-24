@@ -153,8 +153,19 @@ export function DetailsCard({
         {(contract.renewedFrom || contract.renewedBy) && (
           <p className="flex flex-wrap gap-x-4 gap-y-1 pb-3 text-sm">
             {contract.renewedFrom &&
-              chain("conRenewedFrom", contract.renewedFrom)}
-            {contract.renewedBy && chain("conRenewedBy", contract.renewedBy)}
+              chain(
+                contract.renewedFrom.transferred
+                  ? "conTransferredFrom"
+                  : "conRenewedFrom",
+                contract.renewedFrom,
+              )}
+            {contract.renewedBy &&
+              chain(
+                contract.renewedBy.transferred
+                  ? "conTransferredTo"
+                  : "conRenewedBy",
+                contract.renewedBy,
+              )}
           </p>
         )}
         <div className="grid gap-x-10 md:grid-cols-2">

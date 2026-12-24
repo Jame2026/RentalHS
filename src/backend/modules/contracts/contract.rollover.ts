@@ -1,7 +1,45 @@
-import type { PrismaClient } from "@prisma/client";
+import type { ContractOccupant, PrismaClient } from "@prisma/client";
 import { localDate } from "../../../shared/utils/date.ts";
 import { asDate } from "../billing/billing.repository.ts";
 import { audit, type Tx } from "./contract.common.ts";
+
+// Closes the open stays on the old contract and opens them on the next one.
+export async function moveOccupants(
+  tx: Tx,
+  occupants: ContractOccupant[],
+  contractId: string,
+  startDate: Date,
+  lastDay: Date,
+) {
+  for (const person of occupants.filter((row) => !row.movedOutOn)) {
+    const { birthDate, idNumber, tenantId, contact } = person;
+    // The tenants' own rows exist already, from the contract_tenants trigger.
+    if (tenantId)
+      await tx.contractOccupant.updateMany({
+        where: { contractId, tenantId },
+        data: { birthDate, idNumber, contact },
+      });
+    else
+      await tx.contractOccupant.create({
+        data: {
+          contractId,
+          name: person.name,
+          relationship: person.relationship,
+          contact,
+          birthDate,
+          idNumber,
+          stayFrom: startDate,
+          createdById: person.createdById,
+        },
+      });
+    await tx.contractOccupant.update({
+      where: { id: person.id },
+      data: {
+        movedOutOn: person.stayFrom > lastDay ? person.stayFrom : lastDay,
+      },
+    });
+  }
+}
 
 // Starts one renewal whose day has come: the old contract closes, the people
 // living there and the deposit move over, and the new contract is active.
@@ -26,34 +64,7 @@ export async function startRenewal(tx: Tx, contractId: string) {
     where: { id: old.id },
     data: { status: "expired", endDate: lastDay },
   });
-  for (const person of old.occupants.filter((row) => !row.movedOutOn)) {
-    const { birthDate, idNumber, tenantId, contact } = person;
-    // The tenants' own rows exist already, from the contract_tenants trigger.
-    if (tenantId)
-      await tx.contractOccupant.updateMany({
-        where: { contractId, tenantId },
-        data: { birthDate, idNumber, contact },
-      });
-    else
-      await tx.contractOccupant.create({
-        data: {
-          contractId,
-          name: person.name,
-          relationship: person.relationship,
-          contact,
-          birthDate,
-          idNumber,
-          stayFrom: next.startDate,
-          createdById: person.createdById,
-        },
-      });
-    await tx.contractOccupant.update({
-      where: { id: person.id },
-      data: {
-        movedOutOn: person.stayFrom > lastDay ? person.stayFrom : lastDay,
-      },
-    });
-  }
+  await moveOccupants(tx, old.occupants, contractId, next.startDate, lastDay);
   // The same deposit now belongs to the new contract. It is not a new payment,
   // so nothing is posted and the totals do not change.
   const deposits = await tx.deposit.updateMany({

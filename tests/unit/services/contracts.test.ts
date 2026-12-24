@@ -22,7 +22,7 @@ import {
   splitFits,
 } from "@/shared/utils/deposit-split";
 import { formatRate } from "@/shared/utils/contract-rate";
-import { readingFits } from "@/frontend/features/contracts/components/reading";
+import { readingProblem } from "@/frontend/features/assignments/form";
 import {
   emptySettlement,
   readSettlement,
@@ -168,12 +168,19 @@ test("rates and final readings avoid floating point", () => {
   expect(rate("0.5", "USD")).toBe("$0.50/kWh");
   expect(rate("0.1825", "USD")).toBe("$0.1825/kWh");
   expect(rate("1000", "KHR")).toBe("1,000៛/kWh");
-  expect(readingFits("100.5", "100.25", false)).toBe(true);
-  expect(readingFits("១០១", "100.25", false)).toBe(true);
-  expect(readingFits("100.2", "100.25", false)).toBe(false);
-  expect(readingFits("abc", null, false)).toBe(false);
-  expect(readingFits("", "100", false)).toBe(false);
-  expect(readingFits("", "100", true)).toBe(true);
+  const last = { value: "100.25", date: "2026-12-20" };
+  const problem = (typed: string, date = "2026-12-24", required = true) =>
+    readingProblem(typed, last, date, required);
+  expect(problem("100.5")).toBeNull();
+  expect(problem("១០១")).toBeNull();
+  expect(problem("100.2")).toBe("low");
+  expect(problem("abc")).toBe("required");
+  expect(problem("")).toBe("required");
+  expect(problem("", "2026-12-20", false)).toBeNull();
+  expect(problem("100.25", "2026-12-20")).toBeNull();
+  expect(problem("101", "2026-12-20")).toBe("sameDay");
+  expect(problem("101", "2026-12-19")).toBe("older");
+  expect(readingProblem("5", null, "2026-12-24")).toBeNull();
 });
 
 describe("contract input", () => {

@@ -4,7 +4,7 @@
 
 Where work stopped and what to do next. Replace the contents at the end of each work session; history belongs in [CHANGELOG.md](CHANGELOG.md). If this file disagrees with [TASKS.md](TASKS.md), trust TASKS.md.
 
-**Last updated:** 2026-12-24, based on `ee3689a` plus uncommitted document updates
+**Last updated:** 2026-12-24, based on `7179589` plus the uncommitted Room Assignments work
 
 ## Current state
 
@@ -12,11 +12,13 @@ Where work stopped and what to do next. Replace the contents at the end of each 
 - G01 to G04 are complete. Every other goal is open, though many are partly built.
 - Committed in `ee3689a`: the Cambodian version (Meter Readings, Invoices, payments in dollars and riel, exchange rate, Khmer names, globe language button), the new look, the password pages and the reset email. See the [decisions](CONTEXT.md#cambodian-version) and the [changelog](CHANGELOG.md#unreleased).
 - Migration `20261224000100_khmer_billing` is applied to local RentalHS.
+- The Reports main page and shared report layout are built and tested but not committed. No migration is needed. See the [decisions](CONTEXT.md#reports).
+- Room Assignments is built and tested but not committed. Its two migrations are applied to local RentalHS, without a new backup. See the [decisions](CONTEXT.md#room-assignments).
 - Local RentalHS has one room with one active contract, no exchange rate and no invoices. A database backup from before the migration is on the owner's computer, outside the repository.
 
 ## Checks
 
-Run on 2026-12-24. The globe button came after these runs. It was type checked, linted and clicked both ways on the login page.
+Room Assignments, run on 2026-12-24: type check, lint, build, 194 unit tests, the API and sign-in tests, both `room-assignments` tests, the contract, billing, deposit, rental, property, registration, HG Residence and row-level security database tests, and the `contract-details`, `languages` and `page-routes` browser tests all passed. For Reports, run the same day: type check, build, 200 unit tests, `reports-app`, the sign-in tests and the whole browser suite, where only the five known failures remain. Lint has one error, in `web-adapter.ts`, where a comment that silenced it was removed outside this work. The table below is from before that work and was not all rerun.
 
 | Check | Scope and result |
 |---|---|
@@ -30,6 +32,7 @@ Nobody has checked the signed-in pages with the owner's own data yet.
 
 ## Next steps
 
+1. Wait for the owner's specification of the first report.
 1. Set the exchange rate in **Settings → Exchange rate**, then enter readings and generate a first invoice with real data.
 2. Decide what the six failing browser tests should expect, then fix them.
 3. Email invoices to tenants in their own language, and add the Khmer name to the Excel form on the Properties list.

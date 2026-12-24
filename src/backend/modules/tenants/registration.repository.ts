@@ -30,8 +30,6 @@ type Tx = Prisma.TransactionClient;
 type Utility = "electricity" | "water";
 export type RegistrationActor = {
   userId: string | null;
-  // Properties where the actor may register tenants, and those where the
-  // actor may also set terms and record money.
   propertyIds: readonly string[];
   moneyPropertyIds: readonly string[];
 };
@@ -108,9 +106,7 @@ export async function vacantRooms(
   );
 }
 
-// Records the reading a new tenant starts from. Uses the meter in service or
-// installs one, and rejects a reading below the last one.
-async function openMeter(
+export async function openMeter(
   tx: Tx,
   roomId: string,
   utility: Utility,
@@ -152,9 +148,6 @@ async function openMeter(
   });
 }
 
-// The contract, or the tenant when no room is chosen, takes the request key as
-// its ID. A resubmitted form then finds the first registration instead of
-// creating a second one.
 async function existing(
   db: Tx | PrismaClient,
   { userId, propertyIds }: RegistrationActor,
@@ -212,7 +205,6 @@ const withoutRoom = (tenantId: string): RegistrationResult => ({
   receipt: null,
 });
 
-// Creates the person, or updates one saved earlier without a room.
 async function savePerson(
   tx: Tx,
   actor: RegistrationActor,
@@ -244,7 +236,6 @@ async function registerWithoutRoom(
     else throw new AppError("INVALID_INPUT");
   }
   if (!actor.propertyIds.includes(propertyId)) throw new AppError("NOT_FOUND");
-  // Nobody new joins an archived property.
   if (
     !input.tenantId &&
     (await tx.property.count({
@@ -271,15 +262,16 @@ async function registerWithoutRoom(
   return withoutRoom(id);
 }
 
-// Creates the tenant, contract, fees, opening readings, deposit and advance
-// together. The ledger entries come from the deposit and payment records;
-// rent, usage and fees reach the ledger later through monthly billing.
 export async function registerTenant(
   db: PrismaClient,
   actor: RegistrationActor,
   input: TenantRegistrationInput,
   today = localDate(),
   photo: Uint8Array | null = null,
+  after?: (
+    tx: Tx,
+    saved: { contractId: string; roomId: string },
+  ) => Promise<void>,
 ): Promise<RegistrationResult> {
   const previous = await existing(db, actor, input);
   if (previous) return previous;
@@ -307,7 +299,6 @@ export async function registerTenant(
           await addPhoto(tx, saved.tenantId);
           return saved;
         }
-        // Serialize registrations so two sessions cannot claim one vacancy.
         const [room] = await tx.$queryRaw<
           {
             id: string;
@@ -329,18 +320,15 @@ export async function registerTenant(
           !!input.advance;
         if (usesMoney && !actor.moneyPropertyIds.includes(room.propertyId))
           throw new AppError("FORBIDDEN");
-        // Read after the lock: the room may be under maintenance, or its
-        // property just archived.
         if (!(await rentable(tx, room.id))) throw new AppError("CONFLICT");
         const startDate = asDate(input.startDate);
-        // Adjacent stays may share a boundary day; overlapping ones may not.
         const taken = await tx.contract.count({
           where: {
             roomId: room.id,
             OR: [
               { status: { in: ["active", "scheduled"] } },
               {
-                status: { in: ["expired", "terminated"] },
+                status: { in: ["expired", "terminated", "transferred"] },
                 endDate: { gt: startDate },
               },
             ],
@@ -444,6 +432,7 @@ export async function registerTenant(
             },
           },
         });
+        await after?.(tx, { contractId: contract.id, roomId: room.id });
         return {
           tenantId,
           contractId: contract.id,
@@ -456,9 +445,7 @@ export async function registerTenant(
     if (replaced) await deleteFile(replaced);
     return result;
   } catch (error) {
-    // Nothing refers to the file, so do not leave it behind.
     if (photoKey) await deleteFile(photoKey);
-    // Two identical requests raced: return what the first one saved.
     const saved = await existing(db, actor, input);
     if (saved) return saved;
     if (

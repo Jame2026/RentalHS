@@ -1,4 +1,3 @@
-// Synthetic demo data for DEMO_MODE only. Production requests never read it.
 import type { OverdueRow } from "@/shared/types/billing.types";
 import type { ContractInput } from "./billing.types";
 
@@ -17,7 +16,6 @@ const meter = (
 
 const rows: [string, string, string, string, number, number, number | null][] =
   [
-    // tenant, room, floor, rent, kWh from, kWh used, m³ used (null = missing)
     ["សុខ ដារ៉ា", "A-101", "ជាន់ទី 1", "120.00", 1200, 150, 12],
     ["ចាន់ ស្រីនាង", "A-102", "ជាន់ទី 1", "120.00", 980, 168, 14],
     ["គឹម វណ្ណា", "A-103", "ជាន់ទី 1", "130.00", 2210, 131, 12],

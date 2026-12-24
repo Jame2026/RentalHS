@@ -10,6 +10,8 @@ import Expenses from "../expenses/screen";
 import Billing from "../billing/screen";
 import MeterReadings from "../meter-readings/screen";
 import Inventory from "../inventory/screen";
+import Reports from "../reports/screen";
+import RoomAssignments from "../room-assignments/screen";
 import Users from "../users/screen";
 import { notFound } from "next/navigation";
 import { SectionPlaceholder } from "@/frontend/components/common/SectionPlaceholder";
@@ -49,6 +51,10 @@ export default async function Page({
       return <Billing searchParams={searchParams} />;
     case "inventory":
       return <Inventory searchParams={searchParams} />;
+    case "room-assignments":
+      return <RoomAssignments searchParams={searchParams} />;
+    case "reports":
+      return <Reports />;
     case "users":
       return <Users searchParams={searchParams} />;
   }

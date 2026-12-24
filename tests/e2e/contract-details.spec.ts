@@ -1,4 +1,5 @@
 import { test, expect } from "../setup/browser";
+import asn from "../../messages/km/assignments.json";
 import km from "../../messages/km/contracts.json";
 
 const demoSaved = "Demo: the form is valid. Nothing was saved.";
@@ -110,7 +111,7 @@ test("a deposit settlement is previewed before it is confirmed", async ({
   await expect(email).toHaveAccessibleDescription(/no email address/);
 });
 
-test("Khmer checkout walks through every step on a phone", async ({ page }) => {
+test("Khmer checkout is one form that fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/km/contracts/sample-contract-1", {
     waitUntil: "networkidle",
@@ -125,28 +126,20 @@ test("Khmer checkout walks through every step on a phone", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: km.conCheckout }).click();
   await page.waitForURL("**/checkout");
-  const heading = page.getByRole("heading", { level: 2 });
-  const next = page.getByRole("button", { name: km.conNext });
-  await next.click();
-  await expect(heading).toHaveText(km.conStepMeters);
-  await expect(heading).toBeFocused();
-  await next.click();
-  await expect(page.getByText(km.conReadingLow).first()).toBeVisible();
-  const fields = page.getByRole("textbox");
-  await fields.nth(0).fill("1240");
-  await fields.nth(1).fill("១០៥");
-  await next.click();
-  await expect(heading).toHaveText(km.conStepDamage);
+  const confirm = page.getByRole("button", { name: asn.asnConfirm });
+  await expect(confirm).toBeDisabled();
+  const electricity = page.getByLabel(asn.asnFinal_electricity);
+  await electricity.fill("1");
+  await expect(electricity).toHaveAttribute("aria-invalid", "true");
+  await electricity.fill("1240");
+  await page.getByLabel(asn.asnFinal_water).fill("១០៥");
   await page.getByRole("button", { name: km.conDamageAdd }).click();
   await page.getByLabel(km.conDamageName).fill("ទ្វារខូច");
-  await fields.nth(1).fill("10");
-  await next.click();
-  await expect(page.getByText("ទ្វារខូច")).toBeVisible();
-  await next.click();
-  await expect(heading).toHaveText(km.conStepDeposit);
-  await next.click();
-  await expect(heading).toHaveText(km.conStepReview);
+  await page.getByLabel(/USD/).fill("10");
+  const summary = page.getByRole("region", { name: asn.asnSummary });
+  await expect(summary.getByText("ទ្វារខូច")).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
-  await page.getByRole("button", { name: km.conCheckoutConfirm }).click();
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
   await expect(page.getByText(km.conDemoSaved)).toBeVisible();
 });

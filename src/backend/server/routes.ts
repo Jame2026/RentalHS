@@ -39,6 +39,12 @@ import {
   putDocumentNumbers,
 } from "../modules/document-numbers/document-number.controller";
 import { postOrganization } from "../modules/organizations/organization.controller";
+import {
+  getReport,
+  getReportAccess,
+  getReportCsv,
+  getReports,
+} from "../modules/reports";
 import { registerViewRoutes } from "./view-routes";
 import { handleRequest } from "../errors/error-handler";
 import { handlers as authHandlers } from "../modules/auth";
@@ -83,6 +89,13 @@ import {
   readInvoicePreview,
   readTerms,
 } from "../modules/contracts";
+import {
+  getAssignmentHistory,
+  getAssignments,
+  postMoveIn,
+  postTransfer,
+  postTransferPreview,
+} from "../modules/assignments";
 import { loadRentals } from "../modules/dashboard";
 import {
   applyDeposit,
@@ -282,6 +295,20 @@ export function createApiRouter(): Router {
     adapt(postRevealId),
   );
   router.post("/v1/contracts/:id/renew", adapt(postRenewal));
+
+  // v1: Room assignments. Move-out is the contract's checkout.
+  router.get("/v1/reports", adapt(getReports));
+  router.get("/v1/reports/:key", adapt(getReport));
+  router.get("/v1/reports/:key/access", adapt(getReportAccess));
+  router.get("/v1/reports/:key/csv", adapt(getReportCsv));
+  router.get("/v1/room-assignments", adapt(getAssignments));
+  router.post("/v1/room-assignments", adapt(postMoveIn));
+  router.get("/v1/room-assignments/history", adapt(getAssignmentHistory));
+  router.post("/v1/room-assignments/:id/transfer", adapt(postTransfer));
+  router.post(
+    "/v1/room-assignments/:id/transfer/preview",
+    adapt(postTransferPreview),
+  );
 
   // v1: Deposits
   router.get("/v1/deposits", adapt(listDepositsRoute));

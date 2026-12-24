@@ -5,11 +5,13 @@ import type {
 } from "../../../shared/schemas/contract.schema.ts";
 import type {
   CheckoutIssue,
+  CheckoutLine,
   CheckoutPreview,
   ContractActionResult,
 } from "../../../shared/types/contract.types.ts";
 import { localDate } from "../../../shared/utils/date.ts";
 import { nextNumber } from "../document-numbers/document-number.repository.ts";
+import { recordRoomStatus } from "../../database/room-status.ts";
 import { AppError } from "../../errors/app-error.ts";
 import {
   calculateContract,
@@ -62,10 +64,10 @@ const noTotals = {
 };
 
 // Stores the reading taken at move-out for each meter that is billed.
-async function finalReadings(
+export async function finalReadings(
   tx: Tx,
   contract: Contract,
-  input: CheckoutInput,
+  input: Pick<CheckoutInput, "moveOutDate" | "readings">,
   issues: Set<CheckoutIssue>,
 ) {
   const meters = await billedMeters(tx, contract.id, input.moveOutDate);
@@ -97,28 +99,22 @@ async function finalReadings(
 }
 
 const rentLine = (
-  kind: "rent" | "discount",
-  description: string,
   amountMinor: bigint,
   contract: ContractInput,
   days: number,
 ): Line => ({
-  kind,
-  description,
+  kind: "rent",
+  description: "rent",
   quantity: "1",
-  unitPrice: fromMinor(
-    amountMinor < 0n ? -amountMinor : amountMinor,
-    contract.currency,
-  ),
-  sourceMinor: amountMinor < 0n ? -amountMinor : amountMinor,
+  unitPrice: fromMinor(amountMinor, contract.currency),
+  sourceMinor: amountMinor,
   sourceCurrency: contract.currency,
   amountMinor,
   snapshot: { days },
 });
 
 // The month already has an invoice: bill only what came after it. That is
-// usage since then, new charges, and a credit for rent days not used. The
-// credit never takes the invoice below zero.
+// usage since then and new charges. Rent already billed is not given back.
 async function difference(
   tx: Tx,
   contract: ContractInput,
@@ -183,34 +179,97 @@ async function difference(
   };
   const used = occupiedDays(context.period, contract.startDate, moveOutDate);
   const paidDays = paid.days ?? periodBounds(context.period).days;
-  if (used < paidDays) {
-    const unused = divideRounded(
-      rent * BigInt(paidDays - used),
-      BigInt(paidDays),
-    );
-    const credit = unused < total ? unused : total;
-    if (credit > 0n) {
-      lines.push(
-        rentLine(
-          "discount",
-          "ថ្ងៃជួលមិនបានប្រើ · Unused rent days",
-          -credit,
-          contract,
-          paidDays - used,
-        ),
-      );
-      total -= credit;
-    }
-  } else if (used > paidDays && paid.proration === "daily") {
+  if (used > paidDays && paid.proration === "daily") {
     const more = divideRounded(
       rent * BigInt(used - paidDays),
       BigInt(paidDays),
     );
-    lines.unshift(rentLine("rent", "rent", more, contract, used - paidDays));
+    lines.unshift(rentLine(more, contract, used - paidDays));
     total += more;
   }
   return { result, input: extra, lines, total };
 }
+
+// What the last month still owes, once the contract has its last day.
+export async function finalBill(
+  tx: Tx,
+  actor: Actor,
+  id: string,
+  lastDay: string,
+  issues: Set<CheckoutIssue>,
+) {
+  const period = lastDay.slice(0, 7);
+  const policy = await loadPolicy(tx);
+  const context: CalculationContext = {
+    period,
+    exchangeRate: await loadExchangeRate(tx, period),
+    // The last month is always charged by the day.
+    policy: { ...policy, proration: "daily" },
+  };
+  const [loaded] = await loadContracts(tx, actor.propertyIds, period, [id]);
+  if (!loaded) throw new AppError("CONFLICT");
+  const final = loaded.invoice
+    ? await difference(tx, loaded, loaded.invoice.id, lastDay, context)
+    : (() => {
+        const result = calculateContract(loaded, context);
+        return {
+          result,
+          input: loaded,
+          lines: result.lines,
+          total: result.totalMinor,
+        };
+      })();
+  for (const issue of final.result.issues) {
+    if (issue === "noTenant") throw new AppError("CONFLICT");
+    if (issue === "missingReading") issues.add(issue);
+    else if (issue === "negativeConsumption")
+      throw new AppError("INVALID_INPUT");
+    else issues.add(issue);
+  }
+  return { final, loaded, context };
+}
+
+// Issues the final invoice. Nothing owed makes no invoice. A preview does not
+// use up an invoice number.
+export async function saveFinalBill(
+  tx: Tx,
+  actor: Actor,
+  { final, loaded, context }: Awaited<ReturnType<typeof finalBill>>,
+  requestKey: string,
+  today: string,
+) {
+  if (final.total <= 0n) return null;
+  return createInvoice(
+    tx,
+    { actorId: actor.userId, today, context },
+    final.input,
+    {
+      lines: final.lines.filter((line) => line.amountMinor !== 0n),
+      totalMinor: final.total,
+      kind: "final",
+      number: actor.preview
+        ? "PREVIEW-" + requestKey
+        : (
+            await nextNumber(
+              tx,
+              "invoice",
+              loaded.id,
+              context.period.replace("-", ""),
+            )
+          ).number,
+    },
+  );
+}
+
+export const shownLines = (lines: Line[]): CheckoutLine[] =>
+  lines
+    .filter((line) => line.amountMinor !== 0n)
+    .map((line) => ({
+      kind: line.kind,
+      description: line.description,
+      quantity: line.quantity,
+      amountMinor: line.amountMinor.toString(),
+    }));
 
 // Every step of a checkout, in the caller's transaction. The preview runs the
 // same steps and rolls back, so what it shows is what will be saved.
@@ -277,38 +336,35 @@ async function run(
       checkoutKey: requestKey,
     },
   });
+  // The trigger has closed the assignment. Add what was found in the room.
+  const stay = await tx.roomAssignment.findUnique({
+    where: { contractId: id },
+    select: { id: true },
+  });
+  if (stay) {
+    await tx.roomAssignment.update({
+      where: { id: stay.id },
+      data: { notes: input.notes || null },
+    });
+    await tx.meterReading.updateMany({
+      where: {
+        meter: { roomId: contract.roomId },
+        readingDate: asDate(moveOutDate),
+      },
+      data: { assignmentId: stay.id },
+    });
+  }
+  if (input.roomAfter === "maintenance")
+    await tx.room.update({
+      where: { id: contract.roomId },
+      data: { maintenance: true },
+    });
   await tx.$executeRaw`
  UPDATE contract_occupants SET moved_out_on = GREATEST(stay_from, ${moveOutDate}::date), updated_at = now()
  WHERE contract_id = ${id} AND moved_out_on IS NULL`;
 
-  // ------------------------------------------------------- final invoice
-  const policy = await loadPolicy(tx);
-  const context: CalculationContext = {
-    period,
-    exchangeRate: await loadExchangeRate(tx, period),
-    // The last month is always charged by the day.
-    policy: { ...policy, proration: "daily" },
-  };
-  const [loaded] = await loadContracts(tx, actor.propertyIds, period, [id]);
-  if (!loaded) throw new AppError("CONFLICT");
-  const final = loaded.invoice
-    ? await difference(tx, loaded, loaded.invoice.id, moveOutDate, context)
-    : (() => {
-        const result = calculateContract(loaded, context);
-        return {
-          result,
-          input: loaded,
-          lines: result.lines,
-          total: result.totalMinor,
-        };
-      })();
-  for (const issue of final.result.issues) {
-    if (issue === "noTenant") throw new AppError("CONFLICT");
-    if (issue === "missingReading") issues.add(issue);
-    else if (issue === "negativeConsumption")
-      throw new AppError("INVALID_INPUT");
-    else issues.add(issue);
-  }
+  const bill = await finalBill(tx, actor, id, moveOutDate, issues);
+  const { final, loaded } = bill;
 
   const unbilledMonths: string[] = [];
   const cursor = new Date(start);
@@ -322,14 +378,7 @@ async function run(
   const preview: CheckoutPreview = {
     currency,
     issues: [...issues],
-    lines: final.lines
-      .filter((line) => line.amountMinor !== 0n)
-      .map((line) => ({
-        kind: line.kind,
-        description: line.description,
-        quantity: line.quantity,
-        amountMinor: line.amountMinor.toString(),
-      })),
+    lines: shownLines(final.lines),
     billedMonth: loaded.invoice?.number ?? null,
     unbilledMonths,
     owedMinor: "0",
@@ -341,21 +390,7 @@ async function run(
   };
   if (issues.size) return preview;
 
-  if (final.total > 0n)
-    await createInvoice(
-      tx,
-      { actorId: actor.userId, today, context },
-      final.input,
-      {
-        lines: final.lines.filter((line) => line.amountMinor !== 0n),
-        totalMinor: final.total,
-        kind: "final",
-        number: actor.preview
-          ? "PREVIEW-" + requestKey
-          : (await nextNumber(tx, "invoice", id, period.replace("-", "")))
-              .number,
-      },
-    );
+  await saveFinalBill(tx, actor, bill, requestKey, today);
 
   // ------------------------------------------- advance, then the deposit
   await tx.$queryRaw`
@@ -401,6 +436,8 @@ async function run(
     moveOutDate,
     agreedEndDate: contract.endDate ? dayOf(contract.endDate) : null,
     currency,
+    assignmentId: stay?.id ?? null,
+    roomAfter: input.roomAfter ?? "available",
     ...preview.totals,
   });
   return preview;
@@ -460,7 +497,12 @@ export async function checkout(
       if (contract.checkoutKey === requestKey)
         return { id, duplicate: true, sample: false };
       if (contract.status !== "active") throw new AppError("CONFLICT");
-      const result = await run(tx, actor, contract, input, requestKey, today);
+      const result = await recordRoomStatus(
+        tx,
+        [contract.roomId],
+        actor.userId,
+        () => run(tx, actor, contract, input, requestKey, today),
+      );
       if (!input.settlement && result.heldMinor !== "0")
         throw new AppError("INVALID_INPUT");
       const changed = Object.entries(result.totals).some(

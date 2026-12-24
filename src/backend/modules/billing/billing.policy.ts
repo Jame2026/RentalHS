@@ -6,9 +6,6 @@ import { requireAuth } from "../../guards/require-auth";
 
 export type BillingActor = { userId: string; propertyIds: string[] };
 
-// The properties the caller may use for a billing action, optionally narrowed
-// to one property. Holding the permission nowhere is 403; asking for a
-// property outside the scope is 404, so its existence is not revealed.
 export async function requireBillingScope(
   permission: Permission,
   propertyId?: string,

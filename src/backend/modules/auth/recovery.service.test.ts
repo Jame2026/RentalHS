@@ -62,7 +62,6 @@ describe("forgot password", () => {
       "https://rent.example.test/km/reset-password#token=synthetic-token",
     );
     expect(mail.text).not.toContain("administrator");
-    // Only the hash is stored.
     expect(state.create.mock.calls[0][0].data.token).toBe(
       "hash:synthetic-token",
     );

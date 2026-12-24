@@ -7,7 +7,6 @@ import { mailSender } from "../../integrations/email/smtp";
 import { logger } from "../../lib/logger";
 import { deliverLink } from "../users/user.mail";
 
-// Sends through the recovery service when one is set, otherwise over SMTP.
 export async function requestRecovery(email: string, locale: string) {
   const service = recoveryDelivery();
   if (!service && !mailSender()) {

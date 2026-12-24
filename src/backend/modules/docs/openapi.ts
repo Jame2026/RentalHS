@@ -1,5 +1,7 @@
 import { errorStatus, type ErrorCode } from "../../errors/error-codes";
 import { billingPaths } from "./openapi.billing";
+import { assignmentPaths } from "./openapi.assignments";
+import { reportPaths } from "./openapi.reports";
 import { contractPaths } from "./openapi.contracts";
 import { depositPaths } from "./openapi.deposits";
 import { inventoryPaths } from "./openapi.inventory";
@@ -284,6 +286,8 @@ export const openApiDocument = {
     ...billingPaths(error),
     ...tenantPaths(error),
     ...contractPaths(error),
+    ...assignmentPaths(error),
+    ...reportPaths(error),
     ...depositPaths(error),
     ...ledgerPaths(error),
   },

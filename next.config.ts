@@ -8,6 +8,8 @@ const apiOrigin = (process.env.API_URL ?? "http://127.0.0.1:5000").replace(
 export default createNextIntlPlugin()({
   poweredByHeader: false,
   experimental: {
+    // Lets a page a user may not open answer 403; see forbidden.tsx.
+    authInterrupts: true,
     // Reuse recent page segments during rapid local navigation only.
     ...(process.env.NODE_ENV === "development"
       ? { staleTimes: { dynamic: 5 } }
@@ -43,6 +45,10 @@ export default createNextIntlPlugin()({
       {
         source: "/:locale(en|km)/tenants/:id/ledger/print",
         destination: `${apiOrigin}/:locale/tenants/:id/ledger/print`,
+      },
+      {
+        source: "/:locale(en|km)/reports/:key/print",
+        destination: `${apiOrigin}/:locale/reports/:key/print`,
       },
     ];
   },

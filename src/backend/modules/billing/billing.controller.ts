@@ -22,8 +22,6 @@ import {
   parseQuery,
 } from "./billing.validator";
 
-// Check the session before reading input, so signed-out callers always get
-// 401 rather than a validation error. Demo requests need no session.
 const handle = (run: () => Promise<Response>): Promise<Response> =>
   handleRequest(async () => {
     if (!application.demo) await requireAuth();

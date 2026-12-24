@@ -47,8 +47,6 @@ function isUniqueViolation(error: unknown) {
   );
 }
 
-// Applies unallocated confirmed payments from the contract's tenants, oldest
-// first, in the invoice currency. Payment rows are locked to avoid double use.
 export async function allocateAdvance(
   tx: Db,
   invoiceId: string,
@@ -86,7 +84,6 @@ export async function allocateAdvance(
   return applied;
 }
 
-// The contract's or property's due day on or after the issue date, or the policy's days.
 export function dueDate(
   today: string,
   dueDay: number | null | undefined,
@@ -94,7 +91,6 @@ export function dueDate(
 ) {
   if (!dueDay) return addDays(today, dueDays);
   const [year, month, day] = today.split("-").map(Number);
-  // A shorter month uses its last day, so day 31 never spills into the next.
   const inMonth = (index: number) => {
     const last = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
     return new Date(Date.UTC(year, index, Math.min(dueDay, last)));
@@ -103,8 +99,6 @@ export function dueDate(
   return due.getUTCDate() >= day ? due : inMonth(month);
 }
 
-// Stores one issued invoice with its lines, links the charges it bills and
-// posts the ledger debits in the caller's transaction.
 export async function createInvoice(
   tx: Db,
   { actorId, today, context }: Omit<GenerateRequest, "propertyIds">,
@@ -121,7 +115,6 @@ export async function createInvoice(
     number: string;
   },
 ) {
-  // Kept on every invoice, so its totals in both currencies never change.
   const rate = contract.exchangeRate ?? context.exchangeRate;
   const invoice = await tx.invoice.create({
     data: {
@@ -167,7 +160,6 @@ export async function createInvoice(
       where: { id: { in: chargeIds }, invoiceId: null },
       data: { invoiceId: invoice.id },
     });
-  // Ledger debits commit with the invoice, one entry per item.
   await postInvoice(tx, invoice.id, actorId);
   return invoice;
 }
@@ -178,7 +170,6 @@ async function generateInTransaction(
   contractId: string,
   expectedTotalMinor: bigint,
 ): Promise<GenerateOne> {
-  // Serialize runs on the same contract; the unique index is the final guard.
   const locked = await tx.$queryRaw<{ id: string }[]>`
  SELECT c.id FROM contracts c JOIN rooms r ON r.id=c.room_id JOIN floors f ON f.id=r.floor_id
  WHERE c.id=${contractId} AND f.property_id = ANY(${[...propertyIds]}::text[])
@@ -193,7 +184,6 @@ async function generateInTransaction(
     return { contractId, outcome: "alreadyBilled" };
   if (result.status !== "unbilled")
     return { contractId, outcome: result.status };
-  // Revalidate: never issue an amount the user did not review.
   if (result.totalMinor !== expectedTotalMinor)
     return { contractId, outcome: "changed" };
 
@@ -242,8 +232,6 @@ async function generateInTransaction(
   };
 }
 
-// One transaction per contract: a failure rolls back that invoice only and is
-// reported, so the rest of the run still completes.
 export async function generateInvoices(
   db: PrismaClient,
   request: GenerateRequest,
@@ -277,8 +265,6 @@ export type PenaltyCandidate = {
   daysLate: number;
 };
 
-// The rule in settings charges at most once a month, a property's own late fee
-// once for each invoice.
 export const penaltyKey = (today: string) => "penalty:" + today.slice(0, 7);
 export const oncePenaltyKey = "penalty:once";
 
@@ -321,8 +307,6 @@ export function penaltyAmount(
   return amount < 0n ? null : amount;
 }
 
-// Adds at most one penalty line per invoice and month; the unique source key
-// rejects a second run. Total and audit history change in the same transaction.
 export async function applyPenalty(
   db: PrismaClient,
   actorId: string | null,
