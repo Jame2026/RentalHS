@@ -18,6 +18,7 @@ const property: FormDataSource = {
     petsAllowed: true,
     ownerPhone: "012 345 678",
     houseRules: "=Keep as text",
+    managerEmail: "manager@example.test",
     name: "ផ្ទះជួល A",
   }),
 };
@@ -104,6 +105,21 @@ test("template is bilingual and covers both forms without private data", async (
       String(roomImport.getCell("D4").dataValidation.formulae?.[0]),
     ).toMatch(/^Lists!\$[A-Z]+\$2:\$[A-Z]+\$\d+$/);
   }
+});
+test("forms exported before the manager email still import", async () => {
+  const book = new Workbook();
+  await book.xlsx.load(await exportWorkbook(t, property));
+  const sheet = book.getWorksheet("Import")!;
+  let removed = 0;
+  sheet.getRow(3).eachCell((cell) => {
+    if (cell.value !== "managerEmail") return;
+    cell.value = null;
+    removed++;
+  });
+  expect(removed).toBe(1);
+  const bytes = (await book.xlsx.writeBuffer()) as ArrayBuffer;
+  const result = await importWorkbook(bytes, property);
+  expect(result.values).toMatchObject({ managerEmail: "" });
 });
 test("property round trip preserves contacts, amenities and billing permissions", async () => {
   const bytes = await exportWorkbook(t, property);

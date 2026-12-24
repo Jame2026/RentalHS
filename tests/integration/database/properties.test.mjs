@@ -19,8 +19,11 @@ import {
 } from "../../../src/backend/modules/properties/property.queries.ts";
 import {
   createRoom,
+  deleteRoom,
   setMaintenance,
+  updateRoom,
 } from "../../../src/backend/modules/rooms/room.actions.ts";
+import { openRoomPhoto } from "../../../src/backend/modules/rooms/room.photos.ts";
 import {
   roomDetail,
   roomFormOptions,
@@ -721,6 +724,229 @@ async function files(db) {
   }
 }
 
+async function roomChanges(db) {
+  const { id, actor, room } = await block(db);
+  const stranger = { userId, propertyIds: ["default"] };
+  const first = await room("e1", { electricityMeter: "EM-1", notes: "old" });
+  const second = await room("e2", { areaSqm: "20" });
+  const saved = (roomId) =>
+    db.room.findUniqueOrThrow({ where: { id: roomId } });
+  const edit = async (roomId, extra = {}) => {
+    const { propertyId, tenant, ...values } = roomInput(id, "e1");
+    assert.ok(propertyId && tenant === "");
+    return {
+      ...values,
+      electricityMeter: "EM-1",
+      version: (await saved(roomId)).updatedAt.toISOString(),
+      ...extra,
+    };
+  };
+  const stale = await edit(first);
+  await updateRoom(
+    db,
+    actor,
+    first,
+    await edit(first, {
+      unit: "E1",
+      floor: "2",
+      rent: "150",
+      waterMeter: "WM-1",
+      electricityMeter: "EM-9",
+      status: "maintenance",
+    }),
+  );
+  const after = await db.room.findUniqueOrThrow({
+    where: { id: first },
+    include: { floor: true, meters: { orderBy: { serial: "asc" } } },
+  });
+  assert.deepEqual(
+    [after.unit, after.floor.number, after.rent.toFixed(2), after.maintenance],
+    ["E1", 2, "150.00", true],
+  );
+  assert.equal(after.notes, null);
+  assert.deepEqual(
+    after.meters.map((meter) => meter.serial),
+    ["EM-9", "WM-1"],
+  );
+  const log = await db.auditLog.findFirstOrThrow({
+    where: { entityId: first, action: "room.update" },
+  });
+  assert.deepEqual(log.metadata.changed.sort(), [
+    "electricityMeter",
+    "floorId",
+    "maintenance",
+    "notes",
+    "rent",
+    "unit",
+    "waterMeter",
+  ]);
+
+  const good = { electricityMeter: "EM-9", waterMeter: "WM-1" };
+  const change = async (extra, by = actor) =>
+    updateRoom(db, by, first, await edit(first, { ...good, ...extra }));
+  await rejects(updateRoom(db, actor, first, stale), "CONFLICT");
+  await rejects(change({}, stranger), "NOT_FOUND");
+  await rejects(change({ unit: "E2" }), "CONFLICT");
+  await rejects(change({ floor: "9" }), "INVALID_INPUT");
+  await rejects(change({ electricityMeter: "" }), "INVALID_INPUT");
+  // Optional fields left out stay as they were.
+  await updateRoom(
+    db,
+    actor,
+    second,
+    await edit(second, { unit: "e2", electricityMeter: "" }),
+  );
+  assert.equal((await saved(second)).areaSqm.toString(), "20");
+
+  // A contract keeps its currency and blocks deletion.
+  await change({ status: "available" });
+  const contract = await lease(db, first, "2026-01-01");
+  await rejects(change({ currency: "KHR", rent: "600000" }), "CONFLICT");
+  await rejects(change({ status: "maintenance" }), "CONFLICT");
+  await change({ rent: "175" });
+  assert.equal(
+    (
+      await db.contract.findUniqueOrThrow({ where: { id: contract.id } })
+    ).rent.toFixed(2),
+    "100.50",
+  );
+  await rejects(deleteRoom(db, actor, first), "CONFLICT");
+  await db.contract.update({
+    where: { id: contract.id },
+    data: { status: "terminated", endDate: day("2026-06-01") },
+  });
+  await rejects(deleteRoom(db, stranger, first), "NOT_FOUND");
+  // The history stays, so the room is only hidden.
+  await deleteRoom(db, actor, first);
+  assert.ok((await saved(first)).archivedAt);
+  assert.equal(await db.contract.count({ where: { roomId: first } }), 1);
+  await rejects(deleteRoom(db, actor, first), "NOT_FOUND");
+  await rejects(change({}), "NOT_FOUND");
+  const listed = await createRentalStore(db).list([id], [], [id]);
+  assert.deepEqual(
+    listed.map((row) => [row.id, row.canEdit]),
+    [[second, true]],
+  );
+
+  // One that was never used goes with its meters, and its number is free.
+  const unused = await room("e3", {
+    waterMeter: "WM-3",
+    lastWaterReading: "5",
+  });
+  await deleteRoom(db, actor, unused);
+  assert.equal(await db.room.count({ where: { id: unused } }), 0);
+  assert.equal(await db.meter.count({ where: { roomId: unused } }), 0);
+  await room("e3", { waterMeter: "WM-3" });
+
+  // Equipment has to leave first.
+  await db.assetItem.create({
+    data: {
+      propertyId: id,
+      roomId: second,
+      name: "Fan",
+      category: "FURNITURE",
+      locationType: "ROOM",
+      currency: "USD",
+      createdById: userId,
+    },
+  });
+  await rejects(deleteRoom(db, actor, second), "CONFLICT");
+}
+
+async function roomPhotos(db) {
+  const directory = await mkdtemp(path.join(tmpdir(), "rhms-rooms-"));
+  const previous = process.env.STORAGE_DIR;
+  process.env.STORAGE_DIR = directory;
+  const stored = () => readdir(path.join(directory, "rooms")).catch(() => []);
+  const jpg = (byte) => new Uint8Array([0xff, 0xd8, 0xff, byte]);
+  const link = "https://example.org/1.jpg";
+  try {
+    const { id, actor } = await block(db);
+    const input = (extra) => roomInput(id, "f1", extra);
+    const photos = { cover: jpg(1), gallery: [jpg(2), jpg(3)] };
+    const first = await createRoom(
+      db,
+      actor,
+      input({ galleryImages: link }),
+      photos,
+    );
+    const saved = () => db.room.findUniqueOrThrow({ where: { id: first } });
+    const { coverImageUrl: cover, galleryImages: gallery } = await saved();
+    assert.equal(gallery[0], link);
+    assert.equal(gallery.length, 3);
+    assert.equal((await stored()).length, 3);
+
+    // Only people who may read the room see its photos.
+    const name = (url) => url.split("/").at(-1);
+    const seen = await openRoomPhoto(db, [id], first, name(cover));
+    assert.deepEqual([...seen.bytes], [...jpg(1)]);
+    assert.equal(seen.type, "image/jpeg");
+    await rejects(
+      openRoomPhoto(db, ["default"], first, name(cover)),
+      "NOT_FOUND",
+    );
+    await rejects(openRoomPhoto(db, [id], first, "../x"), "NOT_FOUND");
+
+    // Nothing is left behind when the save fails.
+    await rejects(createRoom(db, actor, input(), photos), "CONFLICT");
+    // Not a picture, too large, too many, and another room's photo.
+    for (const [extra, files] of [
+      [{}, { cover: new Uint8Array([1, 2, 3]), gallery: [] }],
+      [
+        {},
+        {
+          cover: Buffer.concat([jpg(1), Buffer.alloc(2 * 1024 * 1024)]),
+          gallery: [],
+        },
+      ],
+      [{}, { cover: null, gallery: Array(21).fill(jpg(1)) }],
+      [{ coverImageUrl: cover }, undefined],
+    ])
+      await rejects(
+        createRoom(db, actor, { ...input(extra), unit: "f2" }, files),
+        "INVALID_INPUT",
+      );
+    assert.equal((await stored()).length, 3);
+
+    // A new cover replaces the old, and a dropped photo loses its file.
+    const edit = async (extra) => {
+      const values = input();
+      delete values.propertyId;
+      delete values.tenant;
+      return {
+        ...values,
+        version: (await saved()).updatedAt.toISOString(),
+        ...extra,
+      };
+    };
+    await updateRoom(
+      db,
+      actor,
+      first,
+      await edit({ coverImageUrl: "", galleryImages: gallery[2] }),
+      { cover: jpg(4), gallery: [] },
+    );
+    const after = await saved();
+    assert.notEqual(after.coverImageUrl, cover);
+    assert.deepEqual(after.galleryImages, [gallery[2]]);
+    assert.deepEqual(
+      (await stored()).sort(),
+      [after.coverImageUrl, gallery[2]].map(name).sort(),
+    );
+    // Photos left out of an edit stay.
+    await updateRoom(db, actor, first, await edit());
+    assert.equal((await saved()).coverImageUrl, after.coverImageUrl);
+    assert.equal((await stored()).length, 2);
+
+    await deleteRoom(db, actor, first);
+    assert.equal((await stored()).length, 0);
+  } finally {
+    if (previous === undefined) delete process.env.STORAGE_DIR;
+    else process.env.STORAGE_DIR = previous;
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 test("property totals, room statuses, edits and archiving", async (t) => {
   await withTestDatabase(
     async (db) => {
@@ -730,6 +956,8 @@ test("property totals, room statuses, edits and archiving", async (t) => {
         sampleTotals,
         statuses,
         rooms,
+        roomChanges,
+        roomPhotos,
         edits,
         archiving,
         softDeletion,

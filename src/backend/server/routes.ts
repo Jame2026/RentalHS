@@ -152,7 +152,14 @@ import {
   readProperty,
   removeProperty,
 } from "../modules/properties";
-import { patchMaintenance, postRoom, readRoom } from "../modules/rooms";
+import {
+  getRoomPhoto,
+  patchMaintenance,
+  patchRoom,
+  postRoom,
+  readRoom,
+  removeRoom,
+} from "../modules/rooms";
 import {
   exportTenantLedgerCsv,
   exportTenantLedgerPdf,
@@ -393,6 +400,9 @@ export function createApiRouter(): Router {
   );
   router.post("/v1/rooms", adapt(postRoom));
   router.get("/v1/rooms/:id", adapt(readRoom));
+  router.patch("/v1/rooms/:id", adapt(patchRoom));
+  router.get("/v1/rooms/:id/photos/:name", adapt(getRoomPhoto));
+  router.delete("/v1/rooms/:id", adapt(removeRoom));
   router.patch("/v1/rooms/:id/maintenance", adapt(patchMaintenance));
 
   // v1: Tenants & Ledger

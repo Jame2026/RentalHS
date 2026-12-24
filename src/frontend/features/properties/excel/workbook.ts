@@ -894,6 +894,7 @@ function addPropertyFormSheet(
         "ownerEmail",
         "managerName",
         "managerPhone",
+        "managerEmail",
         "emergencyContact",
       ],
     ],
@@ -1883,6 +1884,10 @@ function readFields(ws: Worksheet, fields: Field[], t?: Translate) {
   const result: Record<string, string | boolean> = {};
   for (const field of fields) {
     const cell = cells.get(field.key);
+    if (!cell && field.added) {
+      result[field.key] = "";
+      continue;
+    }
     if (!cell) throw new ExcelError("excelInvalid");
     result[field.key] = parseCellChoice(field, textValue(cell, field.key), t);
   }
@@ -1909,6 +1914,10 @@ function readHorizontalFields(
   const result: Record<string, string | boolean> = {};
   for (const field of fields) {
     const cell = cells.get(field.key);
+    if (!cell && field.added) {
+      result[field.key] = "";
+      continue;
+    }
     if (!cell) throw new ExcelError("excelInvalid");
     result[field.key] = parseCellChoice(field, textValue(cell, field.key), t);
   }

@@ -7,6 +7,7 @@ import {
 import {
   roomMaintenanceSchema,
   roomSchema,
+  roomUpdateSchema,
 } from "@/shared/schemas/room.schema";
 import { roomStatuses } from "@/shared/constants/statuses";
 import type { ErrorCode } from "../../errors/error-codes";
@@ -203,7 +204,7 @@ export function propertyPaths(error: ErrorResponse) {
         ...common("Rooms", "rooms:create"),
         summary: "Add a room",
         description:
-          "The floor must exist in the property. A tenant name starts a contract today at the listed rate.",
+          "The floor must exist in the property. A tenant name starts a contract today at the listed rate. To send photos, use multipart/form-data with this JSON in data, one JPG or PNG in cover and others in gallery, each up to 2 MB and 9 MB together.",
         requestBody: body(roomSchema),
         responses: {
           "201": ok("Created"),
@@ -221,6 +222,51 @@ export function propertyPaths(error: ErrorResponse) {
         summary: "Room details",
         parameters: room,
         responses: { "200": ok("Room"), ...denied },
+      },
+      patch: {
+        ...common("Rooms", "rooms:create"),
+        summary: "Edit a room",
+        description:
+          "Optional fields left out keep their value. A saved meter number can be corrected but not cleared. To send photos, use multipart/form-data with this JSON in data, one JPG or PNG in cover and others in gallery, each up to 2 MB and 9 MB together.",
+        parameters: room,
+        requestBody: body(roomUpdateSchema),
+        responses: {
+          "200": ok("Saved"),
+          ...denied,
+          "409": error(
+            ["CONFLICT"],
+            "Stale version, number in use, property archived, or a currency or maintenance change during a contract",
+          ),
+        },
+      },
+      delete: {
+        ...common("Rooms", "rooms:create"),
+        summary: "Delete a room",
+        description:
+          "A room with past contracts or other records is hidden and its records stay. An unused one is removed.",
+        parameters: room,
+        responses: {
+          "200": ok("Deleted"),
+          ...denied,
+          "409": error(
+            ["CONFLICT"],
+            "Active or upcoming contract, equipment in the room, or property archived",
+          ),
+        },
+      },
+    },
+    "/api/v1/rooms/{id}/photos/{name}": {
+      get: {
+        ...common("Rooms", "rooms:read"),
+        summary: "An uploaded room photo",
+        parameters: [...room, { ...id("Photo name"), name: "name" }],
+        responses: {
+          "200": {
+            description: "JPG or PNG",
+            content: { "image/*": { schema: { type: "string" } } },
+          },
+          ...denied,
+        },
       },
     },
     "/api/v1/rooms/{id}/maintenance": {

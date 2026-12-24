@@ -26,7 +26,6 @@ import { Modal } from "@/frontend/components/ui/Modal";
 import { Select } from "@/frontend/components/ui/Select";
 import { ChevronDownIcon } from "@/frontend/lib/icons";
 import { propertiesApi, propertyErrorKey } from "../api/properties.api";
-import { ExcelActions } from "../excel/ExcelActions";
 
 const grid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 const required = "after:text-error-text after:content-['_*']";
@@ -56,6 +55,7 @@ const empty: PropertyProfile = {
   ownerEmail: "",
   managerName: "",
   managerPhone: "",
+  managerEmail: "",
   emergencyContact: "",
   amenities: [],
   curfew: "",
@@ -99,6 +99,7 @@ const messages: Partial<Record<Name, string>> = {
   ownerPhone: "fieldPhone",
   ownerEmail: "fieldEmail",
   managerPhone: "fieldPhone",
+  managerEmail: "fieldEmail",
   emergencyContact: "fieldPhone",
   "billing.electricityRate": "fieldRate",
   "billing.waterRate": "fieldRate",
@@ -125,7 +126,7 @@ const panelFields: Record<Panel, Name[]> = {
     "longitude",
     "mapsUrl",
   ],
-  contacts: ["ownerEmail", "managerName", "managerPhone", "emergencyContact"],
+  contacts: ["managerName", "managerPhone", "managerEmail", "emergencyContact"],
   terms: [
     ...feeNames.map((name) => `billing.${name}` as const),
     "billing.graceDays",
@@ -197,8 +198,6 @@ export function PropertyForm({
     register,
     control,
     handleSubmit,
-    getValues,
-    reset,
     setError,
     formState: { errors },
   } = useForm<PropertyInput>({
@@ -329,19 +328,6 @@ export function PropertyForm({
         noValidate
         onSubmit={handleSubmit(submit)}
       >
-        {property && (
-          <ExcelActions
-            disabled={save.isPending}
-            source={() => ({
-              sheet: "Property",
-              canBill,
-              values: getValues(),
-            })}
-            apply={(data) => {
-              if (data.sheet === "Property") reset(data.values);
-            }}
-          />
-        )}
         <div className={grid}>
           {text("name", mustFill("propName"), {
             required: true,
@@ -393,6 +379,10 @@ export function PropertyForm({
             required: true,
             type: "tel",
             maxLength: 20,
+          })}
+          {text("ownerEmail", t("propOwnerEmail"), {
+            type: "email",
+            maxLength: 150,
           })}
         </div>
         {canBill && (
@@ -461,14 +451,14 @@ export function PropertyForm({
         </Section>
         <Section title={t("propPanelContacts")} {...panel("contacts")}>
           <div className={grid}>
-            {text("ownerEmail", t("propOwnerEmail"), {
-              type: "email",
-              maxLength: 150,
-            })}
             {text("managerName", t("propManagerName"), { maxLength: 150 })}
             {text("managerPhone", t("propManagerPhone"), {
               type: "tel",
               maxLength: 20,
+            })}
+            {text("managerEmail", t("propManagerEmail"), {
+              type: "email",
+              maxLength: 150,
             })}
             {text("emergencyContact", t("propEmergency"), {
               type: "tel",

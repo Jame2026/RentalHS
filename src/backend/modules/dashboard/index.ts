@@ -25,5 +25,6 @@ export async function getOwnerRentals() {
   return rentals.list(
     permittedProperties(actor, "rooms:read"),
     permittedProperties(actor, "invoices:read"),
+    permittedProperties(actor, "rooms:create"),
   );
 }

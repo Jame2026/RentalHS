@@ -1,4 +1,5 @@
 import type { RoomStatus } from "../enums/room-status.ts";
+import type { Rental } from "../schemas/room.schema.ts";
 import type {
   PropertyFileKind,
   PropertyInput,
@@ -131,6 +132,12 @@ export type RoomDetail = RoomRow & {
   contractId: string | null;
   // Whether the user may switch maintenance on or off now.
   canSetMaintenance: boolean;
+  // Whether the user may edit or delete the room.
+  canEdit: boolean;
+  // An active or upcoming contract.
+  hasContract: boolean;
+  roomTypeId: string | null;
+  version: string;
   maintenance: boolean;
   sample: boolean;
 };
@@ -149,3 +156,4 @@ export type RoomFormOptions = {
   types: { id: string; name: string }[];
 };
 export type PropertyActionResult = { id: string; sample: boolean };
+export type RoomActionResult = PropertyActionResult & { room?: Rental };

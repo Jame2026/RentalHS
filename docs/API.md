@@ -97,6 +97,9 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | GET, DELETE | /properties/{id}/files/{fileId} | Open or delete a file. A legal document without properties:update returns 404 |
 | GET, POST | /rooms | List rooms with property, floor, type, cover and status, or add one. Room and meter numbers must be unique within the property (409). New rooms accept available or maintenance. Future signed move-ins appear as reserved. See [room input](../src/shared/schemas/room.schema.ts) for decimal strings and newline-separated gallery URLs |
 | GET | /rooms/{id} | Room profile with deposit, physical details, photo links, overrides, current meters, latest readings, status and tenant |
+| PATCH | /rooms/{id} | Edit a room; needs rooms:create. Send the `version` from GET. Optional fields left out keep their value. The property cannot change, and a saved meter number can be corrected but not cleared. A stale version, a used number, or a currency or maintenance change during a contract returns 409 |
+| GET | /rooms/{id}/photos/{name} | An uploaded room photo; needs rooms:read. POST /rooms and PATCH /rooms/{id} take photos as multipart/form-data: the room JSON in `data`, one `cover` and up to 20 `gallery` files. JPG or PNG, 2 MB each and 9 MB together |
+| DELETE | /rooms/{id} | Delete a room; needs rooms:create. An open contract or equipment in the room returns 409. Past records keep the room hidden with `archived_at`; an unused room is removed with its meters |
 | PATCH | /rooms/{id}/maintenance | Start or end maintenance. A room with a contract returns 409 |
 | GET, POST | /tenants | Search scoped tenants or register one |
 | POST | /tenants/register | Save a person without a room, or a move-in at once: tenant, contract, opening readings, monthly charges, deposit and advance. Money or changed terms also need payments:record. Resending the same requestKey returns the first result |

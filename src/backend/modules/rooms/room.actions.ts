@@ -1,23 +1,82 @@
-import type { PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   galleryUrls,
   type RoomInput,
+  type RoomUpdateInput,
 } from "../../../shared/schemas/room.schema.ts";
 import { localDate } from "../../../shared/utils/date.ts";
 import { newContract } from "../../database/rentals.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { asDate } from "../billing/billing.repository.ts";
 import {
+  noPhotos,
+  removePhotos,
+  storePhotos,
+  type NewPhotos,
+} from "./room.photos.ts";
+import {
   isUniqueViolation,
   type ContractActor,
+  type Tx,
 } from "../contracts/contract.common.ts";
 import { lockProperty } from "../properties/property.actions.ts";
+
+// Undefined leaves a column as it is, or at its default in a new room.
+const orNull = (value: string | undefined) =>
+  value === undefined ? undefined : value || null;
+const countOf = (value: string | undefined) =>
+  value === undefined ? undefined : Number(value || 1);
+const roomColumns = (input: RoomInput | Omit<RoomUpdateInput, "version">) => ({
+  unit: input.unit,
+  capacity: Number(input.capacity),
+  rent: input.rent,
+  currency: input.currency,
+  notes: input.notes || null,
+  maintenance:
+    input.status === undefined ? undefined : input.status === "maintenance",
+  areaSqm: orNull(input.areaSqm),
+  bedCount: countOf(input.bedCount),
+  bathroomCount: countOf(input.bathroomCount),
+  hasKitchen: input.hasKitchen,
+  hasBalcony: input.hasBalcony,
+  furnishingStatus: input.furnishingStatus,
+  defaultDeposit: input.defaultDeposit,
+  electricityRateOverride: orNull(input.electricityRateOverride),
+  waterRateOverride: orNull(input.waterRateOverride),
+  trashFeeOverride: orNull(input.trashFeeOverride),
+  wifiFeeOverride: orNull(input.wifiFeeOverride),
+  coverImageUrl: orNull(input.coverImageUrl),
+  galleryImages:
+    input.galleryImages === undefined
+      ? undefined
+      : galleryUrls(input.galleryImages),
+});
+
+// The property's floor. The ground floor is added when first used.
+async function floorFor(
+  tx: Tx,
+  property: { id: string; floors: { id: string; number: number }[] },
+  number: string,
+) {
+  const floor =
+    property.floors.find((row) => row.number === Number(number)) ??
+    (number === "0"
+      ? await tx.floor.create({
+          data: { propertyId: property.id, number: 0, name: "Ground floor" },
+        })
+      : null);
+  if (!floor) throw new AppError("INVALID_INPUT");
+  return floor;
+}
 
 export async function createRoom(
   db: PrismaClient,
   actor: ContractActor,
   input: RoomInput,
+  photos: NewPhotos = noPhotos,
 ) {
+  const id = crypto.randomUUID();
+  const stored: string[] = [];
   const rent = input.rent;
   const installedOn = asDate(input.lastMeterReadingDate || localDate());
   if (input.lastMeterReadingDate && input.lastMeterReadingDate > localDate())
@@ -49,46 +108,20 @@ export async function createRoom(
       // The property lock keeps its floors and archive state still.
       const property = await lockProperty(tx, actor, input.propertyId);
       if (property.archivedAt) throw new AppError("CONFLICT");
-      const floor =
-        property.floors.find((row) => row.number === Number(input.floor)) ??
-        (input.floor === "0"
-          ? await tx.floor.create({
-              data: {
-                propertyId: property.id,
-                number: 0,
-                name: "Ground floor",
-              },
-            })
-          : null);
+      const floor = await floorFor(tx, property, input.floor);
       const type = await tx.roomType.findUnique({
         where: { id: input.roomTypeId },
       });
-      if (!floor || !type) throw new AppError("INVALID_INPUT");
+      if (!type) throw new AppError("INVALID_INPUT");
+      const urls = await storePhotos(id, input, photos, [], stored);
       const room = await tx.room.create({
         data: {
-          id: crypto.randomUUID(),
+          ...roomColumns(input),
+          ...urls,
+          id,
           createdBy: actor.userId,
           floorId: floor.id,
-          maintenance: input.status === "maintenance",
-          areaSqm: input.areaSqm || null,
-          bedCount: Number(input.bedCount || 1),
-          bathroomCount: Number(input.bathroomCount || 1),
-          hasKitchen: input.hasKitchen,
-          hasBalcony: input.hasBalcony,
-          furnishingStatus: input.furnishingStatus,
-          defaultDeposit: input.defaultDeposit ?? null,
-          electricityRateOverride: input.electricityRateOverride || null,
-          waterRateOverride: input.waterRateOverride || null,
-          trashFeeOverride: input.trashFeeOverride || null,
-          wifiFeeOverride: input.wifiFeeOverride || null,
-          coverImageUrl: input.coverImageUrl || null,
-          galleryImages: galleryUrls(input.galleryImages ?? ""),
           roomTypeId: type.id,
-          unit: input.unit,
-          capacity: Number(input.capacity),
-          rent,
-          currency: input.currency,
-          notes: input.notes || null,
           meters: { create: meters },
           contracts: input.tenant
             ? {
@@ -119,10 +152,176 @@ export async function createRoom(
       return room.id;
     });
   } catch (error) {
+    // Nothing refers to the files, so do not leave them behind.
+    await removePhotos(stored);
     // The room number or a meter number is taken.
     if (isUniqueViolation(error)) throw new AppError("CONFLICT");
     throw error;
   }
+}
+
+// Locks the property, then the room, so no contract can start meanwhile.
+async function lockRoom(tx: Tx, actor: ContractActor, id: string) {
+  const [found] = await tx.$queryRaw<{ propertyId: string }[]>`
+ SELECT f.property_id AS "propertyId" FROM rooms r JOIN floors f ON f.id = r.floor_id
+ WHERE r.id = ${id} AND f.property_id = ANY(${[...actor.propertyIds]}::text[])`;
+  if (!found) throw new AppError("NOT_FOUND");
+  const property = await lockProperty(tx, actor, found.propertyId);
+  await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${id} FOR UPDATE`;
+  const room = await tx.room.findUnique({
+    where: { id },
+    include: {
+      meters: { where: { removedOn: null } },
+      contracts: {
+        where: { status: { in: ["active", "scheduled"] } },
+        take: 1,
+        select: { id: true },
+      },
+    },
+  });
+  if (!room || room.archivedAt) throw new AppError("NOT_FOUND");
+  if (property.archivedAt) throw new AppError("CONFLICT");
+  return { property, room };
+}
+
+const same = (before: unknown, after: unknown) =>
+  before instanceof Prisma.Decimal
+    ? after !== null && before.eq(after as string)
+    : JSON.stringify(before) === JSON.stringify(after);
+
+// The listed rate and overrides apply to later contracts and invoices. An open
+// contract keeps its own rent, so the currency and maintenance wait for its end.
+export async function updateRoom(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+  { version, ...input }: RoomUpdateInput,
+  photos: NewPhotos = noPhotos,
+) {
+  const stored: string[] = [];
+  try {
+    const dropped = await db.$transaction(async (tx) => {
+      const { property, room } = await lockRoom(tx, actor, id);
+      if (room.updatedAt.getTime() !== Date.parse(version))
+        throw new AppError("CONFLICT");
+      if (
+        room.contracts.length &&
+        (input.currency !== room.currency || input.status === "maintenance")
+      )
+        throw new AppError("CONFLICT");
+      const floor = await floorFor(tx, property, input.floor);
+      const type = await tx.roomType.findUnique({
+        where: { id: input.roomTypeId },
+      });
+      if (!type) throw new AppError("INVALID_INPUT");
+      const before = [room.coverImageUrl ?? "", ...room.galleryImages];
+      const urls = await storePhotos(
+        id,
+        {
+          coverImageUrl: input.coverImageUrl ?? room.coverImageUrl ?? "",
+          galleryImages: input.galleryImages ?? room.galleryImages.join("\n"),
+        },
+        photos,
+        before,
+        stored,
+      );
+      const data = {
+        ...roomColumns(input),
+        ...urls,
+        floorId: floor.id,
+        roomTypeId: type.id,
+      };
+      const changed: string[] = Object.entries(data)
+        .filter(
+          ([key, value]) =>
+            value !== undefined && !same(room[key as keyof typeof data], value),
+        )
+        .map(([key]) => key);
+      for (const utility of ["electricity", "water"] as const) {
+        const serial =
+          utility === "water" ? input.waterMeter : input.electricityMeter;
+        const meter = room.meters.find((row) => row.utility === utility);
+        if ((meter?.serial ?? "") === serial) continue;
+        // A meter has readings, so its number can be corrected but not removed.
+        if (!serial) throw new AppError("INVALID_INPUT");
+        if (meter)
+          await tx.meter.update({ where: { id: meter.id }, data: { serial } });
+        else
+          await tx.meter.create({
+            data: {
+              roomId: id,
+              utility,
+              serial,
+              installedOn: asDate(localDate()),
+            },
+          });
+        changed.push(utility + "Meter");
+      }
+      await tx.room.update({ where: { id }, data });
+      await tx.auditLog.create({
+        data: {
+          userId: actor.userId,
+          action: "room.update",
+          entity: "room",
+          entityId: id,
+          metadata: { propertyId: property.id, changed },
+        },
+      });
+      const after = [urls.coverImageUrl, ...urls.galleryImages];
+      return before.filter((url) => !after.includes(url));
+    });
+    await removePhotos(dropped);
+  } catch (error) {
+    await removePhotos(stored);
+    if (isUniqueViolation(error)) throw new AppError("CONFLICT");
+    throw error;
+  }
+}
+
+// A room with any history is hidden and its records stay. One that was never
+// used is removed with its meters, so its number is free again.
+export async function deleteRoom(
+  db: PrismaClient,
+  actor: ContractActor,
+  id: string,
+) {
+  const dropped = await db.$transaction(async (tx) => {
+    const { property, room } = await lockRoom(tx, actor, id);
+    const roomId = id;
+    const equipment = await tx.assetItem.count({
+      where: { roomId, deletedAt: null },
+    });
+    if (room.contracts.length || equipment) throw new AppError("CONFLICT");
+    const history = await Promise.all([
+      tx.contract.count({ where: { roomId } }),
+      tx.maintenanceRequest.count({ where: { roomId } }),
+      tx.stockMovement.count({ where: { roomId } }),
+      tx.assetItem.count({ where: { roomId } }),
+      tx.assetInspection.count({ where: { roomId } }),
+      tx.assetTransferLog.count({
+        where: { OR: [{ fromRoomId: id }, { toRoomId: id }] },
+      }),
+    ]);
+    const kept = history.some((count) => count > 0);
+    if (kept)
+      await tx.room.update({ where: { id }, data: { archivedAt: new Date() } });
+    else {
+      await tx.meterReading.deleteMany({ where: { meter: { roomId } } });
+      await tx.meter.deleteMany({ where: { roomId } });
+      await tx.room.delete({ where: { id } });
+    }
+    await tx.auditLog.create({
+      data: {
+        userId: actor.userId,
+        action: "room.delete",
+        entity: "room",
+        entityId: id,
+        metadata: { propertyId: property.id, unit: room.unit, kept },
+      },
+    });
+    return kept ? [] : [room.coverImageUrl ?? "", ...room.galleryImages];
+  });
+  await removePhotos(dropped);
 }
 
 // Allowed only while the room has no active or upcoming contract. Contracts are

@@ -48,7 +48,9 @@ Sessions last 8 hours, or 30 days with Remember me. The session row in the datab
 
 One MinIO bucket holds two folders. Anyone can read `public/` by exact address but cannot list it. `private/` is reached only through the API, after a permission check. The `files` table, not the folder, decides who may open a file.
 
-Do not move agreements or tenant photos there until MinIO has HTTPS and an access key limited to this one bucket. They remain in STORAGE_DIR.
+Room photos are also in STORAGE_DIR, under `rooms/`. The API checks rooms:read and that the room still uses the photo, and reads the type from the file. Removing a photo, or deleting an unused room, removes the file.
+
+Do not move agreements, room photos or tenant photos there until MinIO has HTTPS and an access key limited to this one bucket. They remain in STORAGE_DIR.
 
 ## Incident checklist
 

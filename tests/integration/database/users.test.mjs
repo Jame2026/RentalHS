@@ -23,7 +23,9 @@ async function run(t, db, url) {
   assert.match(url, /^postgresql:\/\/postgres:[^@]+@127\.0\.0\.1:\d+\/fresh$/);
   process.env.DATABASE_URL = url;
   process.env.DEMO_MODE = "false";
-  delete process.env.SMTP_HOST;
+  // Empty, not deleted: Prisma loads .env and would fill in a missing one, and
+  // the test would then send real email.
+  process.env.SMTP_HOST = "";
   const {
     createUser,
     updateUser,

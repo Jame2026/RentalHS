@@ -4,35 +4,37 @@
 
 Where work stopped and what to do next. Replace the contents at the end of each work session; history belongs in [CHANGELOG.md](CHANGELOG.md). If this file disagrees with [TASKS.md](TASKS.md), trust TASKS.md.
 
-**Last updated:** 2026-12-23, based on `d29a8a1` plus uncommitted changes
+**Last updated:** 2026-12-24, based on `ee3689a` plus uncommitted document updates
 
 ## Current state
 
-- Work is on `docs/organize-markdown`, 19 commits ahead of the local `origin/main` reference at review time.
-- G01, G02 and G03 are complete. Every other goal is open, though many are partly built.
-- Settings → Inventory settings now manages personal Stock and Assets forms. See [inventory decisions](CONTEXT.md#inventory) and the [changelog](CHANGELOG.md#unreleased). Migration `20261223000200_inventory_catalog` was applied to local RentalHS.
-- Field options for stock are committed in `d29a8a1`.
-- Finished but uncommitted: asset categories and asset defaults in Field options, **Settings → Document numbering**, saved tenant and contract numbers, and account ledger links on tenant pages. See the [numbering decisions](CONTEXT.md#document-numbering).
-- Migrations `20261223000300_asset_categories`, `20261223000400_running_numbers` and `20261223000500_document_numbers` are applied to local RentalHS. They are also uncommitted, so commit them with the code.
+- Work is on `docs/organize-markdown`, 22 commits ahead of the local `origin/main` reference.
+- G01 to G04 are complete. Every other goal is open, though many are partly built.
+- Committed in `ee3689a`: the Cambodian version (Meter Readings, Invoices, payments in dollars and riel, exchange rate, Khmer names, globe language button), the new look, the password pages and the reset email. See the [decisions](CONTEXT.md#cambodian-version) and the [changelog](CHANGELOG.md#unreleased).
+- Migration `20261224000100_khmer_billing` is applied to local RentalHS.
+- Local RentalHS has one room with one active contract, no exchange rate and no invoices. A database backup from before the migration is on the owner's computer, outside the repository.
 
 ## Checks
 
-Run on 2026-12-23 against the uncommitted working tree.
+Run on 2026-12-24. The globe button came after these runs. It was type checked, linted and clicked both ways on the login page.
 
 | Check | Scope and result |
 |---|---|
 | TypeScript and ESLint | Passed for the whole project, with one unused function warning in `src/frontend/features/properties/excel/workbook.ts`. |
-| `pnpm exec vitest run` | All 182 tests in 34 files passed. |
-| `pnpm exec next build` | Passed. The Prisma generation step of `pnpm build` was not run; it hit a locked Windows engine DLL earlier. |
-| Playwright `e2e` project | All 9 tests in the numbering, inventory settings and tenants specs passed. They use demo data. The other browser specs were not run. |
-| `pnpm test:db` | Not run because Docker was off. The new [numbering test](../tests/integration/database/document-numbers.test.mjs) and the changed contract and rental tests have no recorded result. |
+| `pnpm exec vitest run` | All 189 tests passed. |
+| `pnpm exec next build` | Passed. |
+| Database suites | All 17 files passed in Docker, run in parallel groups instead of through `pnpm test:db`. Four outdated tests were corrected first. |
+| Playwright | 5 tests fail: `form-excel.spec.ts` (1), `interface.spec.ts` (1) and `properties.spec.ts` (3). They failed before this work and expect earlier screens. The rest passed, three of them after a fix and a rerun. |
+
+Nobody has checked the signed-in pages with the owner's own data yet.
 
 ## Next steps
 
-1. Start Docker and run `pnpm test:db`. It covers the new numbering and is the last open item for G04. It is also pending for G07, G10 and G11. Run `pnpm build` too, then record the results in [TASKS.md](TASKS.md).
-2. Verify field options with two properties and separate manager accounts. Check that changing one property's suggestions leaves the other property's choices and all saved stock and asset records unchanged.
-3. Run the [G05 acceptance check](TESTING.md) and attach evidence. G05 is the next goal after G04.
-4. Continue with the first open goal in [TASKS.md](TASKS.md), using the [goal prompt](PROMPT.md).
+1. Set the exchange rate in **Settings → Exchange rate**, then enter readings and generate a first invoice with real data.
+2. Decide what the six failing browser tests should expect, then fix them.
+3. Email invoices to tenants in their own language, and add the Khmer name to the Excel form on the Properties list.
+4. Verify field options with two properties and separate manager accounts.
+5. Run the [G05 acceptance check](TESTING.md) and attach evidence, then continue with the first open goal in [TASKS.md](TASKS.md).
 
 ## Before you continue
 

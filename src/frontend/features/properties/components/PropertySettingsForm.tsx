@@ -26,6 +26,7 @@ const hints: Record<string, string> = {
   floors: "fieldFloors",
   ownerPhone: "fieldPhone",
   managerPhone: "fieldPhone",
+  managerEmail: "fieldEmail",
   ownerEmail: "fieldEmail",
   "billing.electricityRate": "fieldRate",
   "billing.waterRate": "fieldRate",
@@ -173,7 +174,7 @@ export function PropertySettingsForm({
               type={
                 key === "curfew"
                   ? "time"
-                  : key === "ownerEmail"
+                  : key.endsWith("Email")
                     ? "email"
                     : "text"
               }

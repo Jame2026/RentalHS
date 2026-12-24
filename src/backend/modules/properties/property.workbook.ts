@@ -6,7 +6,10 @@ import {
   displayOption,
   type SettingsValues,
 } from "@/shared/schemas/property-settings";
-import type { PropertyInput } from "@/shared/schemas/property.schema";
+import {
+  laterFields,
+  type PropertyInput,
+} from "@/shared/schemas/property.schema";
 
 type Issue = { row: number; cell: string; key: string; message: string };
 function mapping(book: ExcelJS.Workbook) {
@@ -58,8 +61,8 @@ function mapping(book: ExcelJS.Workbook) {
     refs.set(key, { cell, row });
   });
   for (const { key } of settingsFields)
-    // Workbooks made before Khmer names have no cell for one.
-    if (!refs.has(key) && key !== "nameKm")
+    // Older workbooks have no cell for these.
+    if (!refs.has(key) && !laterFields.includes(key))
       errors.push({ key, cell: "", row: 0, message: "Missing mapping" });
   return { form, refs, errors };
 }

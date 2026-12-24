@@ -5,8 +5,6 @@ import { localDate } from "../../shared/utils/date.ts";
 import { movesInOn, roomStatus } from "../../shared/utils/room.ts";
 import { minorOf } from "../modules/tenant-ledger/tenant-ledger.repository.ts";
 
-// Every call names the properties the caller may touch, and rooms outside them
-// are treated as absent.
 const select = {
   id: true,
   unit: true,
@@ -37,7 +35,11 @@ const select = {
 } satisfies Prisma.RoomSelect;
 type Unit = Prisma.RoomGetPayload<{ select: typeof select }>;
 
-function asRental(room: Unit, ledgerIn: readonly string[] = []): Rental {
+function asRental(
+  room: Unit,
+  ledgerIn: readonly string[] = [],
+  editableIn: readonly string[] = [],
+): Rental {
   const { id, unit, rent, currency, maintenance } = room;
   const [contract] = room.contracts;
   const contractStart = contract?.startDate.toISOString().slice(0, 10) ?? null;
@@ -59,15 +61,14 @@ function asRental(room: Unit, ledgerIn: readonly string[] = []): Rental {
     currency,
     status: roomStatus({ contractStart, maintenance }),
     movesIn: movesInOn(contractStart),
+    ...(editableIn.includes(room.floor.propertyId) ? { canEdit: true } : {}),
   };
 }
 
 function today() {
-  // Prisma represents PostgreSQL DATE as midnight UTC.
   return new Date(localDate() + "T00:00:00Z");
 }
 
-// A contract from today at the room's listed rate.
 export function newContract(
   name: string,
   { rent, currency }: { rent: Prisma.Decimal | string; currency: Currency },
@@ -85,15 +86,12 @@ const inProperties = (propertyIds: readonly string[]) => ({
   propertyId: { in: [...propertyIds] },
 });
 
-// Rooms that can be shown in lists and chosen: not archived, nor in an archived
-// property.
 export const listedRooms = (propertyIds: readonly string[]) =>
   ({
     archivedAt: null,
     floor: { ...inProperties(propertyIds), property: { archivedAt: null } },
   }) satisfies Prisma.RoomWhereInput;
 
-// Whether the room may take a new contract. The caller holds the room lock.
 export async function rentable(tx: Prisma.TransactionClient, roomId: string) {
   const count = await tx.room.count({
     where: {
@@ -108,17 +106,18 @@ export async function rentable(tx: Prisma.TransactionClient, roomId: string) {
 
 export function createRentalStore(db: PrismaClient) {
   return {
-    // ledgerIn names the properties whose tenant ledgers the caller may open.
+
     async list(
       propertyIds: readonly string[],
       ledgerIn: readonly string[] = [],
+      editableIn: readonly string[] = [],
     ) {
       const rooms = await db.room.findMany({
         where: listedRooms(propertyIds),
         select,
         orderBy: [{ unit: "asc" }, { id: "asc" }],
       });
-      return rooms.map((room) => asRental(room, ledgerIn));
+      return rooms.map((room) => asRental(room, ledgerIn, editableIn));
     },
     // Active contracts that started on or after the given date.
     async countNewContracts(propertyIds: readonly string[], since: Date) {
@@ -156,14 +155,12 @@ export function createRentalStore(db: PrismaClient) {
         if (asRental(room).tenant !== where.tenant) return 0;
         if (!active) {
           if (!data.tenant) return 1;
-          // Read after the lock, so an archive that just finished is seen.
           if (!(await rentable(tx, room.id))) return 0;
           await tx.contract.create({
             data: { roomId: room.id, ...newContract(data.tenant, room) },
           });
           return 1;
         }
-        // The current single-name UI cannot safely edit a joint lease.
         if (active.tenants.length !== 1) return 0;
         if (!data.tenant) {
           const endDate = today();
@@ -172,7 +169,6 @@ export function createRentalStore(db: PrismaClient) {
             where: { id: active.id },
             data: { status: "terminated", endDate },
           });
-          // Nobody is left to start a renewal that was waiting.
           await tx.contract.updateMany({
             where: { renewedFromId: active.id, status: "scheduled" },
             data: { status: "draft" },

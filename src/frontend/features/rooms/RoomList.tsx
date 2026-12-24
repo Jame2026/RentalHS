@@ -2,18 +2,33 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { Rental } from "@/shared/schemas/room.schema";
 import { roomKinds } from "@/shared/schemas/room.schema";
+import type {
+  RoomActionResult,
+  RoomFormOptions,
+} from "@/shared/types/property.types";
 import { formatLedgerMoney } from "@/shared/utils/ledger-text";
+import { RoomActions } from "./RoomActions";
 import { RoomStatusBadge } from "./RoomStatusBadge";
 
 export function RoomList({
   rows,
+  options,
   onDetails,
+  onChanged,
 }: {
   rows: Rental[];
+  // Where the user may change rooms.
+  options?: RoomFormOptions;
   onDetails: (id: string) => void;
+  onChanged: (
+    row: Rental,
+    action: "edit" | "delete",
+    result: RoomActionResult,
+  ) => void;
 }) {
   const t = useTranslations(),
     locale = useLocale();
+  const editable = !!options && rows.some((row) => row.canEdit);
   return (
     <table className="table block md:table">
       <thead className="hidden bg-base-200 md:table-header-group">
@@ -24,6 +39,11 @@ export function RoomList({
                 {t(k)}
               </th>
             ),
+          )}
+          {editable && (
+            <th scope="col">
+              <span className="sr-only">{t("actions")}</span>
+            </th>
           )}
         </tr>
       </thead>
@@ -98,6 +118,19 @@ export function RoomList({
               <td className="font-semibold tabular-nums">
                 {formatLedgerMoney(row.rentMinor, row.currency)}
               </td>
+              {editable && (
+                <td className="col-span-2">
+                  {row.canEdit && (
+                    <RoomActions
+                      row={row}
+                      options={options}
+                      onChanged={(action, result) =>
+                        onChanged(row, action, result)
+                      }
+                    />
+                  )}
+                </td>
+              )}
             </tr>
           );
         })}

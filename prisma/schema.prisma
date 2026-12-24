@@ -449,6 +449,7 @@ model Property {
   ownerEmail       String? @map("owner_email")
   managerName      String? @map("manager_name")
   managerPhone     String? @map("manager_phone")
+  managerEmail     String? @map("manager_email")
   emergencyContact String? @map("emergency_contact")
 
   // Defaults for monthly invoices. Utility rates are in utility_rates, which

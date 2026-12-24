@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { chromium, expect } from "playwright/test";
 import ExcelJS from "exceljs";
@@ -134,6 +137,11 @@ async function access({ owner, manager, staff }, db) {
     [manager, "patch", api + "/default", edit, 403],
     [staff, "post", "/api/v1/rooms", room, 403],
     [staff, "patch", "/api/v1/rooms/mine/maintenance", {}, 403],
+    [staff, "patch", "/api/v1/rooms/mine", {}, 403],
+    [staff, "delete", "/api/v1/rooms/mine", {}, 403],
+    [owner, "delete", "/api/v1/rooms/theirs", {}, 404],
+    [owner, "delete", "/api/v1/rooms/mine", {}, 409],
+    [owner, "patch", "/api/v1/rooms/mine", { rent: 5 }, 400],
     [owner, "post", api + "/other/archive", {}, 404],
     [owner, "patch", api + "/other", edit, 404],
     [owner, "post", "/api/v1/rooms", { ...room, propertyId: "other" }, 404],
@@ -178,7 +186,11 @@ async function access({ owner, manager, staff }, db) {
 async function importSettings({ owner, staff, manager }, db) {
   const book = new ExcelJS.Workbook();
   await book.xlsx.readFile("docs/templates/RHMS-Property-v4.xlsx");
-  const input = propertyInput({ code: "SR-01", ownerPhone: "0012345678" });
+  const input = propertyInput({
+    code: "SR-01",
+    ownerPhone: "0012345678",
+    managerEmail: "manager@example.test",
+  });
   input.billing.accountNumber = "000012";
   const sheet = book.getWorksheet("Property");
   book.getWorksheet("Mapping").eachRow((row, i) => {
@@ -203,6 +215,10 @@ async function importSettings({ owner, staff, manager }, db) {
   const created = await upload(owner, book);
   assert.equal(created.status(), 201);
   const { id } = await created.json();
+  assert.equal(
+    (await db.property.findUniqueOrThrow({ where: { id } })).managerEmail,
+    "manager@example.test",
+  );
   const url = "/api/properties/" + id;
   assert.equal((await staff.request.get(url + "/export")).status(), 404);
   const download = await owner.request.get(url + "/export");
@@ -401,6 +417,30 @@ async function walkthrough({ owner: page, staff }, db) {
   await page.goto("/en/rooms");
   await page.getByText("201", { exact: true }).waitFor();
 
+  // Edit and delete from the list. A rented room says what to do first.
+  await button("Edit room M1").click();
+  await expect(dialog.getByLabel("Currency")).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await button("Delete room M1").click();
+  await dialog.getByRole("link", { name: "Contract Details" }).waitFor();
+  await dialog.getByRole("button", { name: "Close" }).last().click();
+  await button("Edit room 201").click();
+  await dialog.getByLabel("Monthly rate").fill("155");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await page.getByText("Room saved.").waitFor();
+  await page.getByRole("row", { name: /201/ }).getByText("$155.00").waitFor();
+  await photos(page, staff);
+  await button("Delete room 201").click();
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await page.getByText("Room deleted.").waitFor();
+  await expect(button("Edit room 201")).toHaveCount(0);
+  await page.reload();
+  await button("Edit room M1").waitFor();
+  await expect(button("Edit room 201")).toHaveCount(0);
+  await staff.goto("/en/rooms");
+  await staff.getByRole("link", { name: "M1" }).waitFor();
+  await expect(staff.getByRole("button", { name: /Edit room/ })).toHaveCount(0);
+
   const missing = await page.goto("/en/properties/other");
   await page.getByText("This property was not found.").waitFor();
   assert.ok([200, 404].includes(missing.status()));
@@ -418,13 +458,71 @@ async function walkthrough({ owner: page, staff }, db) {
   );
 }
 
+// Uploads a photo larger than the limit, sees it, then removes it.
+async function photos(page, staff) {
+  const dialog = page.getByRole("dialog");
+  const edit = async () => {
+    await page.getByRole("button", { name: "Edit room 201" }).click();
+    await dialog.getByText("Room photos").click();
+  };
+  const save = async () => {
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.waitFor({ state: "detached" });
+  };
+  const large = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2400;
+    canvas.height = 1200;
+    const context = canvas.getContext("2d");
+    const noise = context.createImageData(2400, 1200);
+    for (let i = 0; i < noise.data.length; i++)
+      noise.data[i] = i % 4 === 3 ? 255 : (i * 7919) % 251;
+    context.putImageData(noise, 0, 0);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const file = (name, buffer) => ({ name, mimeType: "image/png", buffer });
+  const big = Buffer.from(large, "base64");
+  await edit();
+  await dialog
+    .getByLabel("Upload cover photo")
+    .setInputFiles(file("a.png", big));
+  await dialog
+    .getByLabel("Upload photos")
+    .setInputFiles([file("b.png", png), file("c.png", png)]);
+  await expect(
+    dialog.getByRole("button", { name: /Remove photo/ }),
+  ).toHaveCount(3);
+  await dialog
+    .getByLabel("Upload photos")
+    .setInputFiles(file("bad.png", Buffer.from("not a picture")));
+  await dialog.getByText("could not be read as a photo").waitFor();
+  await save();
+  const cover = page.getByRole("row", { name: /201/ }).locator("img");
+  await expect.poll(() => cover.evaluate((img) => img.naturalWidth)).toBe(1600);
+  const src = await cover.getAttribute("src");
+  assert.equal((await page.request.get(src)).status(), 200);
+  // Staff of another property, and visitors, cannot open it.
+  assert.equal((await staff.request.get(src)).status(), 404);
+  assert.equal((await fetch(new URL(src, page.url()))).status, 401);
+  await edit();
+  await dialog.getByRole("button", { name: "Remove photo 1" }).first().click();
+  await expect(dialog.getByLabel("Or a cover photo link")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: /Remove photo/ }),
+  ).toHaveCount(2);
+  await save();
+  await expect(cover).toHaveCount(0);
+  assert.equal((await page.request.get(src)).status(), 404);
+}
+
 test("property pages and access by role", async (t) => {
   await withTestDatabase(
     async (db, url) => {
       await seed(db);
       let browser, server;
+      const storage = await mkdtemp(path.join(tmpdir(), "rhms-app-"));
       try {
-        const app = await startApp(url, 3170);
+        const app = await startApp(url, 3170, { STORAGE_DIR: storage });
         server = app.server;
         browser = await chromium.launch();
         const pages = {};
@@ -446,6 +544,7 @@ test("property pages and access by role", async (t) => {
       } finally {
         await browser?.close();
         server?.kill();
+        await rm(storage, { recursive: true, force: true });
       }
     },
     async () => {},

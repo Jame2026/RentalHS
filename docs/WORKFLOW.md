@@ -16,15 +16,23 @@ Open **Property records** for search, archive controls and Excel actions. Choose
 
 Open **Settings → Room settings** to create, edit, enable, disable or delete room forms. **Use form** opens a full-page Add room editor with that form's optional fields hidden. Switch forms with the **Room form** selector, check the required counter, and use **Reset** or **Save**. After saving, the form clears for the next room. At least one property must exist first. **Room records** opens the rooms list. Deleting a form keeps all rooms.
 
+## Edit or delete a room
+
+On **Rooms**, use the pencil or bin beside a room. Only owners and managers see them.
+
+- **Edit** changes everything except the property. While a contract is open, the currency and status are locked, and a new rate does not change the contract's rent. Correct a mistyped meter number here; record a replaced meter on **Meter Readings**.
+- **Room photos**: choose a cover and up to 20 gallery photos, or paste links. They upload when you save. Uploaded photos are not part of Excel exports.
+- **Delete** needs the contract ended and any equipment moved out first. A room with past contracts or other records is hidden, its history stays, and its number cannot be used again in that property. A room that was never used is removed and its number is free.
+
 ## Property and room Excel forms
 
 On Properties, **Export XLSX** downloads the current Active or Archived list and a blank Property sheet. Fill in that sheet and choose **Import XLSX** beside **Add property** to review a new property. Changes to the list sheet are ignored.
 
-Choose **Download template** in either form. Fill column B for one property and one room. The Property sheet groups required fields at the top. Press Enter to move down the input column and use the dropdowns where available. A star marks a required field.
+Choose **Download template** from the export menu on the Properties or Rooms list. Fill column B for one property and one room. The Property sheet groups required fields at the top. Press Enter to move down the input column and use the dropdowns where available. A star marks a required field.
 
-1. In Add property, select **Import XLSX**, review the Property sheet and save. Skip this step for an existing property.
+1. On Properties, select **Import XLSX**, review the values in Add property and save. Skip this step for an existing property.
 2. Enter the exact saved property name on the Room sheet. In Add room, import the workbook and review the rent, deposit and overrides before saving. A blank deposit uses the property's deposit months. A blank override inherits the property rate, and zero waives the charge.
-3. **Export XLSX** downloads the current form, including unsaved entries. Complete any missing required fields before importing it again. Protect exported contact and payment details. Property attachments stay in the app.
+3. The Edit property form has no Excel actions. Use the export menu on the list instead. Complete any missing required fields before importing it again. Protect exported contact and payment details. Property attachments stay in the app.
 
 Import replaces the open form only after validation. A workbook can be up to 2 MB. Save each record separately.
 

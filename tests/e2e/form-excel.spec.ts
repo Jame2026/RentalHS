@@ -9,28 +9,16 @@ async function download(page: Page, label: string) {
   expect(file.suggestedFilename()).toMatch(/\.xlsx$/);
   return file;
 }
-test("download template and reimport the current property before saving", async ({
+test("edit form has no Excel actions and the list export reimports as a new property", async ({
   page,
 }, info) => {
   await page.goto("/en/properties/demo");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Export XLSX" }).click();
-  const template = await download(page, "Download template");
-  await template.saveAs(info.outputPath(template.suggestedFilename()));
-  await dialog.getByRole("button", { name: "Export XLSX" }).click();
-  const file = await download(page, "Export XLSX");
+  await expect(dialog.getByRole("button", { name: "Import XLSX" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Export XLSX" })).toHaveCount(0);
   const name = dialog.locator('[name="name"]');
   const original = await name.inputValue();
-  await name.fill("Unsaved change");
-  const path = info.outputPath(file.suggestedFilename());
-  await file.saveAs(path);
-  await dialog.locator('input[type="file"]').setInputFiles(path);
-  await expect(dialog.getByText(/Imported\./)).toBeVisible();
-  await expect(name).toHaveValue(original);
-  await expect(dialog.locator('[name="billing.accountNumber"]')).toHaveValue(
-    "000 123 456",
-  );
   await page.goto("/en/properties");
   await page.getByRole("button", { name: "Export XLSX" }).click();
   const listTemplate = await download(page, "Download template");
@@ -41,6 +29,8 @@ test("download template and reimport the current property before saving", async 
   expect(templateBook.getWorksheet("Lists")).toBeTruthy();
   await page.getByRole("button", { name: "Export XLSX" }).click();
   const formsReport = await download(page, "Properties list");
+  const path = info.outputPath(formsReport.suggestedFilename());
+  await formsReport.saveAs(path);
   const formsBook = new Workbook();
   await formsBook.xlsx.readFile(await formsReport.path());
   expect(formsBook.getWorksheet("Properties")?.getCell("B2").value).toBe(
@@ -57,6 +47,9 @@ test("download template and reimport the current property before saving", async 
   await chooser.setFiles(path);
   await expect(dialog).toHaveAccessibleName("Add property");
   await expect(name).toHaveValue(original);
+  await expect(dialog.locator('[name="billing.accountNumber"]')).toHaveValue(
+    "000 123 456",
+  );
 });
 test("room export and import preserve leading zeros and manual deposit on mobile", async ({
   page,

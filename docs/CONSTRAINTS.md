@@ -27,6 +27,7 @@ Change these only with the owner's approval.
 | Signed contract copy | 10 MB |
 | Login page picture | 5 MB, JPG, PNG or WebP |
 | Tenant or user photo | 2 MB, JPG or PNG |
+| Uploaded room photo | 2 MB each and 9 MB per save, JPG or PNG. The form shrinks photos to 1600 px first |
 | Property or room workbook | 2 MB, XLSX |
 | Session | 8 hours, or 30 days with Remember me |
 | Invitation link | 48 hours, single use |
@@ -45,6 +46,9 @@ See [Setup](setup.md) for configuration.
 
 - **Row-level security does not protect the application yet.** It connects as the table owner, which bypasses the policies. Application checks are the enforced boundary. See [Database](DATABASE.md#row-level-security).
 - **Overlapping contract dates are not blocked by PostgreSQL.** A unique index allows one active contract per room, but the range exclusion constraint planned in [Database](DATABASE.md#integrity-checks) is in no migration. Date overlaps rely on application checks.
+- **Invoices cannot be emailed to tenants yet.** Download the PDF instead.
+- **A deleted room with history keeps its number.** The unique index on rooms also covers archived ones, and no screen restores them.
+- **The Excel form on the Properties list has no Khmer name.** Importing one leaves it empty. The v4 workbook in Property records has it.
 - **Google and Apple sign-in are untested** against the real providers.
 
 ## Open decisions

@@ -1,7 +1,11 @@
 "use client";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import type { Rental, RoomInput } from "@/shared/schemas/room.schema";
+import {
+  isUploadedPhoto,
+  type Rental,
+  type RoomInput,
+} from "@/shared/schemas/room.schema";
 import type { RoomFormOptions } from "@/shared/types/property.types";
 import { Button } from "@/frontend/components/ui/Button";
 import { Dropdown, dropdownItem } from "@/frontend/components/ui/Dropdown";
@@ -51,7 +55,10 @@ function rentalToFormSource(
     waterMeter: "",
     notes: "",
     tenant: room.tenant,
-    coverImageUrl: room.coverImageUrl ?? "",
+    // An uploaded photo belongs to this room, so another cannot import it.
+    coverImageUrl: isUploadedPhoto(room.coverImageUrl ?? "")
+      ? ""
+      : (room.coverImageUrl ?? ""),
   };
   return { sheet: "Room", options, values };
 }

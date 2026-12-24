@@ -1,6 +1,7 @@
 "use client";
 import { SearchBar } from "../../components/common/SearchBar";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Rental, RoomInput } from "@/shared/schemas/room.schema";
@@ -39,6 +40,8 @@ export default function Dashboard({
   const t = useTranslations();
   const { demo } = useAuth();
   const client = useQueryClient();
+  const router = useRouter();
+  const [notice, setNotice] = useState("");
   const rows = useTenants(initial);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(initialStatus);
@@ -112,9 +115,38 @@ export default function Dashboard({
             />
           )}
         </div>
+        {notice && (
+          <div className="px-5 pb-5">
+            <Alert tone="success">{notice}</Alert>
+          </div>
+        )}
         {pdfError && <Alert>{t("pdf")}</Alert>}
         {view === "rooms" ? (
-          <RoomList rows={items} onDetails={setSelected} />
+          <RoomList
+            rows={items}
+            options={roomOptions}
+            onDetails={setSelected}
+            onChanged={(row, action, { sample, room }) => {
+              setNotice(
+                t(
+                  sample
+                    ? "propDemoSaved"
+                    : action === "edit"
+                      ? "roomSaved"
+                      : "roomDeletedNotice",
+                ),
+              );
+              if (sample) return;
+              client.setQueryData<Rental[]>(rentalsKey, (previous) =>
+                action === "delete"
+                  ? previous?.filter(({ id }) => id !== row.id)
+                  : previous?.map((item) =>
+                      item.id === row.id ? { ...item, ...room } : item,
+                    ),
+              );
+              router.refresh();
+            }}
+          />
         ) : (
           <TenantTable
             rows={items}

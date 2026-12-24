@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   amenities,
+  laterFields,
   propertySchema,
   type PropertyInput,
 } from "./property.schema.ts";
@@ -73,6 +74,7 @@ export const settingsFields = [
   field(3, "ownerEmail", "propOwnerEmail"),
   field(3, "managerName", "propManagerName"),
   field(3, "managerPhone", "propManagerPhone"),
+  field(3, "managerEmail", "propManagerEmail"),
   field(4, "billing.currency", "propCurrency", true, "USD"),
   field(4, "billing.electricityRate", "propElectricityRate", true),
   field(4, "billing.waterBasis", "propWaterBasis", true, "metered"),
@@ -135,6 +137,7 @@ const settingsInput = z.strictObject({
   ownerEmail: z.string().default(""),
   managerName: z.string().default(""),
   managerPhone: z.string().default(""),
+  managerEmail: z.string().optional(),
   billing: z.strictObject({
     currency: z.string(),
     electricityRate: scalar,
@@ -167,7 +170,7 @@ export const propertySettingsSchema = settingsInput.transform((input, ctx) => {
         : group === "amenities"
           ? input.amenities[sub as keyof typeof input.amenities]
           : input[key as keyof typeof input];
-    // Left out, the saved Khmer name stays as it is.
+    // Left out, the saved value stays as it is.
     if (v === undefined && !flag) continue;
     values[key] = flag ? (v ? "Yes" : "No") : String(v);
   }
@@ -226,7 +229,7 @@ export function validateSettings(
   };
   const flags: Record<string, boolean> = {};
   for (const { key, flag, choices, initial } of settingsFields) {
-    if (key === "nameKm" && values.nameKm === undefined) continue;
+    if (laterFields.includes(key) && values[key] === undefined) continue;
     const [group, sub] = key.split(".");
     let value = values[key]?.trim() ?? "";
     if (flag) {

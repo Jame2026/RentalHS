@@ -49,6 +49,7 @@ const profile: PropertyProfile = {
   ownerEmail: "",
   managerName: "Chan Dara",
   managerPhone: "098 111 222",
+  managerEmail: "",
   emergencyContact: "",
   amenities: ["parking", "cctv", "wifi"],
   curfew: "23:00",
@@ -142,6 +143,15 @@ export function sampleRoomDetail(id: string): RoomDetail | null {
     contractId: null,
     maintenance: room.status === "maintenance",
     canSetMaintenance: !room.tenant,
+    canEdit: true,
+    hasContract: !!room.tenant,
+    roomTypeId:
+      "kind-" +
+      Math.max(
+        0,
+        roomKinds.findIndex((name) => name === room.type),
+      ),
+    version: "2026-12-01T00:00:00.000Z",
     sample: true,
   };
 }

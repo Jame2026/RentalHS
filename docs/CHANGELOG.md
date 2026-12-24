@@ -13,10 +13,16 @@
 - The globe button in the top bar switches between English and Khmer. The choice is saved per user. English is now the fallback language, and Inter replaces Aptos.
 - `pnpm db:sample` also adds HG Residence with six rooms. [One test](../tests/integration/database/hg-residence.test.mjs) checks its four months of totals and [another](../tests/integration/database/hg-residence-app.test.mjs) uses the screens in both languages.
 - Needs the [khmer_billing migration](../prisma/migrations/20261224000100_khmer_billing/migration.sql), which only adds columns.
-- The property Excel form has no Khmer name yet; importing one keeps the saved name.
+- The Excel form on the Properties list has no Khmer name yet; importing one leaves it empty.
 
 ### Other changes
 
+- Room photos can be uploaded in the Add and Edit room forms, as well as linked. The browser makes large photos smaller first. They are private: only people who may read the room can open them.
+- The users database test no longer sends email through the SMTP server in `.env`.
+- Added **Edit** and **Delete** to each room on the Rooms page, for owners and managers. A room with an active or upcoming contract, or with equipment in it, cannot be deleted. A room with past records is hidden and its history stays; an unused one is removed. See the [API](API.md) and [workflow](WORKFLOW.md#edit-or-delete-a-room).
+- Added **Manager email** to properties: the Add and Edit forms, Property settings, the property page and both Excel workbooks. Owner email now sits beside the owner's name and phone. Older workbooks still import. Needs the [manager_email migration](../prisma/migrations/20261224000200_manager_email/migration.sql), which adds one empty column.
+- The [v4 property workbook](templates/RHMS-Property-v4.xlsx) was regenerated and now also has the Khmer name.
+- Removed Excel import and export from the Edit property form. The Properties list keeps both.
 - Refreshed the shared look: a darker sidebar with closer rows, outlined status pills and small table headers on every page. The Property page lines up its two cards. Anywhere on a row in the Properties list opens the property.
 - Forgot password now emails its link through the SMTP settings. Before, it sent nothing unless a separate recovery service was configured.
 - The forgot password, reset password, set password and confirm email pages now use the sign-in page's layout, pictures and colors.

@@ -18,6 +18,6 @@ The [acceptance test](../tests/e2e/interface.spec.ts) completes the payment form
 | `pnpm test` | 75 passed |
 | `pnpm exec next build` | Passed |
 | `pnpm exec playwright test` | 24 passed |
-| `pnpm test:db` | Not run. Docker was not running. The same suites passed on a temporary PostgreSQL 19 server |
+| `pnpm test:db` | Passed in Docker on 2026-12-24. Before that, the same suites passed on a temporary PostgreSQL 19 server |
 
-The database suite signs in through the changed password form and loads the header's property names from PostgreSQL, so G04 stays open until it passes on the Docker PostgreSQL version. The payment form in the dashboard still saves nothing; that arrives with G14. Choosing a property in the header arrives with G07.
+The database suite signs in through the changed password form and loads the header's property names from PostgreSQL, so G04 needed it to pass on the Docker PostgreSQL version. It did on 2026-12-24. The payment form in the dashboard still saves nothing; that arrives with G14. Choosing a property in the header arrives with G07.

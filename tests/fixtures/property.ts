@@ -51,6 +51,7 @@ export const propertyInput = (
   ownerEmail: "",
   managerName: "",
   managerPhone: "",
+  managerEmail: "",
   emergencyContact: "",
   amenities: [],
   curfew: "",

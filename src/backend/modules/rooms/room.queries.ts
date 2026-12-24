@@ -76,7 +76,7 @@ export function toRoomRow(
 
 export type RoomScope = {
   readable: readonly string[];
-  // Where the user may add rooms and switch maintenance.
+  // Where the user may add, edit and delete rooms and switch maintenance.
   managed: readonly string[];
   // Where the user may open contracts.
   contracts: readonly string[];
@@ -107,6 +107,8 @@ export async function roomDetail(
       wifiFeeOverride: true,
       capacity: true,
       notes: true,
+      roomTypeId: true,
+      updatedAt: true,
       archivedAt: true,
       floor: {
         select: {
@@ -132,6 +134,10 @@ export async function roomDetail(
   if (!room) return null;
   const { property } = room.floor;
   const seesContracts = scope.contracts.includes(property.id);
+  const canEdit =
+    scope.managed.includes(property.id) &&
+    !property.archivedAt &&
+    !room.archivedAt;
   const row = toRoomRow(room, seesContracts, today);
   const contract = room.contracts.find((item) => item.status === "active");
   return {
@@ -164,11 +170,11 @@ export async function roomDetail(
     })),
     contractId: (seesContracts && contract?.id) || null,
     maintenance: room.maintenance,
-    canSetMaintenance:
-      scope.managed.includes(property.id) &&
-      !property.archivedAt &&
-      !room.archivedAt &&
-      !room.contracts.length,
+    canSetMaintenance: canEdit && !room.contracts.length,
+    canEdit,
+    hasContract: room.contracts.length > 0,
+    roomTypeId: room.roomTypeId,
+    version: room.updatedAt.toISOString(),
   };
 }
 

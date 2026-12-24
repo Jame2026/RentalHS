@@ -1,9 +1,12 @@
 import {
+  maxPhotoUploadBytes,
   roomMaintenanceSchema,
   roomSchema,
+  roomUpdateSchema,
 } from "@/shared/schemas/room.schema";
 import type {
   PropertyActionResult,
+  RoomActionResult,
   RoomDetail,
   RoomFormOptions,
 } from "@/shared/types/property.types";
@@ -13,13 +16,19 @@ import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
 import { requireAuth } from "../../guards/require-auth";
-import { readJson } from "../../lib/response";
+import { readJson, readWithFiles } from "../../lib/response";
 import { startDueRenewals } from "../contracts/contract.rollover";
 import {
   sampleRoomDetail,
   sampleRoomOptions,
 } from "../properties/property.sample";
-import { createRoom, setMaintenance } from "./room.actions";
+import {
+  createRoom,
+  deleteRoom,
+  setMaintenance,
+  updateRoom,
+} from "./room.actions";
+import { openRoomPhoto, type NewPhotos } from "./room.photos";
 import { roomDetail, roomFormOptions } from "./room.queries";
 import { rentals } from "./room.repository";
 
@@ -33,14 +42,81 @@ async function roomManager() {
   return { userId: actor.userId, propertyIds };
 }
 
+// The room as JSON, or a form with that JSON in "data", one "cover" and any
+// number of "gallery" photos.
+async function readRoomForm(request: Request) {
+  const { data, files } = await readWithFiles(request, maxPhotoUploadBytes);
+  const [cover = null] = files("cover");
+  return {
+    data,
+    photos: { cover, gallery: files("gallery") } satisfies NewPhotos,
+  };
+}
+
 export function postRoom(request: Request) {
   return handleRequest(async () => {
     const actor = await roomManager();
-    const result = roomSchema.safeParse(await readJson(request));
+    const { data, photos } = await readRoomForm(request);
+    const result = roomSchema.safeParse(data);
     if (!result.success) throw new AppError("INVALID_INPUT");
-    const id = await createRoom(prisma, actor, result.data);
+    const id = await createRoom(prisma, actor, result.data, photos);
     const room = await rentals.find(id, actor.propertyIds);
     return Response.json(room, { status: 201, headers });
+  });
+}
+
+export function patchRoom(request: Request, { params }: Context) {
+  return handleRequest(async () => {
+    const { id } = await params;
+    if (application.demo)
+      return Response.json({ id, sample: true } satisfies RoomActionResult, {
+        headers,
+      });
+    const actor = await roomManager();
+    const { data, photos } = await readRoomForm(request);
+    const result = roomUpdateSchema.safeParse(data);
+    if (!result.success) throw new AppError("INVALID_INPUT");
+    await updateRoom(prisma, actor, id, result.data, photos);
+    const room = await rentals.find(id, actor.propertyIds);
+    return Response.json(
+      {
+        id,
+        sample: false,
+        room: room ?? undefined,
+      } satisfies RoomActionResult,
+      { headers },
+    );
+  });
+}
+
+export function getRoomPhoto(
+  _request: Request,
+  { params }: { params: Promise<{ id: string; name: string }> },
+) {
+  return handleRequest(async () => {
+    const { id, name } = await params;
+    const readable = permittedProperties(await requireAuth(), "rooms:read");
+    const { bytes, type } = await openRoomPhoto(prisma, readable, id, name);
+    return new Response(new Uint8Array(bytes), {
+      headers: {
+        "Content-Type": type,
+        "Content-Disposition": "inline",
+        "X-Content-Type-Options": "nosniff",
+        // A photo never changes under the same address.
+        "Cache-Control": "private, max-age=3600",
+      },
+    });
+  });
+}
+
+export function removeRoom(_request: Request, { params }: Context) {
+  return handleRequest(async () => {
+    const { id } = await params;
+    if (!application.demo) await deleteRoom(prisma, await roomManager(), id);
+    return Response.json(
+      { id, sample: application.demo } satisfies RoomActionResult,
+      { headers },
+    );
   });
 }
 

@@ -43,6 +43,42 @@ An agent may be unable to see its exact usage or run `/compact` itself. It then 
 - Database triggers number tenants and contracts. The billing and payment code calls `nextNumber()` for the rest. The counter row stays locked until commit, so lock other rows first and take numbers in the order tenant, contract, invoice, payment, receipt.
 - A tenant with no property has no number until they join a property or get a first contract.
 
+### Cambodian version
+
+Built on 2026-12-24 and committed in `ee3689a`. The migration `20261224000100_khmer_billing` is applied to local RentalHS. See the [changelog](CHANGELOG.md#unreleased) for the full list.
+
+**Languages**
+
+- English is the fallback language. One globe button switches between English and Khmer, replacing the flags and a two-part EN | ខ្មែរ switch. The choice is saved in `users.locale` and used after sign-in.
+- `name` holds the English name and `name_km` the Khmer one, for tenants and properties. Search matches both. Leaving `nameKm` out of a request keeps the saved name. A property's `managerEmail` works the same way; both are in `laterFields` in `property.schema.ts`. Its migration `20261224000200_manager_email` is applied to local RentalHS.
+- Each tenant's invoice PDF prints in English, Khmer or both, which is the default. English PDFs also embed Kantumruy Pro, because Inter has no ៛ sign.
+- Digits are Western in both languages. English text uses Inter, not Aptos.
+
+**Money**
+
+- Each organization sets its own exchange rate, from a date. An invoice keeps the rate it was issued with. A month not billed yet follows the current rate.
+- An invoice has one currency. Riel paid on a dollar invoice is stored in dollars at that invoice's rate, with the riel received beside it. A payment in both currencies makes two payments and two receipts in one transaction. Paying more than the amount due is refused.
+
+**Meter readings**
+
+- Users type the number on the meter, never the usage. A second entry in the same month corrects the first. Readings on an invoice no longer change.
+- A meter with no earlier reading needs **This is a new meter**. Replacing a meter adds the old meter's usage to the new one's.
+- Recording needs `readings:record`, which owners, managers and staff hold. Staff see no prices.
+
+**HG Residence test scenario:** room 103 must total $103.00, $94.00, $101.00 and $103.25 from November 2026 to February 2027. `hg-residence.test.mjs` checks the totals and `hg-residence-app.test.mjs` checks the screens. Run `pnpm db:sample` to add the building; it is not in local RentalHS.
+
+**Still open**
+
+- Invoices cannot be emailed. Agreement emails use the language picked when sending, not the tenant's.
+- The Excel form on the Properties list has no Khmer name (the v4 workbook does), and the billing table and invoice list show property names in English only.
+- Five older browser tests fail in `form-excel.spec.ts` (1), `interface.spec.ts` (1) and `properties.spec.ts` (3). They failed before this work and expect earlier versions of those screens.
+
+## Room editing and deletion
+
+Added on 2026-12-24. `updateRoom` and `deleteRoom` in `room.actions.ts` lock the property, then the room. Both use the existing `rooms:create` permission. Deleting sets `archived_at` when the room has any past record, otherwise it removes the row and its meters. No migration was needed.
+
+Uploaded room photos are stored as `/api/v1/rooms/<id>/photos/<name>` in the existing `cover_image_url` and `gallery_images` columns; `room.photos.ts` maps that address to a file in STORAGE_DIR. A save may keep a room's own uploaded addresses but not another room's.
+
 ## Unresolved
 
 **snake_case for backend files and JSON payloads.** This was proposed on 2026-12-23, but the code does the opposite. Backend files are named like `contract.repository.ts`, and JSON uses camelCase keys such as `propertyId`. Switching the JSON would change the API, the frontend and the tests together. Follow the existing style until the owner decides.

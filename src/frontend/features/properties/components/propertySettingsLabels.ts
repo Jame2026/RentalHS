@@ -29,6 +29,7 @@ export const placeholderKeys: Record<string, string> = {
       "ownerEmail",
       "managerName",
       "managerPhone",
+      "managerEmail",
       "houseRules",
     ].map((k) => [k, "propPh_" + k]),
   ),

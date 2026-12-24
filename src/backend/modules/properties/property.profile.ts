@@ -4,7 +4,10 @@ import type {
   PropertyInput,
   PropertyUpdateInput,
 } from "../../../shared/schemas/property.schema.ts";
-import { amenities } from "../../../shared/schemas/property.schema.ts";
+import {
+  amenities,
+  laterFields,
+} from "../../../shared/schemas/property.schema.ts";
 import type { PropertyProfile } from "../../../shared/types/property.types.ts";
 import { asDate, loadRates, type Rate } from "../billing/billing.repository.ts";
 import type { Tx } from "../contracts/contract.common.ts";
@@ -39,6 +42,8 @@ export const profileColumns = (input: Input) => ({
   ownerEmail: input.ownerEmail || null,
   managerName: input.managerName || null,
   managerPhone: input.managerPhone || null,
+  managerEmail:
+    input.managerEmail === undefined ? undefined : input.managerEmail || null,
   emergencyContact: input.emergencyContact || null,
   amenities: amenities.filter((key) => input.amenities.includes(key)),
   curfew: input.curfew || null,
@@ -102,6 +107,7 @@ export function toProfile(
     ownerEmail: owner(property.ownerEmail),
     managerName: property.managerName ?? "",
     managerPhone: property.managerPhone ?? "",
+    managerEmail: property.managerEmail ?? "",
     emergencyContact: property.emergencyContact ?? "",
     amenities: amenities.filter((key) => property.amenities.includes(key)),
     curfew: property.curfew ?? "",
@@ -146,8 +152,8 @@ export function changedFields(before: PropertyProfile, input: Input) {
     (Object.keys(from) as (keyof T & string)[]).filter(
       (key) =>
         key !== "billing" &&
-        // Left out, the saved Khmer name was not touched.
-        !(key === "nameKm" && to[key as never] === undefined) &&
+        // Left out, the saved value was not touched.
+        !(laterFields.includes(key) && to[key as never] === undefined) &&
         differs(from[key], to[key as never]),
     );
   return [

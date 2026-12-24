@@ -99,6 +99,9 @@ const billing = z
   });
 export type PropertyBilling = z.infer<typeof billing>;
 
+// Older workbooks and clients leave these out. The saved value then stays.
+export const laterFields: readonly string[] = ["nameKm", "managerEmail"];
+
 const fields = {
   name: text(150, 2),
   // The name in Khmer. "name" is the English one.
@@ -122,6 +125,8 @@ const fields = {
   ownerEmail: optional(z.email().max(150)),
   managerName: text(150),
   managerPhone: optional(phone),
+  // Left out, the saved one stays.
+  managerEmail: optional(z.email().max(150)).optional(),
   emergencyContact: optional(phone),
   amenities: z.array(z.enum(amenities)).max(amenities.length),
   curfew: optional(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)),

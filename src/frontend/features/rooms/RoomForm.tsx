@@ -9,12 +9,18 @@ import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { currencies } from "@/shared/constants/currencies";
 import {
+  maxGalleryPhotos,
+  maxPhotoUploadBytes,
   roomSchema,
   furnishings,
   type Rental,
   type RoomInput,
 } from "@/shared/schemas/room.schema";
-import type { RoomFormOptions } from "@/shared/types/property.types";
+import type {
+  RoomActionResult,
+  RoomDetail,
+  RoomFormOptions,
+} from "@/shared/types/property.types";
 
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
@@ -24,13 +30,18 @@ import { Modal } from "@/frontend/components/ui/Modal";
 import { CheckCircleIcon } from "@/frontend/lib/icons";
 import { Select } from "@/frontend/components/ui/Select";
 import { useAuth } from "@/frontend/hooks/useAuth";
-import { apiClient } from "@/frontend/lib/api-client";
 import { propertyErrorKey } from "../properties/api/properties.api";
+import { roomsApi, type PhotoFiles } from "./api/rooms.api";
+import { joinPhotos, RoomPhotoPicker, splitPhotos } from "./RoomPhotos";
 
 const pair = "grid gap-4 sm:grid-cols-2";
 
 // In demo mode the room exists only in this browser.
-function demoRoom(input: RoomInput, options: RoomFormOptions): Rental {
+function demoRoom(
+  input: RoomInput,
+  options: RoomFormOptions,
+  cover: File | null,
+): Rental {
   const { unit, rent, currency, propertyId, capacity, floor, coverImageUrl } =
     input;
   const [whole, fraction = ""] = rent.split(".");
@@ -46,7 +57,7 @@ function demoRoom(input: RoomInput, options: RoomFormOptions): Rental {
     type: options.types.find((t) => t.id === input.roomTypeId)?.name,
     capacity: Number(capacity),
     floor: Number(floor),
-    coverImageUrl,
+    coverImageUrl: cover ? URL.createObjectURL(cover) : coverImageUrl,
   };
 }
 const requiredKeys = [
@@ -82,11 +93,57 @@ function blankRoom({ properties, types }: RoomFormOptions): RoomInput {
   };
 }
 
+// Readings are changed on the Meter readings page.
+const readingKeys = [
+  "lastElectricReading",
+  "lastWaterReading",
+  "lastMeterReadingDate",
+];
+
+function savedRoom(room: RoomDetail): RoomInput {
+  const { profile } = room;
+  const serial = (utility: "electricity" | "water") =>
+    room.meters.find((row) => row.utility === utility)?.serial ?? "";
+  return {
+    propertyId: room.propertyId,
+    unit: room.unit,
+    floor: String(room.floor),
+    roomTypeId: room.roomTypeId ?? "",
+    capacity: String(room.capacity ?? ""),
+    rent:
+      room.currency === "USD"
+        ? (Number(room.rentMinor) / 100).toFixed(2)
+        : room.rentMinor,
+    currency: room.currency,
+    defaultDeposit: profile?.defaultDeposit ?? "",
+    status: room.maintenance ? "maintenance" : "available",
+    areaSqm: profile?.areaSqm ?? "",
+    bedCount: String(profile?.bedCount ?? 1),
+    bathroomCount: String(profile?.bathroomCount ?? 1),
+    hasBalcony: profile?.hasBalcony ?? false,
+    hasKitchen: profile?.hasKitchen ?? false,
+    furnishingStatus:
+      furnishings.find((key) => key === profile?.furnishingStatus) ??
+      "UNFURNISHED",
+    electricityRateOverride: profile?.electricityRateOverride ?? "",
+    waterRateOverride: profile?.waterRateOverride ?? "",
+    trashFeeOverride: profile?.trashFeeOverride ?? "",
+    wifiFeeOverride: profile?.wifiFeeOverride ?? "",
+    coverImageUrl: profile?.coverImageUrl ?? "",
+    galleryImages: profile?.galleryImages.join("\n") ?? "",
+    electricityMeter: serial("electricity"),
+    waterMeter: serial("water"),
+    notes: room.notes,
+    tenant: "",
+  };
+}
+
 export function RoomForm({
   options,
   propertyLocked = false,
   initial,
-  hidden = [],
+  edit,
+  hidden: left = [],
   layout = "modal",
   toolbar,
   onClose,
@@ -96,6 +153,8 @@ export function RoomForm({
   // The form was opened on a property, so the room goes there.
   propertyLocked?: boolean;
   initial?: { values: RoomInput; manual: boolean };
+  /** Edits this room instead of adding one. */
+  edit?: { room: RoomDetail; onSaved: (result: RoomActionResult) => void };
   /** Optional fields a room form template leaves out. */
   hidden?: readonly string[];
   /** "page" shows the form inline with a header, as in Settings. */
@@ -103,22 +162,31 @@ export function RoomForm({
   /** Extra header controls for the page layout, such as a form picker. */
   toolbar?: React.ReactNode;
   onClose: () => void;
-  onSaved: (room: Rental) => void;
+  onSaved?: (room: Rental) => void;
 }) {
   const t = useTranslations();
   const { demo } = useAuth();
   const { properties, types } = options;
+  const room = edit?.room;
+  const hidden = room ? [...left, ...readingKeys] : left;
+  const [start] = useState(() =>
+    splitPhotos(
+      room ? savedRoom(room) : (initial?.values ?? blankRoom(options)),
+    ),
+  );
   const {
     register,
     control,
     handleSubmit,
     setValue,
     reset,
+    setError,
     formState: { errors },
   } = useForm<RoomInput>({
     resolver: zodResolver(roomSchema),
-    defaultValues: initial?.values ?? blankRoom(options),
+    defaultValues: start.values,
   });
+  const [photos, setPhotos] = useState(start.photos);
   const page = layout === "page";
   const filled = useWatch({ control, name: requiredKeys }).filter(
     (v) => String(v ?? "").trim() !== "",
@@ -128,7 +196,9 @@ export function RoomForm({
     name: ["propertyId", "currency", "rent"],
   });
   const property = properties.find((row) => row.id === propertyId);
-  const [manual, setManual] = useState(initial?.manual ?? false);
+  const [manual, setManual] = useState(
+    room ? !!room.profile?.defaultDeposit : (initial?.manual ?? false),
+  );
   const suggested =
     standardDeposit(
       fromKhmerNumber(rent),
@@ -158,7 +228,9 @@ export function RoomForm({
               : meter
                 ? errors[name]?.message === "Meters need different numbers"
                   ? "fieldMeterSame"
-                  : "roomBadMeter"
+                  : errors[name]?.type === "kept"
+                    ? "roomMeterKeep"
+                    : "roomBadMeter"
                 : "roomBad",
           )
         }
@@ -186,7 +258,10 @@ export function RoomForm({
     keys.every((k) => hidden.includes(k)) ? null : page ? (
       card(title, children)
     ) : (
-      <details className="rounded-xl border border-base-300 px-4">
+      <details
+        open={keys.some((k) => !!errors[k as keyof RoomInput]) || undefined}
+        className="rounded-xl border border-base-300 px-4"
+      >
         <summary className="cursor-pointer py-3 font-semibold khmer-safe">
           {title}
         </summary>
@@ -207,19 +282,50 @@ export function RoomForm({
     </section>
   );
   const save = useMutation({
-    mutationFn: async (input: RoomInput) =>
-      demo
-        ? demoRoom(input, options)
-        : ((await (await apiClient("/api/v1/rooms", input)).json()) as Rental),
-    onSuccess: (room) => onSaved(room),
+    mutationFn: async ({
+      input,
+      files,
+    }: {
+      input: RoomInput;
+      files: PhotoFiles;
+    }) => {
+      if (room) return { edited: await roomsApi.update(room, input, files) };
+      const added = demo
+        ? demoRoom(input, options, files.cover)
+        : await roomsApi.create(input, files);
+      return { added };
+    },
+    onSuccess: ({ edited, added }) => {
+      if (edited) edit?.onSaved(edited);
+      else if (added) onSaved?.(added);
+    },
   });
+  function submit(input: RoomInput) {
+    // A saved meter keeps its readings, so its number cannot be cleared.
+    for (const { utility } of room?.meters ?? []) {
+      const name = utility === "water" ? "waterMeter" : "electricityMeter";
+      if (!input[name]) {
+        return setError(name, { type: "kept" }, { shouldFocus: true });
+      }
+    }
+    const { values, files, count } = joinPhotos(input, photos);
+    const size = [files.cover, ...files.gallery].reduce(
+      (total, file) => total + (file?.size ?? 0),
+      0,
+    );
+    if (count > maxGalleryPhotos || size > maxPhotoUploadBytes)
+      return setError("galleryImages", {
+        type: count > maxGalleryPhotos ? "many" : "large",
+      });
+    save.mutate({ input: values, files });
+  }
   const close = () => {
     if (!save.isPending) onClose();
   };
   const propertyField = (
     <FormField label={t("regProperty")}>
       {(field) =>
-        propertyLocked ? (
+        propertyLocked || room ? (
           <Input disabled value={property?.name ?? ""} {...field} />
         ) : (
           <Select
@@ -276,6 +382,9 @@ export function RoomForm({
       >
         {(field) => (
           <Select className="w-full" {...field} {...register("roomTypeId")}>
+            {room && !types.some(({ id }) => id === room.roomTypeId) && (
+              <option value="">{t("roomTypeSelect")}</option>
+            )}
             {types.map(({ id }, index) => (
               <option key={id} value={id}>
                 {t("roomKind" + index)}
@@ -315,13 +424,17 @@ export function RoomForm({
         )}
       </FormField>
       <FormField label={t("currency")}>
-        {(field) => (
-          <Select className="w-full" {...field} {...register("currency")}>
-            {currencies.map((code) => (
-              <option key={code}>{code}</option>
-            ))}
-          </Select>
-        )}
+        {(field) =>
+          room?.hasContract ? (
+            <Input disabled value={currency} {...field} />
+          ) : (
+            <Select className="w-full" {...field} {...register("currency")}>
+              {currencies.map((code) => (
+                <option key={code}>{code}</option>
+              ))}
+            </Select>
+          )
+        }
       </FormField>
       <FormField
         label={t("roomDeposit") + " (" + currency + ")"}
@@ -338,14 +451,16 @@ export function RoomForm({
           />
         )}
       </FormField>
-      <FormField label={t("status")}>
-        {(field) => (
-          <Select className="w-full" {...field} {...register("status")}>
-            <option value="available">{t("available")}</option>
-            <option value="maintenance">{t("maintenance")}</option>
-          </Select>
-        )}
-      </FormField>
+      {!room?.hasContract && (
+        <FormField label={t("status")}>
+          {(field) => (
+            <Select className="w-full" {...field} {...register("status")}>
+              <option value="available">{t("available")}</option>
+              <option value="maintenance">{t("maintenance")}</option>
+            </Select>
+          )}
+        </FormField>
+      )}
     </>
   );
   const extraSections = (
@@ -419,6 +534,11 @@ export function RoomForm({
           "lastMeterReadingDate",
         ],
         <>
+          {room && (
+            <p className="text-sm text-secondary-text sm:col-span-2 khmer-safe">
+              {t("roomMeterNote")}
+            </p>
+          )}
           {fieldInput("electricityMeter", t("roomElectricityMeter"))}
           {fieldInput("lastElectricReading", t("roomElectric"), "0")}
           {fieldInput("waterMeter", t("roomWaterMeter"))}
@@ -464,21 +584,58 @@ export function RoomForm({
         t("roomMedia"),
         ["coverImageUrl", "galleryImages"],
         <>
-          {fieldInput("coverImageUrl", t("roomCover"))}
-          {!hidden.includes("galleryImages") && (
-            <FormField
-              label={t("roomGallery")}
-              error={errors.galleryImages && t("roomBadUrl")}
+          {!hidden.includes("coverImageUrl") && (
+            <RoomPhotoPicker
+              label={t("roomCoverUpload")}
+              photos={photos.cover ? [photos.cover] : []}
+              onAdd={([cover]) => setPhotos((now) => ({ ...now, cover }))}
+              onRemove={() => setPhotos((now) => ({ ...now, cover: null }))}
             >
-              {(field) => (
-                <textarea
-                  className="textarea w-full"
-                  rows={3}
-                  {...field}
-                  {...register("galleryImages")}
-                />
-              )}
-            </FormField>
+              {/* An uploaded cover takes the place of a link. */}
+              {!photos.cover && fieldInput("coverImageUrl", t("roomCoverLink"))}
+            </RoomPhotoPicker>
+          )}
+          {!hidden.includes("galleryImages") && (
+            <RoomPhotoPicker
+              multiple
+              label={t("roomGalleryUpload")}
+              photos={photos.gallery}
+              onAdd={(files) =>
+                setPhotos((now) => ({
+                  ...now,
+                  gallery: [...now.gallery, ...files],
+                }))
+              }
+              onRemove={(photo) =>
+                setPhotos((now) => ({
+                  ...now,
+                  gallery: now.gallery.filter((item) => item !== photo),
+                }))
+              }
+            >
+              <FormField
+                label={t("roomGalleryLink")}
+                error={
+                  errors.galleryImages &&
+                  t(
+                    errors.galleryImages.type === "many"
+                      ? "roomPhotosMany"
+                      : errors.galleryImages.type === "large"
+                        ? "roomPhotosLarge"
+                        : "roomBadUrl",
+                  )
+                }
+              >
+                {(field) => (
+                  <textarea
+                    className="textarea w-full"
+                    rows={3}
+                    {...field}
+                    {...register("galleryImages")}
+                  />
+                )}
+              </FormField>
+            </RoomPhotoPicker>
           )}
         </>,
       )}
@@ -488,7 +645,14 @@ export function RoomForm({
     <>
       {!!Object.keys(errors).length && <Alert>{t("roomCheck")}</Alert>}
       {save.error && (
-        <Alert>{t(propertyErrorKey(save.error, "roomConflict"))}</Alert>
+        <Alert>
+          {t(
+            propertyErrorKey(
+              save.error,
+              room ? "roomEditConflict" : "roomConflict",
+            ),
+          )}
+        </Alert>
       )}
     </>
   );
@@ -497,15 +661,12 @@ export function RoomForm({
       <form
         className="grid grid-cols-[minmax(0,1fr)] gap-4"
         noValidate
-        onSubmit={handleSubmit(
-          (input) => save.mutate(input),
-          (_, event) => {
-            for (const el of (
-              event?.target as HTMLFormElement
-            ).querySelectorAll("details"))
-              el.open = true;
-          },
-        )}
+        onSubmit={handleSubmit(submit, (_, event) => {
+          for (const el of (event?.target as HTMLFormElement).querySelectorAll(
+            "details",
+          ))
+            el.open = true;
+        })}
       >
         <header className="panel flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -537,6 +698,7 @@ export function RoomForm({
               disabled={save.isPending}
               onClick={() => {
                 reset(blankRoom(options));
+                setPhotos({ cover: null, gallery: [] });
                 setManual(false);
                 save.reset();
               }}
@@ -569,21 +731,27 @@ export function RoomForm({
       </form>
     );
   return (
-    <Modal title={t("add")} onClose={close} className="max-w-2xl">
+    <Modal
+      title={room ? t("roomEditTitle", { unit: room.unit }) : t("add")}
+      onClose={close}
+      className="max-w-2xl"
+    >
       <form
         className="grid grid-cols-[minmax(0,1fr)] gap-4"
         noValidate
-        onSubmit={handleSubmit(
-          (input) => save.mutate(input),
-          (_, event) => {
-            for (const el of (
-              event?.target as HTMLFormElement
-            ).querySelectorAll("details"))
-              el.open = true;
-          },
-        )}
+        onSubmit={handleSubmit(submit, (_, event) => {
+          for (const el of (event?.target as HTMLFormElement).querySelectorAll(
+            "details",
+          ))
+            el.open = true;
+        })}
       >
         {propertyField}
+        {room?.hasContract && (
+          <p className="text-sm text-secondary-text khmer-safe">
+            {t("roomEditRented")}
+          </p>
+        )}
         <div className={pair}>{coreFields}</div>
         {extraSections}
         {problems}

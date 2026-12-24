@@ -52,6 +52,7 @@ export function ProfileCards({ property }: { property: PropertyDetail }) {
       : []),
     [t("propManagerName"), profile.managerName || "—"],
     [t("propManagerPhone"), phone(profile.managerPhone)],
+    [t("propManagerEmail"), profile.managerEmail || "—"],
     [t("propEmergency"), phone(profile.emergencyContact)],
   ];
   const terms: Fact[] = [];

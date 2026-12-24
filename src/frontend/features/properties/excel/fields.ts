@@ -16,6 +16,8 @@ export type Field = {
   choices?: readonly string[];
   required?: boolean;
   hint?: string;
+  // Added later, so older workbooks import without it.
+  added?: boolean;
 };
 type Section = [string, Field[]];
 const yesNo = ["Yes", "No"];
@@ -67,6 +69,7 @@ const property: Section[] = [
       field("ownerEmail", "propOwnerEmail"),
       field("managerName", "propManagerName"),
       field("managerPhone", "propManagerPhone"),
+      { ...field("managerEmail", "propManagerEmail"), added: true },
       field("emergencyContact", "propEmergency"),
     ],
   ],

@@ -20,6 +20,7 @@ const room = (
   currency: "USD",
   status,
   movesIn: null,
+  canEdit: true,
 });
 
 export const sample: Rental[] = [
