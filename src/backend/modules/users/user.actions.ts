@@ -4,6 +4,7 @@ import {
   userPhotoTypes,
   type AdminType,
   type UserInput,
+  type UserUpdate,
   type UserSaveResult,
 } from "@/shared/schemas/user-admin.schema";
 import { hashPassword } from "../../auth/password";
@@ -242,7 +243,7 @@ export async function updateUser(
   db: PrismaClient,
   actor: AdminActor,
   id: string,
-  input: UserInput & { removePhoto?: boolean },
+  input: UserUpdate,
   { locale, photo }: SaveOptions,
 ): Promise<UserSaveResult> {
   const stored = await storePhoto(photo);
@@ -299,7 +300,7 @@ export async function updateUser(
           );
         }
         await tx.user.update({ where: { id }, data });
-        if (input.role !== target.role) {
+        if (input.role && input.role !== target.role) {
           await assignRole(tx, actor, id, input.role);
           await audit(tx, actor.userId, "user.role.change", id, {
             from: target.role,

@@ -278,6 +278,8 @@ async function run(t, db, url) {
     );
     const list = await listUsers(db, owner, query());
     assert.deepEqual(list.roles, ["owner", "manager", "staff"]);
+    assert.equal(list.businesses, null, "owners see no other business");
+    assert.ok(list.rows.every((row) => row.businesses.length === 0));
     const rootRow = list.rows.find((row) => row.id === root.userId);
     assert.deepEqual(rootRow.can, {
       edit: false,
@@ -385,6 +387,110 @@ async function run(t, db, url) {
         organizationId,
       });
       await rejects(findManaged(db, owner, outsider.id), "NOT_FOUND");
+      // A Super Admin sees the other business's owner, even before it has a
+      // property, but cannot bring them into their own business.
+      const newcomer = await db.user.create({
+        data: { name: "Test Newcomer", email: "newcomer@example.test" },
+      });
+      await db.organization.create({
+        data: {
+          name: "New business",
+          members: { create: { userId: newcomer.id, role: "owner" } },
+        },
+      });
+      await rejects(findManaged(db, owner, newcomer.id), "NOT_FOUND");
+      // Their staff, and a sign-up that never started a business.
+      const helper = await db.user.create({
+        data: {
+          name: "Test Helper",
+          email: "helper@example.test",
+          memberships: {
+            create: {
+              property: {
+                connect: {
+                  id: (
+                    await db.property.findFirstOrThrow({
+                      where: { organizationId: "org-outsider" },
+                    })
+                  ).id,
+                },
+              },
+              role: { connect: { code: "manager" } },
+            },
+          },
+        },
+      });
+      const signedUp = await db.user.create({
+        data: { name: "Test Sign-up", email: "signed-up@example.test" },
+      });
+      const ids = async (values) =>
+        (await listUsers(db, root, query({ size: "50", ...values }))).rows.map(
+          (row) => row.id,
+        );
+      assert.deepEqual(
+        (await ids({ business: "org-outsider" })).sort(),
+        [outsider.id, helper.id].sort(),
+      );
+      assert.ok((await ids({ business: "none" })).includes(signedUp.id));
+      assert.ok(!(await ids({ business: "none" })).includes(helper.id));
+      assert.ok((await ids({ role: "none" })).includes(signedUp.id));
+      for (const id of [helper.id, signedUp.id])
+        await rejects(findManaged(db, owner, id), "NOT_FOUND");
+      // The filter gives an owner nothing beyond their own business.
+      const own = await listUsers(
+        db,
+        owner,
+        query({ business: "org-outsider", size: "50" }),
+      );
+      assert.ok(own.rows.every((row) => row.id !== helper.id));
+      // An account without a role can be edited and keeps having none.
+      await updateUser(
+        db,
+        root,
+        signedUp.id,
+        {
+          name: "Test Renamed",
+          email: "signed-up@example.test",
+          role: null,
+          phone: "",
+        },
+        options,
+      );
+      assert.equal((await findManaged(db, root, signedUp.id)).row.role, null);
+      const expected = [
+        [outsider, "owner", ["Other business"]],
+        [newcomer, "owner", ["New business"]],
+        [helper, "manager", ["Other business"]],
+        [signedUp, null, []],
+      ];
+      for (const [{ id, name, email }, role, names] of expected) {
+        const list = await listUsers(db, root, query({ q: email }));
+        assert.deepEqual(
+          list.rows.map((row) => [
+            row.id,
+            row.role,
+            row.businesses,
+            row.roleFixed,
+          ]),
+          [[id, role, names, true]],
+        );
+        await rejects(
+          updateUser(
+            db,
+            root,
+            id,
+            { name, email, role: "staff", phone: "" },
+            options,
+          ),
+          "FORBIDDEN",
+        );
+        assert.equal(
+          await db.organizationMember.count({
+            where: { userId: id, organizationId },
+          }),
+          0,
+        );
+      }
     },
   );
 

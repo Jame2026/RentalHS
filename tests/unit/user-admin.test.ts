@@ -27,6 +27,7 @@ const user = (
   role,
   active: true,
   organizationOwner: false,
+  otherOrganization: false,
   ...extra,
 });
 const code = (run: () => void) => {
@@ -102,6 +103,30 @@ describe("user administration rules", () => {
       ),
     ).toBe("FORBIDDEN");
     expect(canEditUser(actor("super_admin"), target)).toBe(true);
+  });
+
+  it("lets an account without a role stay that way when edited", () => {
+    const admin = actor("super_admin");
+    const change = (target: ManagedUser, role: ManagedUser["role"]) =>
+      code(() => checkUserChange(admin, target, { role }, 2));
+    expect(change(user(null), null)).toBe("OK");
+    expect(change(user(null), "staff")).toBe("OK");
+    expect(change(user("staff"), null)).toBe("FORBIDDEN");
+    const outside = user(null, "them", { otherOrganization: true });
+    expect(change(outside, null)).toBe("OK");
+    expect(change(outside, "staff")).toBe("FORBIDDEN");
+  });
+
+  it("keeps the role of another organization's owner", () => {
+    const admin = actor("super_admin");
+    const target = user("owner", "them", { otherOrganization: true });
+    const change = (role: ManagedUser["role"]) =>
+      code(() => checkUserChange(admin, target, { role }, 2));
+    expect(canEditUser(admin, target)).toBe(true);
+    expect(canChangeStatus(admin, target)).toBe(true);
+    expect(change("owner")).toBe("OK");
+    expect(change("staff")).toBe("FORBIDDEN");
+    expect(change("super_admin")).toBe("FORBIDDEN");
   });
 
   it("protects the last active Super Admin", () => {

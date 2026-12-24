@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- The forgot password, reset password, set password and confirm email pages now use the sign-in page's layout, pictures and colors.
+- Super Admins now see every account in Administration > Users, with a Business column and filter and a "No role" label for sign-ups without a business. They can edit or deactivate accounts outside their own business, but cannot change their role. Owners still see only their own business.
 - **Settings → Document numbering** lets the business owner set the prefix, digits and next number for tenants, contracts, invoices, payments and receipts. Each organization now counts its own numbers. Issued numbers never change.
 - Tenant (TN) and contract (RC) codes are now saved running numbers, such as TN-2026-0001, instead of part of the record ID. Existing records are numbered in the order they were added, so their codes change.
 - Tenant cards and details link to the account ledger for users who may view invoices.

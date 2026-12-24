@@ -5,6 +5,7 @@ import {
   maxUserPhotoBytes,
   userInputSchema,
   userPhotoTypes,
+  userUpdateSchema,
   type AdminType,
   type UserRow,
   type UserSaveResult,
@@ -44,10 +45,11 @@ export function UserFormDialog({
   onSaved: (result: UserSaveResult, email: string) => void;
 }) {
   const t = useTranslations();
-  const [values, setValues] = useState({
+  const [values, setValues] = useState<Record<Field, string>>({
     name: user?.name ?? "",
     email: user?.email ?? "",
-    role: user?.role ?? roles.at(-1) ?? "staff",
+    // Empty is an account without a role.
+    role: user ? (user.role ?? "") : (roles.at(-1) ?? "staff"),
     phone: user?.phone ?? "",
   });
   const [photo, setPhoto] = useState<File | null>(null);
@@ -56,10 +58,15 @@ export function UserFormDialog({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // An owner editing themselves, or a role this administrator cannot give.
-  const roleOptions = roles.includes(values.role)
-    ? roles
-    : [values.role, ...roles];
-  const roleLocked = self || !roles.includes(user?.role ?? values.role);
+  const options: string[] = roles;
+  const initialRole = user ? (user.role ?? "") : values.role;
+  const roleOptions = options.includes(initialRole)
+    ? options
+    : [initialRole, ...options];
+  const roleLocked =
+    self ||
+    user?.roleFixed ||
+    (initialRole !== "" && !options.includes(initialRole));
 
   // A local address for the chosen file, released when it changes.
   const preview = useMemo(
@@ -94,7 +101,9 @@ export function UserFormDialog({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const parsed = userInputSchema.safeParse(values);
+    const parsed = user
+      ? userUpdateSchema.safeParse({ ...values, role: values.role || null })
+      : userInputSchema.safeParse(values);
     if (!parsed.success) {
       setInvalid(new Set(parsed.error.issues.map((i) => String(i.path[0]))));
       return;
@@ -170,7 +179,13 @@ export function UserFormDialog({
         </FormField>
         <FormField
           label={t("usrRole")}
-          hint={self ? t("usrOwnRole") : undefined}
+          hint={
+            self
+              ? t("usrOwnRole")
+              : user?.roleFixed
+                ? t("usrOtherBusinessRole")
+                : undefined
+          }
         >
           {(control) => (
             <Select
@@ -181,7 +196,7 @@ export function UserFormDialog({
             >
               {roleOptions.map((role) => (
                 <option key={role} value={role}>
-                  {t("usrRole_" + role)}
+                  {t("usrRole_" + (role || "none"))}
                 </option>
               ))}
             </Select>

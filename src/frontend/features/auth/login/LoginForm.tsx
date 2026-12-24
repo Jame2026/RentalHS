@@ -8,13 +8,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { credentialsSchema } from "@/shared/schemas/auth.schema";
 import type { SocialProvider } from "@/shared/schemas/login-page.schema";
-import {
-  EnvelopeIcon,
-  EyeIcon,
-  EyeSlashIcon,
-  LockClosedIcon,
-} from "@/frontend/lib/icons";
+import { EnvelopeIcon } from "@/frontend/lib/icons";
 import { AuthField, authLink, SubmitButton } from "./AuthControls";
+import { PasswordField } from "./PasswordField";
 import { SocialIcon } from "./SocialIcon";
 
 export type SocialOption = { provider: SocialProvider; ready: boolean };
@@ -34,7 +30,6 @@ export function LoginForm({
   const t = useTranslations();
   const locale = useLocale();
   const [message, setMessage] = useState(initialError ? t(initialError) : "");
-  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const { register, handleSubmit, formState } = useForm<
     z.input<typeof credentialsSchema>,
@@ -76,7 +71,6 @@ export function LoginForm({
     });
   }
 
-  const EyeToggle = visible ? EyeSlashIcon : EyeIcon;
   return (
     <div className="grid gap-5">
       {social.length > 0 && (
@@ -116,31 +110,12 @@ export function LoginForm({
             />
           )}
         </AuthField>
-        <AuthField
+        <PasswordField
           label={t("authPassword")}
           error={!!errors.password && t("fieldPassword")}
-          icon={<LockClosedIcon aria-hidden="true" className="size-5" />}
-        >
-          {(control) => (
-            <>
-              <input
-                type={visible ? "text" : "password"}
-                autoComplete="current-password"
-                {...control}
-                {...register("password")}
-              />
-              <button
-                type="button"
-                aria-label={t("lpShowPassword")}
-                aria-pressed={visible}
-                onClick={() => setVisible(!visible)}
-                className="btn btn-ghost btn-circle btn-sm -mr-1.5"
-              >
-                <EyeToggle aria-hidden="true" className="size-5" />
-              </button>
-            </>
-          )}
-        </AuthField>
+          autoComplete="current-password"
+          {...register("password")}
+        />
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <label className="flex cursor-pointer items-center gap-2 font-normal khmer-safe">
             <input

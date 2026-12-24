@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "../../components/ui/Button";
+import { AuthStatus, SubmitButton } from "./login/AuthControls";
 
 // Confirms only on a click, so mail scanners that open links cannot use the
 // one-time token.
@@ -32,26 +32,22 @@ export function ConfirmEmail() {
     }
   }
   const message = {
-    idle: "usrVerifyIntro",
-    busy: "usrVerifyIntro",
+    idle: "",
+    busy: "",
     done: "usrVerifyDone",
     invalid: "usrVerifyInvalid",
     failed: "authFailed",
   }[state];
   return (
     <div className="grid gap-4">
-      <p role="status" className="khmer-safe">
-        {t(message)}
-      </p>
       {state !== "done" && state !== "invalid" && (
-        <Button
-          className="btn-primary"
-          disabled={state === "busy"}
+        <SubmitButton
+          label={t("usrVerifyButton")}
+          busy={state === "busy"}
           onClick={confirm}
-        >
-          {t("usrVerifyButton")}
-        </Button>
+        />
       )}
+      <AuthStatus text={message && t(message)} done={state === "done"} />
     </div>
   );
 }

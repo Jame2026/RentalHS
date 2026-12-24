@@ -1,18 +1,18 @@
+import { getTranslations } from "next-intl/server";
 import { PasswordForm } from "@/frontend/features/auth/PasswordForm";
-import { getTranslations, getLocale } from "next-intl/server";
-import Link from "next/link";
-export default async function Recovery() {
+import { authLink } from "@/frontend/features/auth/login/AuthControls";
+import { RecoveryScreen } from "@/frontend/features/auth/login/RecoveryScreen";
+
+export default async function ForgotPassword() {
   const t = await getTranslations();
   return (
-    <main className="panel max-w-lg mx-auto my-16 grid gap-5 p-8">
-      <h1 className="text-2xl">{t("forgot")}</h1>
+    <RecoveryScreen heading={t("forgot")} subtitle={t("forgotHelp")}>
       <PasswordForm mode="sendLink" />
-      <a className="link" href="https://github.com/password_reset">
-        {t("githubReset")}
-      </a>
-      <Link className="link" href={`/${await getLocale()}/login`}>
-        {t("signIn")}
-      </Link>
-    </main>
+      <p className="text-center text-sm khmer-safe">
+        <a className={authLink} href="https://github.com/password_reset">
+          {t("githubReset")}
+        </a>
+      </p>
+    </RecoveryScreen>
   );
 }

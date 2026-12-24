@@ -4,6 +4,9 @@ import { emailSchema } from "./auth.schema";
 export const adminTypes = ["super_admin", "owner", "manager", "staff"] as const;
 export type AdminType = (typeof adminTypes)[number];
 
+// Accounts without a role: signed up, but in no business yet.
+export const roleFilters = [...adminTypes, "none"] as const;
+
 export const userStatuses = ["active", "inactive"] as const;
 export type UserStatus = (typeof userStatuses)[number];
 
@@ -19,7 +22,9 @@ const choice = <T extends readonly [string, ...string[]]>(values: T) =>
 
 export const userListQuerySchema = z.object({
   q: z.string().trim().max(100).optional().catch(undefined),
-  role: choice(adminTypes),
+  role: choice(roleFilters),
+  // An organization's id, or "none". Only Super Admins can use it.
+  business: z.string().trim().min(1).max(64).optional().catch(undefined),
   status: choice(userStatuses),
   login: choice(lastLoginFilters),
   sort: z.enum(userSorts).catch("name").default("name"),
@@ -47,6 +52,13 @@ export const userInputSchema = z.strictObject({
 });
 export type UserInput = z.infer<typeof userInputSchema>;
 
+// An account without a role may be edited and stay without one.
+export const userUpdateSchema = userInputSchema.extend({
+  role: z.enum(adminTypes).nullable(),
+  removePhoto: z.boolean().optional(),
+});
+export type UserUpdate = z.infer<typeof userUpdateSchema>;
+
 export const signUpSchema = userInputSchema.omit({ role: true });
 export type SignUpInput = z.infer<typeof signUpSchema>;
 
@@ -62,12 +74,16 @@ export type UserRow = {
   name: string;
   email: string;
   phone: string;
-  role: AdminType;
+  role: AdminType | null;
+  // Names of the user's businesses. Always empty for owners looking.
+  businesses: string[];
   status: UserStatus;
   invitationPending: boolean;
   lastLoginAt: string | null;
   lastLoginIp: string | null;
   hasPhoto: boolean;
+  // Outside the administrator's business, so the role cannot be changed here.
+  roleFixed: boolean;
   updatedAt: string;
   can: { edit: boolean; deactivate: boolean; activate: boolean };
 };
@@ -79,6 +95,8 @@ export type UserList = {
   size: number;
   empty: boolean;
   roles: AdminType[];
+  // Every business, for a Super Admin to filter by; null for owners.
+  businesses: { id: string; name: string }[] | null;
   me: string;
 };
 

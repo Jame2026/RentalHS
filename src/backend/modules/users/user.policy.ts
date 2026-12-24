@@ -9,15 +9,18 @@ export type AdminActor = {
 };
 
 // The user being managed, as the actor's organization sees them.
-// organizationOwner is the account holder of the actor's organization.
+// organizationOwner is the account holder of the actor's organization;
+// otherOrganization marks a user outside it, whom only a Super Admin sees.
+// A null role is an account without one.
 export type ManagedUser = {
   id: string;
-  role: AdminType;
+  role: AdminType | null;
   active: boolean;
   organizationOwner: boolean;
+  otherOrganization: boolean;
 };
 
-export type UserChange = { role?: AdminType; active?: boolean };
+export type UserChange = { role?: AdminType | null; active?: boolean };
 
 const rank: Record<AdminType, number> = {
   super_admin: 4,
@@ -61,6 +64,11 @@ export const canEditUser = (actor: AdminActor, target: ManagedUser) =>
 export const canChangeStatus = (actor: AdminActor, target: ManagedUser) =>
   canEditUser(actor, target) && actor.userId !== target.id;
 
+// Roles are given in the actor's organization, so changing this user's role
+// would bring them into it. Super Admin is a platform role and can change.
+export const hasFixedRole = (target: ManagedUser) =>
+  target.otherOrganization && target.role !== "super_admin";
+
 /**
  * Throws unless the actor may make this change. activeSuperAdmins counts the
  * active Super Admins, the target included; the caller reads it under lock.
@@ -74,7 +82,13 @@ export function checkUserChange(
   if (!canEditUser(actor, target)) throw new AppError("FORBIDDEN");
   const self = actor.userId === target.id;
   const roleChanges = change.role !== undefined && change.role !== target.role;
-  if (roleChanges && (self || !assignableRoles(actor).includes(change.role!)))
+  if (
+    roleChanges &&
+    (self ||
+      hasFixedRole(target) ||
+      !change.role ||
+      !assignableRoles(actor).includes(change.role))
+  )
     throw new AppError("FORBIDDEN");
   if (change.active === false && self) throw new AppError("FORBIDDEN");
   const losesSuperAdmin =

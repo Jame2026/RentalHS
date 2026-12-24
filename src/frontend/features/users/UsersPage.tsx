@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   adminTypes,
   lastLoginFilters,
+  roleFilters,
   userPageSizes,
   userStatuses,
   type UserDelivery,
@@ -108,11 +109,23 @@ export function UsersPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
-  const filterCount = [query.role, query.status, query.login].filter(
-    Boolean,
-  ).length;
-  const resetFilters = () =>
-    go({ role: undefined, status: undefined, login: undefined, page: 1 });
+  // Super Admins see every business; owners only their own, so no column.
+  const businesses = list.businesses;
+  const ipColumn = businesses ? "hidden xl:table-cell" : "hidden lg:table-cell";
+  const noFilters = {
+    role: undefined,
+    business: undefined,
+    status: undefined,
+    login: undefined,
+    page: 1,
+  };
+  const filterCount = [
+    query.role,
+    businesses && query.business,
+    query.status,
+    query.login,
+  ].filter(Boolean).length;
+  const resetFilters = () => go(noFilters);
 
   function delivered(delivery: UserDelivery | null, email: string) {
     if (!delivery) return setNotice({ tone: "success", text: t("usrSaved") });
@@ -327,13 +340,7 @@ export function UsersPage({
           className="btn-sm"
           onClick={() => {
             setText("");
-            go({
-              q: undefined,
-              role: undefined,
-              status: undefined,
-              login: undefined,
-              page: 1,
-            });
+            go({ q: undefined, ...noFilters });
           }}
         >
           {t("usrReset")}
@@ -400,7 +407,7 @@ export function UsersPage({
                     }
                   >
                     <option value="">{t("usrAny")}</option>
-                    {adminTypes.map((role) => (
+                    {(businesses ? roleFilters : adminTypes).map((role) => (
                       <option key={role} value={role}>
                         {t("usrRole_" + role)}
                       </option>
@@ -408,6 +415,28 @@ export function UsersPage({
                   </Select>
                 )}
               </FormField>
+              {businesses && (
+                <FormField label={t("usrColBusiness")}>
+                  {(control) => (
+                    <Select
+                      {...control}
+                      className="select-sm w-full"
+                      value={query.business ?? ""}
+                      onChange={(e) =>
+                        go({ business: e.target.value || undefined, page: 1 })
+                      }
+                    >
+                      <option value="">{t("usrAny")}</option>
+                      {businesses.map(({ id, name }) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                      <option value="none">{t("usrNoBusiness")}</option>
+                    </Select>
+                  )}
+                </FormField>
+              )}
               <FormField label={t("usrFilterStatus")}>
                 {(control) => (
                   <Select
@@ -492,17 +521,18 @@ export function UsersPage({
         className="overflow-hidden rounded-2xl border border-base-300 bg-base-100"
         aria-busy={pending}
       >
-        {/* Tablet and desktop: a table. Login IP shows from large screens. */}
+        {/* Tablet and desktop: a table. Login IP shows on wider screens. */}
         <table className="table hidden md:table">
           <thead className="bg-base-200/70 text-xs tracking-wide text-secondary-text">
             <tr>
               {sortHeader("name", t("usrColName"), "pl-6")}
               {sortHeader("role", t("usrColRole"))}
+              {businesses && (
+                <th className="uppercase">{t("usrColBusiness")}</th>
+              )}
               {sortHeader("status", t("usrColStatus"))}
               {sortHeader("lastLogin", t("usrColLastLogin"))}
-              <th className="hidden uppercase lg:table-cell">
-                {t("usrColIp")}
-              </th>
+              <th className={"uppercase " + ipColumn}>{t("usrColIp")}</th>
               <th className="pr-6 text-right uppercase">{t("usrColAction")}</th>
             </tr>
           </thead>
@@ -519,12 +549,17 @@ export function UsersPage({
                         </div>
                       </div>
                     </td>
-                    {["w-20", "w-16", "w-28"].map((width) => (
+                    {[
+                      "w-20",
+                      ...(businesses ? ["w-24"] : []),
+                      "w-16",
+                      "w-28",
+                    ].map((width) => (
                       <td key={width}>
                         <Skeleton className={"h-4 " + width} />
                       </td>
                     ))}
-                    <td className="hidden lg:table-cell">
+                    <td className={ipColumn}>
                       <Skeleton className="h-4 w-24" />
                     </td>
                     <td className="pr-6">
@@ -547,12 +582,21 @@ export function UsersPage({
                         </div>
                       </div>
                     </td>
-                    <td className="khmer-safe">{t("usrRole_" + user.role)}</td>
+                    <td className="khmer-safe">
+                      {t("usrRole_" + (user.role ?? "none"))}
+                    </td>
+                    {businesses && (
+                      <td className="max-w-48 break-words khmer-safe">
+                        {user.businesses.join(", ") || "—"}
+                      </td>
+                    )}
                     <td>{status(user)}</td>
                     <td className="whitespace-nowrap tabular-nums">
                       {lastLogin(user)}
                     </td>
-                    <td className="hidden whitespace-nowrap tabular-nums lg:table-cell">
+                    <td
+                      className={"whitespace-nowrap tabular-nums " + ipColumn}
+                    >
                       {user.lastLoginIp ?? "—"}
                     </td>
                     <td className="pr-6">{actions(user)}</td>
@@ -585,10 +629,15 @@ export function UsersPage({
                     </p>
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="khmer-safe">
-                        {t("usrRole_" + user.role)}
+                        {t("usrRole_" + (user.role ?? "none"))}
                       </span>
                       {status(user)}
                     </div>
+                    {user.businesses.length > 0 && (
+                      <p className="break-words text-sm text-secondary-text khmer-safe">
+                        {user.businesses.join(", ")}
+                      </p>
+                    )}
                     <p className="text-xs tabular-nums text-secondary-text">
                       {t("usrColLastLogin")}: {lastLogin(user)}
                     </p>

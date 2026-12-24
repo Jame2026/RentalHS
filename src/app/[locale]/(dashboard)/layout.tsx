@@ -7,7 +7,6 @@ import { SignOutButton } from "@/frontend/features/auth/SignOutButton";
 import { RecordPaymentButton } from "@/frontend/features/payments/components/RecordPaymentButton";
 import { SessionProvider } from "@/frontend/providers/SessionProvider";
 import { QueryProvider } from "@/frontend/providers/QueryProvider";
-import { dropdownItem } from "@/frontend/components/ui/Dropdown";
 
 export default async function OwnerLayout({
   children,
@@ -27,11 +26,7 @@ export default async function OwnerLayout({
           notifications={notifications}
           initialCollapsed={collapsed}
           actions={<RecordPaymentButton />}
-          logout={
-            session && (
-              <SignOutButton className={dropdownItem + " text-error-text"} />
-            )
-          }
+          logout={session && <SignOutButton variant="menu" />}
         >
           {children}
         </DashboardLayout>

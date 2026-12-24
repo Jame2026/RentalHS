@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   maxUserPhotoBytes,
   userInputSchema,
+  userUpdateSchema,
   userListQuerySchema,
 } from "@/shared/schemas/user-admin.schema";
 import { idSchema } from "@/shared/utils/validation";
@@ -30,10 +31,6 @@ type Context = { params: Promise<{ id: string }> };
 const headers = { "Cache-Control": "private, no-store" };
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers });
-
-const userUpdateSchema = userInputSchema.extend({
-  removePhoto: z.boolean().optional(),
-});
 
 // Only Super Admins and organization owners reach any of these routes.
 async function administrator() {

@@ -1,9 +1,9 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "../../components/ui/Button";
-import { FormField } from "../../components/ui/FormField";
-import { Input } from "../../components/ui/Input";
+import { EnvelopeIcon } from "@/frontend/lib/icons";
+import { AuthField, AuthStatus, SubmitButton } from "./login/AuthControls";
+import { PasswordField } from "./login/PasswordField";
 
 export function PasswordForm({
   mode,
@@ -67,16 +67,18 @@ export function PasswordForm({
     }
   }
   return (
-    <form className="grid gap-4" noValidate onSubmit={submit}>
+    // POST keeps the password out of the address if scripts never load.
+    <form className="grid gap-4" method="post" noValidate onSubmit={submit}>
       {!done && (
         <>
           {mode === "sendLink" && (
-            <FormField
-              label={t("authEmail")}
+            <AuthField
+              label={t("lpEmail")}
               error={invalid.includes("email") && t("fieldEmail")}
+              icon={<EnvelopeIcon aria-hidden="true" className="size-5" />}
             >
               {(control) => (
-                <Input
+                <input
                   type="email"
                   name="email"
                   autoComplete="username"
@@ -85,32 +87,26 @@ export function PasswordForm({
                   {...control}
                 />
               )}
-            </FormField>
+            </AuthField>
           )}
           {mode !== "sendLink" && (
-            <FormField
+            <PasswordField
               label={t("newPassword")}
               error={invalid.includes("password") && t("fieldPassword")}
-            >
-              {(control) => (
-                <Input
-                  type="password"
-                  name="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={6}
-                  maxLength={128}
-                  {...control}
-                />
-              )}
-            </FormField>
+              name="password"
+              autoComplete="new-password"
+              required
+              minLength={6}
+              maxLength={128}
+            />
           )}
-          <Button type="submit" disabled={busy} className="btn-primary">
-            {t(mode === "invite" ? "usrSetPassword" : mode)}
-          </Button>
+          <SubmitButton
+            label={t(mode === "invite" ? "usrSetPassword" : mode)}
+            busy={busy}
+          />
         </>
       )}
-      <div role="status">{message && t(message)}</div>
+      <AuthStatus text={message && t(message)} done={done} />
     </form>
   );
 }

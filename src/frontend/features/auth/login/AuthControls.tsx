@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
-import { ArrowRightIcon } from "@/frontend/lib/icons";
+import { ArrowRightIcon, CheckCircleIcon } from "@/frontend/lib/icons";
 
-// Controls shared by the sign-in and sign-up forms.
+// Controls shared by the sign-in, sign-up and password forms.
 export const authLink =
   "rounded font-semibold text-(--login-primary) hover:underline focus-visible:outline-2 focus-visible:outline-(--login-primary)";
 
@@ -49,16 +49,38 @@ export function AuthField({
   );
 }
 
+/** The result of a form: a red problem, or a success that replaces the form. */
+export function AuthStatus({ text, done }: { text: string; done: boolean }) {
+  return (
+    <div
+      role="status"
+      className={`text-center khmer-safe ${done ? "grid gap-3 text-base font-semibold" : "text-sm text-red-700"}`}
+    >
+      {done && (
+        <CheckCircleIcon
+          aria-hidden="true"
+          className="mx-auto size-12 text-(--login-primary)"
+        />
+      )}
+      {text}
+    </div>
+  );
+}
+
 export function SubmitButton({
   label,
   busy,
+  onClick,
 }: {
   label: string;
   busy: boolean;
+  // Without a form around it.
+  onClick?: () => void;
 }) {
   return (
     <button
-      type="submit"
+      type={onClick ? "button" : "submit"}
+      onClick={onClick}
       disabled={busy}
       className="btn group relative h-12 w-full rounded-[14px] border-0 bg-(--login-primary) text-lg font-bold text-white shadow-md transition hover:brightness-110 disabled:bg-(--login-primary) disabled:text-white disabled:opacity-70"
     >

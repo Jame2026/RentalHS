@@ -1,18 +1,19 @@
-import { PasswordForm } from "@/frontend/features/auth/PasswordForm";
-import { getTranslations, getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
-export default async function Recovery() {
-  const t = await getTranslations();
+import { PasswordForm } from "@/frontend/features/auth/PasswordForm";
+import { authLink } from "@/frontend/features/auth/login/AuthControls";
+import { RecoveryScreen } from "@/frontend/features/auth/login/RecoveryScreen";
+
+export default async function ResetPassword() {
+  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   return (
-    <main className="panel max-w-lg mx-auto my-16 grid gap-5 p-8">
-      <h1 className="text-2xl">{t("reset")}</h1>
+    <RecoveryScreen heading={t("reset")} subtitle={t("newPasswordHelp")}>
       <PasswordForm mode="reset" />
-      <Link className="link" href={`/${await getLocale()}/forgot-password`}>
-        {t("forgot")}
-      </Link>
-      <Link className="link" href={`/${await getLocale()}/login`}>
-        {t("signIn")}
-      </Link>
-    </main>
+      <p className="text-center text-sm khmer-safe">
+        <Link className={authLink} href={`/${locale}/forgot-password`}>
+          {t("newLink")}
+        </Link>
+      </p>
+    </RecoveryScreen>
   );
 }

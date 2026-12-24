@@ -75,7 +75,7 @@ export async function verifyAuthentication(db, url) {
       waitUntil: "networkidle",
     });
     await admin.locator("[name=password]").fill(next);
-    await admin.locator("form button").click();
+    await admin.locator("form button[type=submit]").click();
     await expect(admin.locator("[role=status]")).toContainText("បានប្ដូរ");
     const replay = await admin.request.post("/api/v1/auth/reset-password", {
       headers: { origin },

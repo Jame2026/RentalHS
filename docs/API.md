@@ -26,7 +26,7 @@ Super Admins and organization owners manage users under Administration > Users. 
 | POST | /v1/auth/accept-invitation | Public. `{token, password}` sets the invited user's password. An invalid, used or expired link returns 400 |
 | POST | /v1/auth/confirm-email | Public. `{token}` confirms a changed email |
 
-`delivery` is `{sent: "email"}`, `{sent: "link", link}` when SMTP is not set up, or `{sent: "failed"}`. Edits that send nothing return `delivery: null`. Server rules: nobody deactivates themselves or changes their own role. Only a Super Admin creates, edits or deactivates a Super Admin or the organization's account holder. The last active Super Admin cannot be deactivated or demoted (409). Each user gets 3 emails an hour, and each administrator 30 (429).
+`delivery` is `{sent: "email"}`, `{sent: "link", link}` when SMTP is not set up, or `{sent: "failed"}`. Edits that send nothing return `delivery: null`. Server rules: nobody deactivates themselves or changes their own role. Only a Super Admin creates, edits or deactivates a Super Admin or the organization's account holder. A Super Admin's list includes every account. Each row names its `businesses`, `role` is null for an account without one, and `roleFixed: true` marks accounts outside the administrator's organization; changing that role returns 403. Super Admins can also filter with `role=none` and `business` (an organization ID or `none`), and the list's `businesses` holds the choices. For owners, the list's `businesses` is null, each row's is empty and the `business` filter is ignored. The last active Super Admin cannot be deactivated or demoted (409). Each user gets 3 emails an hour, and each administrator 30 (429).
 
 ## Sign-up
 

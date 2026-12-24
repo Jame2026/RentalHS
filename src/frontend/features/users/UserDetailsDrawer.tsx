@@ -60,7 +60,13 @@ export function UserDetailsDrawer({
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-secondary-text">{t("usrColRole")}</dt>
-            <dd>{t("usrRole_" + detail.role)}</dd>
+            <dd>{t("usrRole_" + (detail.role ?? "none"))}</dd>
+            {detail.businesses.length > 0 && (
+              <>
+                <dt className="text-secondary-text">{t("usrColBusiness")}</dt>
+                <dd className="khmer-safe">{detail.businesses.join(", ")}</dd>
+              </>
+            )}
             <dt className="text-secondary-text">{t("usrColStatus")}</dt>
             <dd className="flex flex-wrap items-center gap-2">
               <Badge tone={detail.status === "active" ? "success" : "error"}>
