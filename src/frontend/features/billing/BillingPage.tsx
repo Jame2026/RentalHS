@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert } from "@/frontend/components/ui/Alert";
+import { Badge } from "@/frontend/components/ui/Badge";
 import { BoltIcon } from "@/frontend/lib/icons";
 import type {
   AutomationView,
@@ -209,9 +210,7 @@ export function BillingPage(props: Props) {
       {props.invalidPeriod && <Alert>{t("billingInvalidPeriod")}</Alert>}
       {contracts.data?.sample && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-secondary-text">
-          <span className="badge badge-sm border-0 bg-tint-warning font-semibold text-warning-text">
-            {t("billingSampleBadge")}
-          </span>
+          <Badge tone="warning">{t("billingSampleBadge")}</Badge>
           {t("billingSampleNote")}
         </p>
       )}
@@ -259,8 +258,8 @@ export function BillingPage(props: Props) {
         summary={summary.data}
         loading={summary.isPending || (summary.isFetching && !summary.data)}
       />
-      <div className="grid items-start gap-5 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-8">
+      <div className="grid items-start gap-5 min-[1720px]:grid-cols-12">
+        <div className="min-w-0 min-[1720px]:col-span-8">
           <BillableContractsTable
             rows={visible}
             total={rows.length}
@@ -277,7 +276,7 @@ export function BillingPage(props: Props) {
             emptyMessage={empty}
           />
         </div>
-        <div className="grid gap-5 lg:sticky lg:top-[116px] lg:col-span-4">
+        <div className="grid items-start gap-5 lg:grid-cols-2 min-[1720px]:sticky min-[1720px]:top-[116px] min-[1720px]:col-span-4 min-[1720px]:grid-cols-1">
           <GenerateStatementsPanel
             period={period}
             periodLabel={label}

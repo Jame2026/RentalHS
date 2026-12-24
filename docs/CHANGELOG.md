@@ -4,6 +4,21 @@
 
 ## Unreleased
 
+### Cambodian version · English and Khmer
+
+- **Meter Readings** lists every rented room with its previous number, a box for the current one, the usage and its cost. It refuses a number below the previous one, handles new and replaced meters, and locks readings that an invoice uses. Staff can enter readings but see no prices.
+- **Invoices** has a searchable list and a page per invoice with readings, rates, totals in dollars and riel, and payments. **Record Payment** there takes dollars, riel or both.
+- **Settings → Exchange rate** sets the riel rate from a date. Each invoice keeps the rate it was issued with, so old invoices never change.
+- Tenants and properties have a Khmer name, and search finds either one. Each tenant's invoices print in English, Khmer or both.
+- The globe button in the top bar switches between English and Khmer. The choice is saved per user. English is now the fallback language, and Inter replaces Aptos.
+- `pnpm db:sample` also adds HG Residence with six rooms. [One test](../tests/integration/database/hg-residence.test.mjs) checks its four months of totals and [another](../tests/integration/database/hg-residence-app.test.mjs) uses the screens in both languages.
+- Needs the [khmer_billing migration](../prisma/migrations/20261224000100_khmer_billing/migration.sql), which only adds columns.
+- The property Excel form has no Khmer name yet; importing one keeps the saved name.
+
+### Other changes
+
+- Refreshed the shared look: a darker sidebar with closer rows, outlined status pills and small table headers on every page. The Property page lines up its two cards. Anywhere on a row in the Properties list opens the property.
+- Forgot password now emails its link through the SMTP settings. Before, it sent nothing unless a separate recovery service was configured.
 - The forgot password, reset password, set password and confirm email pages now use the sign-in page's layout, pictures and colors.
 - Super Admins now see every account in Administration > Users, with a Business column and filter and a "No role" label for sign-ups without a business. They can edit or deactivate accounts outside their own business, but cannot change their role. Owners still see only their own business.
 - **Settings → Document numbering** lets the business owner set the prefix, digits and next number for tenants, contracts, invoices, payments and receipts. Each organization now counts its own numbers. Issued numbers never change.

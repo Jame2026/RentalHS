@@ -20,6 +20,8 @@ import { detectType } from "../contracts/contract.documents.ts";
 export const toPerson = (tenant: Tenant): TenantPerson => ({
   tenantId: tenant.id,
   name: tenant.name,
+  nameKm: tenant.nameKm ?? "",
+  language: tenant.language,
   phone: tenant.phone ?? "",
   email: tenant.email ?? "",
   gender: tenant.gender ?? "",
@@ -35,10 +37,19 @@ export const toPerson = (tenant: Tenant): TenantPerson => ({
 export const personColumns = (
   input: Pick<
     TenantRegistrationInput,
-    "name" | "phone" | "email" | "gender" | "birthDate" | "emergency"
+    | "name"
+    | "nameKm"
+    | "language"
+    | "phone"
+    | "email"
+    | "gender"
+    | "birthDate"
+    | "emergency"
   >,
 ) => ({
   name: input.name,
+  nameKm: input.nameKm === undefined ? undefined : input.nameKm || null,
+  language: input.language,
   phone: input.phone || null,
   email: input.email || null,
   gender: input.gender || null,
@@ -70,12 +81,19 @@ export async function unassignedTenants(
 ): Promise<UnassignedTenant[]> {
   const rows = await db.tenant.findMany({
     where: unassigned(propertyIds),
-    select: { id: true, name: true, phone: true, photoKey: true },
+    select: {
+      id: true,
+      name: true,
+      nameKm: true,
+      phone: true,
+      photoKey: true,
+    },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
   });
-  return rows.map(({ id, name, phone, photoKey }) => ({
+  return rows.map(({ id, name, nameKm, phone, photoKey }) => ({
     tenantId: id,
     name,
+    nameKm: nameKm ?? "",
     phone: phone ?? "",
     hasPhoto: !!photoKey,
   }));

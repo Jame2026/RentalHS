@@ -1,6 +1,6 @@
 :root {
-  --rhms-font-en: RentalAptos, system-ui, Arial, "Kantumruy Pro", sans-serif;
-  --rhms-font-km: "Kantumruy Pro", RentalAptos, system-ui, sans-serif;
+  --rhms-font-en: Inter, system-ui, Arial, "Kantumruy Pro", sans-serif;
+  --rhms-font-km: "Kantumruy Pro", Inter, system-ui, sans-serif;
 }
 
 body {
@@ -16,6 +16,8 @@ html:lang(km) body {
 }
 html:lang(km) .khmer-safe,
 html:lang(km) .btn,
+html:lang(km) .badge,
+html:lang(km) table :is(th, td),
 html:lang(km) .input,
 html:lang(km) .select {
   line-height: 1.7;

@@ -95,4 +95,6 @@ export type AccountProfile = {
     "roleAdmin" | "roleOwner" | "roleManager" | "roleStaff" | "roleMember";
   workspace: boolean;
   demo: boolean;
+  // The language this user picked, or null before the first choice.
+  locale: "en" | "km" | null;
 };

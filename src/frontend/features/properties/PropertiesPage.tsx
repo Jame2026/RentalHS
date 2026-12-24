@@ -62,7 +62,7 @@ export function PropertiesPage({
     (row) =>
       (!status || row.status === status) &&
       (!term ||
-        [row.code, row.name, row.address, t("propType_" + row.type)].some(
+        [row.code, row.name, row.nameKm ?? "", row.address, t("propType_" + row.type)].some(
           (value) => value.toLowerCase().includes(term),
         )),
   );
@@ -169,7 +169,11 @@ export function PropertiesPage({
             </Select>
           )}
           <div className="w-full sm:w-64">
-            <SearchBar value={query} onChange={setQuery} />
+            <SearchBar
+              value={query}
+              onChange={setQuery}
+              label={t("propSearch")}
+            />
           </div>
         </div>
         <div className="border-t border-base-300">
@@ -230,11 +234,13 @@ export function PropertiesPage({
               ]}
             >
               {rows.map((row) => (
-                <tr key={row.id} className="hover:bg-base-200">
+                // The name's link covers the row, so all of it opens the
+                // property and there is still one link for the keyboard.
+                <tr key={row.id} className="relative hover:bg-base-200">
                   <td className="whitespace-nowrap">{row.code}</td>
                   <td>
                     <Link
-                      className="link link-primary font-medium text-primary-text no-underline hover:underline khmer-safe"
+                      className="link link-primary font-medium text-primary-text no-underline outline-none after:absolute after:inset-0 hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary khmer-safe"
                       href={`${base}/${encodeURIComponent(row.id)}`}
                     >
                       {row.name}

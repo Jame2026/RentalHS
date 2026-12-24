@@ -36,10 +36,11 @@ export function forgotPassword(request: Request) {
     if (!input.success) throw new AppError("INVALID_INPUT");
     if (!(await throttle("forgot", "global", 60, 60)))
       throw new AppError("TOO_MANY_REQUESTS");
+    const locale = requestLocale(request);
     // Delivery and account lookup happen after the same response for every address.
     setImmediate(async () => {
       try {
-        await requestRecovery(input.data.email);
+        await requestRecovery(input.data.email, locale);
       } catch (error) {
         logger.error("Recovery delivery failed", error);
       }

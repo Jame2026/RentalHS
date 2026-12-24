@@ -1,29 +1,13 @@
-import { getTranslations } from "../../lib/translations";
-import { formatDayMonthYear } from "@/shared/utils/date";
-import { formatMoney } from "@/frontend/utils/format-currency";
-import type { Currency } from "@/shared/types/currency.types";
 import type { Property, PropertyFile } from "@prisma/client";
 import { readStoredFile } from "../../integrations/storage/private-files";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
-import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
-import { requireScope } from "../../guards/require-permission";
-import { minorDigits } from "../billing/billing.constants";
-import { renderLines } from "../../templates/invoice/render";
+import { getTranslations } from "../../lib/translations";
+import { invoicePdf } from "../../templates/invoice/document";
+import { resolveInvoice } from "./invoice.service";
 
-const lineKeys: Record<string, string> = {
-  rent: "billingLineRent",
-  fee: "billingLineFees",
-  electricity: "billingLineElectricity",
-  water: "billingLineWater",
-  charge: "billingLineCharges",
-  discount: "billingLineDiscounts",
-  penalty: "billingColPenalty",
-};
-
-const money = (minor: bigint, currency: Currency) =>
-  formatMoney(Number(minor) / 10 ** minorDigits[currency], currency);
+type Translate = (key: string) => string;
 
 // The property's payment details today, or null when it has none.
 async function paymentBlock(
@@ -31,7 +15,7 @@ async function paymentBlock(
     Property,
     "bankName" | "accountName" | "accountNumber" | "paymentNote"
   > & { files: PropertyFile[] },
-  t: (key: string) => string,
+  t: Translate,
 ) {
   const [qr] = property.files;
   const lines = [
@@ -52,32 +36,39 @@ async function paymentBlock(
   };
 }
 
-// A stored invoice as a PDF, from its issued snapshot lines. Invoices outside
-// the caller's properties are reported as absent.
+// A stored invoice as a PDF, from the lines and rate saved when it was issued.
 export function getInvoicePdf(id: string) {
   return handleRequest(async () => {
-    if (application.demo) throw new AppError("NOT_FOUND");
-    const propertyIds = await requireScope("invoices:read");
-    const invoice = await prisma.invoice.findFirst({
-      where: {
-        id,
-        contract: { room: { floor: { propertyId: { in: propertyIds } } } },
-      },
-      include: {
-        items: { orderBy: { createdAt: "asc" } },
-        contract: {
+    const invoice = await resolveInvoice(id);
+    const [en, km] = await Promise.all([
+      getTranslations({ locale: "en" }),
+      getTranslations({ locale: "km" }),
+    ]);
+    const label: Translate = (key) => {
+      if (invoice.language === "en") return en(key);
+      if (invoice.language === "km") return km(key);
+      return `${en(key)} / ${km(key)}`;
+    };
+    const saved = application.demo
+      ? null
+      : await prisma.invoice.findUnique({
+          where: { id },
           select: {
-            room: {
+            contract: {
               select: {
-                floor: {
+                room: {
                   select: {
-                    property: {
+                    floor: {
                       select: {
-                        bankName: true,
-                        accountName: true,
-                        accountNumber: true,
-                        paymentNote: true,
-                        files: { where: { kind: "payment_qr" }, take: 1 },
+                        property: {
+                          select: {
+                            bankName: true,
+                            accountName: true,
+                            accountNumber: true,
+                            paymentNote: true,
+                            files: { where: { kind: "payment_qr" }, take: 1 },
+                          },
+                        },
                       },
                     },
                   },
@@ -85,32 +76,12 @@ export function getInvoicePdf(id: string) {
               },
             },
           },
-        },
-      },
-    });
-    if (!invoice) throw new AppError("NOT_FOUND");
-    const t = await getTranslations();
-    const snapshot = (invoice.snapshot ?? {}) as Record<string, unknown>;
-    const text = (key: string) => String(snapshot[key] ?? "");
-    const lines = [
-      `${t("billingColInvoice")} ${invoice.number}`,
-      `${t("billingColTenant")} — ${text("tenant")}`,
-      `${t("billingColRoom")} — ${text("property")} · ${text("room")}`,
-      `${t("billingColDue")} — ${formatDayMonthYear(invoice.dueDate)}`,
-      ...invoice.items.map(
-        (item) =>
-          `${t(lineKeys[item.kind] ?? "billingLineCharges")} — ${money(item.amountMinor, invoice.currency)}`,
-      ),
-    ];
-    if (invoice.exchangeRate)
-      lines.push(
-        t("billingExchangeRate", { rate: invoice.exchangeRate.toString() }),
-      );
-    lines.push(
-      `${t("billingLineTotal")} — ${money(invoice.totalMinor, invoice.currency)}`,
+        });
+    const property = saved?.contract.room.floor.property;
+    const pdf = await invoicePdf(
+      invoice,
+      property ? await paymentBlock(property, label) : null,
     );
-    const { property } = invoice.contract.room.floor;
-    const pdf = await renderLines(lines, await paymentBlock(property, t));
     return new Response(pdf, {
       headers: {
         "Content-Type": "application/pdf",

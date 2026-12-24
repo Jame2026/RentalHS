@@ -3,13 +3,21 @@ import { hashPassword } from "../../auth/password";
 import { digest, lockUser, revokeAll, secret, throttle } from "./security";
 import { AppError } from "../../errors/app-error";
 import { recoveryDelivery } from "../../integrations/email/recovery";
+import { mailSender } from "../../integrations/email/smtp";
+import { logger } from "../../lib/logger";
+import { deliverLink } from "../users/user.mail";
 
-export async function requestRecovery(email: string) {
-  const deliver = recoveryDelivery();
-  if (!deliver || !(await throttle("recovery", email, 3, 900))) return;
+// Sends through the recovery service when one is set, otherwise over SMTP.
+export async function requestRecovery(email: string, locale: string) {
+  const service = recoveryDelivery();
+  if (!service && !mailSender()) {
+    logger.error("Password reset email not sent", Error("SMTP is not set up"));
+    return;
+  }
+  if (!(await throttle("recovery", email, 3, 900))) return;
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { id: true },
+    select: { id: true, name: true },
   });
   if (!user) return;
   const token = secret();
@@ -36,7 +44,18 @@ export async function requestRecovery(email: string) {
   });
   if (!issued) return;
   try {
-    await deliver(email, token, expires);
+    if (service) await service(email, token, expires);
+    else {
+      const { sent } = await deliverLink({
+        kind: "forgot",
+        to: email,
+        name: user.name ?? "",
+        token,
+        expires,
+        locale,
+      });
+      if (sent !== "email") throw Error("Recovery email failed");
+    }
   } catch (error) {
     await prisma.verificationToken.deleteMany({ where: { token: hash } });
     throw error;

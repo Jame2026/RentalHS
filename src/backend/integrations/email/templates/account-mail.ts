@@ -1,7 +1,8 @@
 import { systemName } from "@/shared/constants/brand";
 import { formatDateTime } from "@/shared/utils/date";
 
-export type AccountMailKind = "invite" | "signup" | "email" | "reset";
+export type AccountMailKind =
+  "invite" | "signup" | "email" | "reset" | "forgot";
 
 type Content = { name: string; link: string; expires: Date };
 
@@ -30,6 +31,12 @@ const templates: Record<
     subject: `Reset your ${systemName} password / កំណត់ពាក្យសម្ងាត់ ${systemName} ឡើងវិញ`,
     en: `Hello ${name},\n\nAn administrator sent you a link to set a new password. If you did not expect it, you can ignore this email.`,
     km: `សួស្តី ${name}\n\nអ្នកគ្រប់គ្រងបានផ្ញើតំណសម្រាប់កំណត់ពាក្យសម្ងាត់ថ្មី។ បើអ្នកមិនបានរំពឹងទុក សូមមិនអើពើអ៊ីមែលនេះ។`,
+  }),
+  // Asked for on the Forgot password page.
+  forgot: ({ name }) => ({
+    subject: `Reset your ${systemName} password / កំណត់ពាក្យសម្ងាត់ ${systemName} ឡើងវិញ`,
+    en: `Hello ${name},\n\nWe received a request to reset your password. Open the link below to set a new one. If you did not ask for this, ignore this email and your password stays the same.`,
+    km: `សួស្តី ${name}\n\nយើងបានទទួលសំណើកំណត់ពាក្យសម្ងាត់របស់អ្នកឡើងវិញ។ សូមបើកតំណខាងក្រោម ដើម្បីកំណត់ពាក្យសម្ងាត់ថ្មី។ បើអ្នកមិនបានស្នើ សូមមិនអើពើអ៊ីមែលនេះ ហើយពាក្យសម្ងាត់របស់អ្នកនៅដដែល។`,
   }),
 };
 

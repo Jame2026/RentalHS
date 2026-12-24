@@ -25,8 +25,14 @@ export const maxPhotoBytes = 2 * 1024 * 1024;
 export const photoTypes = ["image/jpeg", "image/png"];
 
 // Details of the person, the same when registering and when editing.
+export const documentLanguages = ["both", "km", "en"] as const;
 export const personFields = {
   name: tenantName,
+  // The name in Khmer. "name" is the English one.
+  // Left out, the saved values stay.
+  nameKm: z.string().trim().max(80).optional(),
+  // Language of the tenant's invoices.
+  language: z.enum(documentLanguages).optional(),
   phone: optional(phone),
   email: optional(z.email().max(254)),
   gender: z.union([z.literal(""), z.enum(genders)]),

@@ -246,7 +246,7 @@ export async function getInvoicePreview(
   return {
     period,
     contract: input
-      ? toBillableContract(input, calculateContract(input, context))
+      ? toBillableContract(input, calculateContract(input, context), context.exchangeRate)
       : null,
     sample: false,
   };

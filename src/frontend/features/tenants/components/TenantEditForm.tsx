@@ -52,6 +52,8 @@ export function TenantEditForm({
       resolver: zodResolver(tenantProfileSchema),
       defaultValues: {
         name: row.tenant,
+        nameKm: profile?.nameKm ?? "",
+        language: profile?.language ?? "both",
         phone: profile?.phone ?? "",
         email: profile?.email ?? "",
         birthDate: profile?.birthDate ?? "",

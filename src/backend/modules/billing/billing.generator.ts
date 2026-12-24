@@ -121,9 +121,8 @@ export async function createInvoice(
     number: string;
   },
 ) {
-  const converted = lines.some(
-    (line) => line.sourceCurrency !== contract.currency,
-  );
+  // Kept on every invoice, so its totals in both currencies never change.
+  const rate = contract.exchangeRate ?? context.exchangeRate;
   const invoice = await tx.invoice.create({
     data: {
       contractId: contract.id,
@@ -135,13 +134,11 @@ export async function createInvoice(
       currency: contract.currency,
       totalMinor,
       status: "issued",
-      exchangeRate: converted ? context.exchangeRate?.rate : null,
-      exchangeRateDate:
-        converted && context.exchangeRate
-          ? asDate(context.exchangeRate.date)
-          : null,
+      exchangeRate: rate?.rate ?? null,
+      exchangeRateDate: rate ? asDate(rate.date) : null,
       snapshot: {
         tenant: contract.tenant,
+        ...(contract.tenantKm ? { tenantKm: contract.tenantKm } : {}),
         room: contract.room,
         property: contract.property,
         reference: contract.reference,

@@ -20,6 +20,7 @@ export async function getAccountProfile(
       select: {
         name: true,
         email: true,
+        locale: true,
         roles: { select: { role: { select: { code: true } } } },
       },
     }),
@@ -47,6 +48,7 @@ export async function getAccountProfile(
     roleKey,
     workspace: !!admin || !!organization || memberships.size > 0,
     demo: false,
+    locale: user?.locale === "en" || user?.locale === "km" ? user.locale : null,
   };
 }
 
@@ -57,6 +59,7 @@ export const demoProfile: AccountProfile = {
   roleKey: "roleOwner",
   workspace: true,
   demo: true,
+  locale: null,
 };
 
 // No notification module exists yet, so only the demo shows sample notices.

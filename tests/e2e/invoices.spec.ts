@@ -21,7 +21,7 @@ test("Khmer fonts, theme switching and invoice download", async ({ page }) => {
 
   expect(weights).toEqual(["400", "600"]);
   const download = page.waitForEvent("download");
-  await page.getByText("PDF").first().click();
+  await page.getByRole("link", { name: /^PDF/ }).first().click();
   const file = await download;
   expect(await file.failure()).toBeNull();
   const bytes = await readFile(await file.path());

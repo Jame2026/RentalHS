@@ -14,15 +14,17 @@ export function RoomStatusBadge({
   const t = useTranslations();
   return (
     <span className="grid justify-items-start gap-1">
-      {status === "occupied" ? (
-        <Badge className="border-0 bg-tint-info font-semibold text-info-text">
-          {t(status)}
-        </Badge>
-      ) : (
-        <Badge tone={status === "available" ? "success" : "neutral"}>
-          {t(status)}
-        </Badge>
-      )}
+      <Badge
+        tone={
+          status === "occupied"
+            ? "occupied"
+            : status === "available"
+              ? "success"
+              : "neutral"
+        }
+      >
+        {t(status)}
+      </Badge>
       {movesIn && (
         <span className="text-xs whitespace-nowrap text-secondary-text khmer-safe">
           {t("roomMovesIn", { date: formatLedgerDate(movesIn) })}

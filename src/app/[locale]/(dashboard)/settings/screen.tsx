@@ -6,6 +6,7 @@ import {
   BuildingOutlineIcon,
   BuildingStorefrontIcon,
   ArchiveBoxIcon,
+  DocumentCurrencyDollarIcon,
   HashtagIcon,
   PaintBrushIcon,
 } from "@/frontend/lib/icons";
@@ -40,6 +41,13 @@ const cards = [
     hint: "numHint",
   },
   {
+    id: "exchange-rate-settings",
+    path: "exchange-rate",
+    icon: DocumentCurrencyDollarIcon,
+    title: "fxTitle",
+    hint: "fxHint",
+  },
+  {
     id: "login-page-settings",
     path: "login-page",
     icon: PaintBrushIcon,
@@ -59,16 +67,18 @@ const mayOpen = (path: string) =>
   );
 
 export default async function Settings() {
-  const [locale, t, loginPage, numbering] = await Promise.all([
+  const [locale, t, loginPage, numbering, rate] = await Promise.all([
     getLocale(),
     getTranslations(),
     mayOpen("login-page/settings"),
     mayOpen("document-numbers"),
+    mayOpen("exchange-rate"),
   ]);
   const visible = cards.filter(
     ({ path }) =>
       (path !== "login-page" || loginPage) &&
-      (path !== "numbering" || numbering),
+      (path !== "numbering" || numbering) &&
+      (path !== "exchange-rate" || rate),
   );
   return (
     <div className="grid gap-5">

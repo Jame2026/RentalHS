@@ -20,7 +20,7 @@ Include account recovery, audit history, exports and tested restoration. Later r
 
 Run the Next.js App Router frontend and Express 5 API as separate Node.js processes in one TypeScript repository. Server Components load private data over HTTP from Express. Browser requests use same-origin API paths. Express handles authentication, business rules and PostgreSQL access through Prisma.
 
-Use strict TypeScript, pnpm, React, Auth.js, next-intl, Zod, React Hook Form, TanStack Query for interactive data, Recharts, Pino, Vitest and Playwright. Build with Tailwind CSS, daisyUI and Heroicons. Use Kantumruy Pro for Khmer and Aptos Regular and SemiBold for English.
+Use strict TypeScript, pnpm, React, Auth.js, next-intl, Zod, React Hook Form, TanStack Query for interactive data, Recharts, Pino, Vitest and Playwright. Build with Tailwind CSS, daisyUI and Heroicons. Use Kantumruy Pro for Khmer and Inter Regular and SemiBold for English.
 
 ## Decisions before live billing
 

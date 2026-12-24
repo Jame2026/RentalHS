@@ -1,8 +1,13 @@
-import type { genders } from "../schemas/tenant-registration.schema.ts";
+import type {
+  documentLanguages,
+  genders,
+} from "../schemas/tenant-registration.schema.ts";
 
 export type TenantPerson = {
   tenantId: string;
   name: string;
+  nameKm: string;
+  language: (typeof documentLanguages)[number];
   phone: string;
   email: string;
   gender: "" | (typeof genders)[number];
@@ -23,5 +28,5 @@ export type TenantProfile = TenantPerson & {
 // A tenant saved without a room.
 export type UnassignedTenant = Pick<
   TenantPerson,
-  "tenantId" | "name" | "phone" | "hasPhoto"
+  "tenantId" | "name" | "nameKm" | "phone" | "hasPhoto"
 >;

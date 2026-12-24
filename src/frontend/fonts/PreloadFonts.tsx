@@ -4,7 +4,7 @@
 // root fonts are already loaded and React cannot execute an inserted script.
 const preload = `if (document.fonts) {
   for (const face of document.fonts) {
-    if (face.family.includes("Kantumruy Pro") || face.family.includes("RentalAptos")) {
+    if (face.family.includes("Kantumruy Pro") || face.family.includes("Inter")) {
       face.load().catch(() => {});
     }
   }

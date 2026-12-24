@@ -201,7 +201,7 @@ export function calculateContract(
   { period, exchangeRate, policy }: CalculationContext,
 ): Calculation {
   const issues = new Set<BillingIssue>();
-  const rate = exchangeRate?.rate ?? null;
+  const rate = (contract.exchangeRate ?? exchangeRate)?.rate ?? null;
   const { currency } = contract;
   const lines: Line[] = [];
   if (!contract.tenant) issues.add("noTenant");

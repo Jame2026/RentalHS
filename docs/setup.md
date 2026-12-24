@@ -61,7 +61,7 @@ The PostgreSQL login is separate from application accounts. The seed leaves the 
 
 To set the owner's sign-in details locally without mail delivery, stop `pnpm dev`, run `pnpm db:generate` and `pnpm db:migrate`, then run `pnpm owner:setup --email <address> --phone <number>` in an interactive terminal. It asks for the password and a confirmation without echoing either. It stores the email as verified, keeps the phone as text and grants the super administrator role. It also ends existing owner sessions and reset links. Set DEMO_MODE=false before signing in.
 
-Set AUTH_URL to the exact application origin. Configure RECOVERY_DELIVERY_URL with a trusted HTTPS mail service and RECOVERY_DELIVERY_SECRET with its bearer secret. The service receives a JSON POST containing `email`, `token` and `expires`. Send a link to `/en/reset-password#token=<token>` or `/km/reset-password#token=<token>` on the application origin. Keep the token out of logs. Links expire after 15 minutes. Without delivery configuration the request still returns 202 and sends nothing.
+Set AUTH_URL to the exact application origin. Forgot password emails its link through the SMTP settings under [Files and email](#files-and-email). To use a mail service instead, configure RECOVERY_DELIVERY_URL with a trusted HTTPS mail service and RECOVERY_DELIVERY_SECRET with its bearer secret. The service receives a JSON POST containing `email`, `token` and `expires`. Send a link to `/en/reset-password#token=<token>` or `/km/reset-password#token=<token>` on the application origin. Keep the token out of logs. Links expire after 15 minutes. Without either configuration the request still returns 202, sends nothing and logs an error.
 
 ## Files and email
 

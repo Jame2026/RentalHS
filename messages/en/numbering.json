@@ -23,5 +23,18 @@
   "numSaveError": "The numbering could not be saved. Try again.",
   "numLoadError": "The numbering could not be loaded. Try again.",
   "numForbidden": "Only the business owner can change document numbering.",
-  "numDemo": "This is sample data. Changes cannot be saved."
+  "numDemo": "This is sample data. Changes cannot be saved.",
+  "fxTitle": "Exchange rate",
+  "fxHint": "Riel for one US dollar, used on new invoices.",
+  "fxNote": "Each invoice keeps the rate it was issued with. A change here never alters old invoices.",
+  "fxRate": "Riel for $1",
+  "fxFrom": "Starts on",
+  "fxCurrent": "Rate today",
+  "fxNone": "Not set",
+  "fxHistory": "Earlier rates",
+  "fxBad": "Enter a rate between 1,000 and 10,000.",
+  "fxSave": "Save rate",
+  "fxSaved": "Exchange rate saved.",
+  "fxError": "The rate could not be saved. Try again.",
+  "fxDemo": "Demo mode: the rate cannot be changed."
 }

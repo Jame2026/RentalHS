@@ -382,6 +382,8 @@ export async function recordPaymentIn(
   actorId: string | null,
   propertyIds: readonly string[],
   input: RecordPaymentInput,
+  // What was handed over when it was not the invoice currency.
+  received?: { minor: bigint; currency: Currency; rate: string },
 ): Promise<RecordPaymentResult | null> {
   const amount = parseAmount(input.amount, input.currency);
   const scope = { tenantId: input.tenantId, propertyIds };
@@ -445,6 +447,9 @@ export async function recordPaymentIn(
       notes: input.notes || null,
       requestKey: input.requestKey,
       recordedById: actorId,
+      receivedMinor: received?.minor,
+      receivedCurrency: received?.currency,
+      exchangeRate: received?.rate,
       paidAt: new Date(input.date + "T12:00:00+07:00"),
     },
   });
@@ -479,6 +484,13 @@ export async function recordPaymentIn(
         tenantId: input.tenantId,
         currency: input.currency,
         amountMinor: amount.toString(),
+        ...(received
+          ? {
+              receivedMinor: received.minor.toString(),
+              receivedCurrency: received.currency,
+              exchangeRate: received.rate,
+            }
+          : {}),
         appliedMinor: appliedMinor.toString(),
         advanceMinor: advance.toString(),
         invoices: applied.map((part) => part.id),

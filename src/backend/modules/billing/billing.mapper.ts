@@ -4,9 +4,11 @@ import type {
   BillingTotals,
   MoneyByCurrency,
 } from "@/shared/types/billing.types";
+import { convert } from "./billing.calculator";
 import type {
   Calculation,
   ContractInput,
+  ExchangeRateInput,
   UtilityResult,
 } from "./billing.types";
 
@@ -25,12 +27,21 @@ function utility(result: UtilityResult | null) {
 export function toBillableContract(
   input: ContractInput,
   calc: Calculation,
+  exchangeRate: ExchangeRateInput,
 ): BillableContract {
+  const other = input.currency === "USD" ? "KHR" : "USD";
+  const otherMinor = convert(
+    calc.totalMinor,
+    input.currency,
+    other,
+    (input.exchangeRate ?? exchangeRate)?.rate ?? null,
+  );
   return {
     id: input.id,
     reference: input.reference,
     tenantId: input.tenantId,
     tenant: input.tenant,
+    tenantKm: input.tenantKm,
     propertyId: input.propertyId,
     property: input.property,
     floor: input.floor,
@@ -46,6 +57,10 @@ export function toBillableContract(
     chargesMinor: calc.chargesMinor.toString(),
     discountsMinor: calc.discountsMinor.toString(),
     totalMinor: calc.totalMinor.toString(),
+    otherTotal:
+      otherMinor === null
+        ? null
+        : { currency: other, minor: otherMinor.toString() },
     invoice: input.invoice,
   };
 }

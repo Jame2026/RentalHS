@@ -149,7 +149,7 @@ export function RoomsCard({
                 <td className="khmer-safe">
                   {room.tenant ? (
                     <Link
-                      className={link}
+                      className="rounded hover:text-primary-text hover:underline"
                       href={`/${locale}/tenants/${encodeURIComponent(room.id)}`}
                     >
                       {room.tenant}

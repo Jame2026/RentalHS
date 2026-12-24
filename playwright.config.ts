@@ -21,6 +21,8 @@ function server(port: number, demo: boolean, target: "api" | "e2e") {
       AUTH_GITHUB_SECRET: "test-secret",
       OWNER_GITHUB_ID: "123",
       DATABASE_URL: "postgresql://127.0.0.1:1/test_disabled",
+      // Never the mail server from .env, so no test can send an email.
+      SMTP_HOST: "",
     },
   };
 }

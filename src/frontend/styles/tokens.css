@@ -3,13 +3,14 @@
 @theme {
   /* Large desktop layout from the RHMS spec (1440 px). */
   --breakpoint-wide: 90rem;
-  --color-sidebar: #0f172a;
-  --color-sidebar-hover: #1e293b;
-  --color-sidebar-text: #cbd5e1;
-  --color-sidebar-label: #94a3b8;
+  --color-sidebar: #0b1026;
+  --color-sidebar-hover: #1a2140;
+  --color-sidebar-text: #a9b4cc;
+  --color-sidebar-label: #7f8ba8;
   --color-sidebar-active: #4f46e5;
   --color-payment: #047857;
   --color-payment-hover: #065f46;
+  --color-table-head: #f8fafc;
   --color-secondary-text: #475569;
   --color-muted: #5b6b82;
   /* Readable text for each status, at least 4.5:1 on its tint and on panels. */

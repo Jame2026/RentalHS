@@ -7,7 +7,7 @@ import {
   type Path,
   type UseFormRegister,
 } from "react-hook-form";
-import { genders } from "@/shared/schemas/tenant-registration.schema";
+import { documentLanguages, genders } from "@/shared/schemas/tenant-registration.schema";
 import { localDate } from "@/shared/utils/date";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
@@ -19,6 +19,8 @@ const required = "after:text-error-text after:content-['_*']";
 
 type PersonForm = FieldValues & {
   name: string;
+  nameKm?: string;
+  language?: string;
   phone: string;
   email: string;
   gender: string;
@@ -63,10 +65,32 @@ export function PersonFields<T extends PersonForm, Output>({
               required
               maxLength={80}
               autoComplete="off"
-              placeholder="សុខ ដារ៉ា"
+              placeholder="Sok Dara"
               {...props}
               {...field("name")}
             />
+          )}
+        </FormField>
+        <FormField label={t("regNameKm")}>
+          {(props) => (
+            <Input
+              maxLength={80}
+              autoComplete="off"
+              placeholder="សុខ ដារ៉ា"
+              {...props}
+              {...field("nameKm")}
+            />
+          )}
+        </FormField>
+        <FormField label={t("regLanguage")}>
+          {(props) => (
+            <Select className="w-full" {...props} {...field("language")}>
+              {documentLanguages.map((value) => (
+                <option key={value} value={value}>
+                  {t("regLanguage_" + value)}
+                </option>
+              ))}
+            </Select>
           )}
         </FormField>
         <FormField

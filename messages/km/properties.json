@@ -106,6 +106,7 @@
   "propAdded": "ថ្ងៃបន្ថែម",
   "propDescription": "ការពិពណ៌នា",
   "propRoomSearch": "ស្វែងរកបន្ទប់ ឬអ្នកជួល",
+  "propSearch": "ស្វែងរកអចលនទ្រព្យ",
   "propAllStatuses": "ស្ថានភាពទាំងអស់",
   "propRate": "តម្លៃ",
   "propContractRent": "កិច្ចសន្យា៖ {amount}",
@@ -266,5 +267,7 @@
   "propPh_bankName": "បញ្ចូលឈ្មោះធនាគារ",
   "propPh_accountName": "បញ្ចូលឈ្មោះម្ចាស់គណនី",
   "propPh_accountNumber": "បញ្ចូលលេខគណនី",
-  "propPh_houseRules": "បញ្ចូលបទបញ្ជាផ្ទះ"
+  "propPh_houseRules": "បញ្ចូលបទបញ្ជាផ្ទះ",
+  "propNameKm": "ឈ្មោះជាភាសាខ្មែរ",
+  "propPh_nameKm": "បញ្ចូលឈ្មោះជាភាសាខ្មែរ"
 }

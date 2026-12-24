@@ -33,7 +33,7 @@
   "regFeeRemove": "លុបថ្លៃទី {number}",
   "regMoney": "ប្រាក់ទទួលថ្ងៃនេះ",
   "regMoneyHelp": "កត់ត្រាក្នុងបញ្ជីគណនីអ្នកជួលពេលរក្សាទុក។",
-  "regDeposit": "ប្រាក់កក់ធានា",
+  "regDeposit": "ប្រាក់កក់",
   "regDepositHint": "រក្សាទុកដាច់ពីថ្លៃឈ្នួល។ ទុកទទេប្រសិនបើមិនទាន់ទទួល។",
   "regAdvance": "ប្រាក់បង់មុន",
   "regAdvanceHint": "ក្លាយជាឥណទានសម្រាប់វិក្កយបត្របន្ទាប់ ហើយមានបង្កាន់ដៃ។",
@@ -84,5 +84,10 @@
   "regAssignTitle": "កំណត់បន្ទប់",
   "regAssignSubtitle": "កែព័ត៌មាន ឬជ្រើសរើសបន្ទប់ដើម្បីចាប់ផ្តើមកិច្ចសន្យា។",
   "tenNoRoom": "អ្នកជួលមិនទាន់មានបន្ទប់",
-  "regDepositStandard": "ស្តង់ដារ៖ {months} × ថ្លៃជួល = {amount}។ បញ្ចូលតែប្រាក់ដែលបានទទួល។"
+  "regDepositStandard": "ស្តង់ដារ៖ {months} × ថ្លៃជួល = {amount}។ បញ្ចូលតែប្រាក់ដែលបានទទួល។",
+  "regNameKm": "ឈ្មោះជាភាសាខ្មែរ",
+  "regLanguage": "ភាសាលើវិក្កយបត្រ",
+  "regLanguage_both": "អង់គ្លេស និងខ្មែរ",
+  "regLanguage_km": "ខ្មែរ",
+  "regLanguage_en": "អង់គ្លេស"
 }

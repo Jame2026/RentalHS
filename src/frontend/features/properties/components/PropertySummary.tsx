@@ -31,7 +31,7 @@ function Card({
         <Icon aria-hidden="true" className="size-5" />
       </span>
       <div className="min-w-0">
-        <dt className="caps flex items-center gap-1 text-xs font-semibold text-secondary-text khmer-safe">
+        <dt className="caps flex items-center gap-1 text-[11px] font-semibold text-secondary-text khmer-safe">
           {label}
         </dt>
         <dd>{children}</dd>

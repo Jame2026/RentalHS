@@ -1,7 +1,7 @@
 {
   "billingPageTitle": "បង្កើតវិក្កយបត្រប្រចាំខែ",
   "billingPeriodSubtitle": "រយៈពេលវិក្កយបត្រ៖ {period}",
-  "billingMeterReadings": "អំណាននាឡិកា",
+  "billingMeterReadings": "ការកត់ត្រាលេខកុងទ័រ",
   "billingViewInvoices": "មើលវិក្កយបត្រ {period}",
   "billingOverdueCheck": "ពិនិត្យហួសកំណត់ និងពិន័យ",
   "billingPeriod": "រយៈពេលវិក្កយបត្រ",
@@ -34,7 +34,7 @@
   "billingFilterLabel": "ត្រងកិច្ចសន្យាតាមស្ថានភាពវិក្កយបត្រ",
   "billingFilterAll": "ទាំងអស់",
   "billingFilterUnbilled": "មិនទាន់ចេញ",
-  "billingFilterBilled": "បានចេញ",
+  "billingFilterBilled": "បានចេញវិក្កយបត្រ",
   "billingSelectAll": "ជ្រើសកិច្ចសន្យាដែលអាចចេញបានទាំងអស់",
   "billingSelectContract": "ជ្រើស {name}",
   "billingColTenant": "អ្នកជួល",
@@ -42,7 +42,7 @@
   "billingColRoom": "បន្ទប់",
   "billingColRent": "ថ្លៃជួល",
   "billingColFees": "ថ្លៃសេវាថេរ",
-  "billingColElectricity": "អគ្គិសនី",
+  "billingColElectricity": "ភ្លើង",
   "billingColWater": "ទឹក",
   "billingColCharges": "ថ្លៃបន្ថែម",
   "billingColTotal": "សរុប",
@@ -54,7 +54,7 @@
   "billingColPenalty": "ពិន័យ",
   "billingRoomLabel": "បន្ទប់ {room}",
   "billingStatusUnbilled": "មិនទាន់ចេញ",
-  "billingStatusBilled": "បានចេញ",
+  "billingStatusBilled": "បានចេញវិក្កយបត្រ",
   "billingStatusProcessing": "កំពុងដំណើរការ",
   "billingStatusMissingReadings": "ខ្វះអំណាន",
   "billingStatusIncomplete": "មិនពេញលេញ",
@@ -139,7 +139,7 @@
   "billingPreviewTitle": "មើលវិក្កយបត្រជាមុន",
   "billingLineRent": "ថ្លៃជួលប្រចាំខែ",
   "billingLineFees": "ថ្លៃសេវាថេរ",
-  "billingLineElectricity": "អគ្គិសនី",
+  "billingLineElectricity": "ភ្លើង",
   "billingLineWater": "ទឹក",
   "billingLineCharges": "ថ្លៃបន្ថែម",
   "billingLineDiscounts": "ការបញ្ចុះតម្លៃ",
@@ -180,5 +180,6 @@
   "billingErrorNotFound": "អចលនទ្រព្យនោះមិនអាចប្រើបានសម្រាប់អ្នកទេ។",
   "billingMissingReadingsNote": "កិច្ចសន្យាកំពុងរង់ចាំអំណាននាឡិកា៖ {count}។ មិនអាចចេញវិក្កយបត្របានទេ រហូតដល់បញ្ចូលអំណាន។",
   "billingMissingRate": "អចលនទ្រព្យខ្លះមិនមានតម្លៃសេវាសម្រាប់រយៈពេលនេះ។ សូមបន្ថែមតម្លៃមុនចេញវិក្កយបត្រកិច្ចសន្យាទាំងនោះ។",
-  "billingMissingExchange": "គ្មានអត្រាប្តូរប្រាក់ USD–KHR ដែលបានអនុម័តសម្រាប់រយៈពេលនេះទេ។ កិច្ចសន្យាដែលមានថ្លៃជារូបិយប័ណ្ណផ្សេង នៅតែមិនពេញលេញរហូតដល់មានអត្រា។"
+  "billingMissingExchange": "គ្មានអត្រាប្តូរប្រាក់ USD–KHR ដែលបានអនុម័តសម្រាប់រយៈពេលនេះទេ។ កិច្ចសន្យាដែលមានថ្លៃជារូបិយប័ណ្ណផ្សេង នៅតែមិនពេញលេញរហូតដល់មានអត្រា។",
+  "billingRateToday": "អត្រាប្តូរប្រាក់៖ $1 = {rate}៛"
 }

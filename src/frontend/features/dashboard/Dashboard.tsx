@@ -51,7 +51,7 @@ export default function Dashboard({
   const matches = listed.filter(
     (row) =>
       (status === "all" || status === row.status) &&
-      [row.unit, row.tenant, row.property ?? "", row.type ?? ""].some((s) =>
+      [row.unit, row.tenant, row.tenantKm ?? "", row.property ?? "", row.type ?? ""].some((s) =>
         s.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   );

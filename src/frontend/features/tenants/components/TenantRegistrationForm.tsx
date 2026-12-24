@@ -72,6 +72,8 @@ const startValues = (
   requestKey: crypto.randomUUID(),
   tenantId: tenant?.tenantId ?? "",
   name: tenant?.name ?? "",
+  nameKm: tenant?.nameKm ?? "",
+  language: tenant?.language ?? "both",
   phone: tenant?.phone ?? "",
   email: tenant?.email ?? "",
   gender: tenant?.gender ?? "",

@@ -46,7 +46,7 @@ async function verifyFresh(db, url) {
   assert.equal(await db.property.count(), 1);
   assert.equal(await db.room.count(), 0);
   assert.equal(await db.tenant.count(), 0);
-  assert.equal(await db.rolePermission.count(), 43);
+  assert.equal(await db.rolePermission.count(), 46);
   await ownerMembership(db);
   await verifyAuthentication(db, url);
   await verifyAuthorization(db, url);
@@ -59,7 +59,7 @@ test("PostgreSQL migrations, seed reruns, concurrent assignments and billing rel
     assert.equal(tables.length, 56);
     assert.equal(await db.userRole.count(), 0);
     await ownerMembership(db);
-    assert.equal(await db.rolePermission.count(), 43);
+    assert.equal(await db.rolePermission.count(), 46);
     assert.equal(await db.setting.count(), 3);
     assert.equal(await db.tenant.count(), 2);
     const store = createRentalStore(db);

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { Alert } from "@/frontend/components/ui/Alert";
+import { Badge } from "@/frontend/components/ui/Badge";
 import { Modal } from "@/frontend/components/ui/Modal";
 import { ClockIcon } from "@/frontend/lib/icons";
 import { formatDayMonthYear } from "@/shared/utils/date";
@@ -219,11 +220,9 @@ export function BillingAutomationPanel({
             <dt className="text-secondary-text khmer-safe">{label}</dt>
             <dd className="text-right font-medium">
               {label === t("billingAutomationStatus") ? (
-                <span
-                  className={`badge badge-sm border-0 font-semibold ${data.enabled ? "bg-tint-success text-success-text" : "bg-base-200 text-secondary-text"}`}
-                >
+                <Badge tone={data.enabled ? "success" : "neutral"}>
                   {value}
-                </span>
+                </Badge>
               ) : (
                 value
               )}

@@ -9,10 +9,10 @@ function NavigationIcon({ icon: Icon }: Pick<NavItem, "icon">) {
   return pending ? (
     <span
       aria-hidden="true"
-      className="loading loading-spinner size-5 shrink-0"
+      className="loading loading-spinner size-[18px] shrink-0"
     />
   ) : (
-    <Icon aria-hidden="true" className="size-5 shrink-0" />
+    <Icon aria-hidden="true" className="size-[18px] shrink-0" />
   );
 }
 
@@ -36,7 +36,7 @@ export function SidebarItem({
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
         title={collapsed ? label : undefined}
-        className={`flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+        className={`flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary ${
           collapsed ? "justify-center" : ""
         } ${
           active

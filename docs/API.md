@@ -117,7 +117,12 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | GET | /deposits/contracts, /deposits/{id} | Contracts to choose from, or one deposit with its history and payable invoices |
 | POST | /deposits/{id}/apply, /refund, /forfeit, /void | Settle part of a deposit, or cancel one recorded by mistake. Over the remaining or invoice balance returns 409. An invoice of another contract returns 404 |
 | POST | /deposits/{id}/transactions/{transactionId}/reverse | Undo one settlement in full with a reason |
-| POST | /meters/{id}/readings | Record date, reading and evidence |
+| GET, PUT | /meter-readings | A month's rooms with previous and current numbers, or save several at once. Query: period=YYYY-MM, optional propertyId. Each entry reports its own outcome, such as lower or billed. Needs readings:record; prices also need invoices:read |
+| POST | /meters/{id}/replacement | Close a meter at its final number and start a new one |
+| GET, PUT | /exchange-rate | The organization's riel rate for one dollar and its history, or set it from a date. Owner only |
+| PUT | /viewer/locale | Save the signed-in user's language |
+| GET | /invoices, /invoices/{id} | List invoices (q, period, status, propertyId), or one with lines, readings and payments |
+| POST | /invoices/{id}/payments | Pay in USD, KHR or both at the invoice's saved rate. Over the amount due returns 409. A repeated requestKey returns the first result |
 | GET | /billing/summary, /billing/contracts | Period totals and billable contracts with calculated charges. Query: period=YYYY-MM, optional propertyId |
 | POST | /billing/preview | Calculate statements for chosen contracts without saving |
 | POST | /billing/generate | Issue one regular invoice per contract and month. Each contract sends the previewed expectedTotalMinor; a moved amount is skipped as changed |
@@ -125,7 +130,7 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | POST | /billing/overdue/preview, /billing/overdue/apply | List overdue invoices and apply the approved penalty rule once per invoice and month. Apply returns 409 without an approved rule A property's own late fee is charged once per invoice. The preview returns the rule for each property |
 | GET, PATCH | /billing/automation | Read or change the automation schedule. Changing needs billing:configure |
 | POST | /invoices/{id}/issue | Freeze charges and assign a number (planned; generated invoices are issued directly) |
-| GET | /invoices/{id}/pdf | Download an authorized copy |
+| GET | /invoices/{id}/pdf | Download an authorized copy in the tenant's language |
 | POST | /payments | Record a payment and its allocations |
 | POST | /payments/{id}/reversals | Correct a posted payment with a reason |
 | GET | /receipts/{id}/pdf | Reprint a receipt |

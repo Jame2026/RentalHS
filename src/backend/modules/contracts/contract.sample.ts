@@ -278,7 +278,7 @@ export function sampleInvoicePreview(
   return {
     period,
     contract: covered
-      ? toBillableContract(input, calculateContract(input, context))
+      ? toBillableContract(input, calculateContract(input, context), context.exchangeRate)
       : null,
     sample: true,
   };

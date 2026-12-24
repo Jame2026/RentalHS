@@ -101,6 +101,9 @@ export type PropertyBilling = z.infer<typeof billing>;
 
 const fields = {
   name: text(150, 2),
+  // The name in Khmer. "name" is the English one.
+  // Left out, the saved one stays.
+  nameKm: text(150).optional(),
   type: z.enum(propertyTypes),
   status: z.enum(propertyStatuses),
   floors: typed(/^([1-9]\d?|100)$/),

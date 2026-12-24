@@ -9,6 +9,7 @@ import type {
   BillableContract,
   UtilityCharge,
 } from "@/shared/types/billing.types";
+import { localName } from "@/shared/utils/localized";
 import type { BillingFilter } from "../types/billing.types";
 import { formatMinor, formatUsage } from "../utils/billing-format";
 import { BillingFilterTabs } from "./BillingFilterTabs";
@@ -72,7 +73,7 @@ export function BillableContractsTable({
       all.current.indeterminate = chosen > 0 && chosen < eligible.length;
   }, [chosen, eligible.length]);
   const head =
-    "caps bg-base-200 px-3 py-3 text-left text-xs font-semibold text-secondary-text khmer-safe";
+    "caps bg-table-head px-3 py-3 text-left text-xs font-semibold text-secondary-text khmer-safe";
   const money = "px-3 py-3 text-right tabular-nums whitespace-nowrap";
   const sticky = "sticky z-[1] bg-base-100 group-hover:bg-base-200";
   return (
@@ -180,7 +181,7 @@ export function BillableContractsTable({
                           href={`/${locale}/tenants/${row.roomId}`}
                           className="font-medium text-primary-text hover:underline khmer-safe"
                         >
-                          {row.tenant || "—"}
+                          {localName(row.tenant, row.tenantKm, locale) || "—"}
                         </Link>
                         <span className="block text-xs text-secondary-text">
                           {row.reference}
@@ -224,6 +225,14 @@ export function BillableContractsTable({
                       </td>
                       <td className={`${cell} ${money} font-semibold`}>
                         {formatMinor(row.totalMinor, row.currency)}
+                        {row.otherTotal && (
+                          <span className="block text-xs font-normal text-secondary-text">
+                            {formatMinor(
+                              row.otherTotal.minor,
+                              row.otherTotal.currency,
+                            )}
+                          </span>
+                        )}
                       </td>
                       <td className={`${cell} px-2 py-3 text-right`}>
                         <Dropdown

@@ -45,6 +45,7 @@ const empty: PropertyProfile = {
   commune: "",
   district: "",
   province: "",
+  nameKm: "",
   postalCode: "",
   country: "Cambodia",
   latitude: "",
@@ -346,6 +347,7 @@ export function PropertyForm({
             required: true,
             maxLength: 150,
           })}
+          {text("nameKm", t("propNameKm"), { maxLength: 150 })}
           {choice(
             "type",
             mustFill("propType"),

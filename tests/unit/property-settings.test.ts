@@ -20,8 +20,8 @@ const original = propertyInput({
     electricityRate: "0.1234",
   }),
 });
-test("42 keys and 15 required fields, nested flags and exact text", async () => {
-  expect(settingsFields).toHaveLength(42);
+test("43 keys and 15 required fields, nested flags and exact text", async () => {
+  expect(settingsFields).toHaveLength(43);
   expect(settingsFields.filter((f) => f.required)).toHaveLength(15);
   const book = await propertyWorkbook(original);
   const sheet = book.getWorksheet("Lists")!;
@@ -83,10 +83,16 @@ test("read relocated mapping references and collect errors", async () => {
 test("updates preserve unrelated terms and check nonnegative rates and time", () => {
   const profile = propertyInput({
     ...original,
+    nameKm: "អគារ",
     description: "keep",
     billing: propertyBilling({ paymentNote: "keep" }),
   });
   const v = settingsValues(profile);
+  // An older workbook has no Khmer name, so the saved one is kept.
+  const older = { ...v };
+  delete older.nameKm;
+  expect(validateSettings(older, profile).data?.nameKm).toBe("អគារ");
+  expect(validateSettings({ ...v, nameKm: "" }, profile).data?.nameKm).toBe("");
   expect(validateSettings(v, profile).data).toEqual({
     ...profile,
     amenities: ["parking", "wifi"],

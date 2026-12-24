@@ -58,7 +58,8 @@ function mapping(book: ExcelJS.Workbook) {
     refs.set(key, { cell, row });
   });
   for (const { key } of settingsFields)
-    if (!refs.has(key))
+    // Workbooks made before Khmer names have no cell for one.
+    if (!refs.has(key) && key !== "nameKm")
       errors.push({ key, cell: "", row: 0, message: "Missing mapping" });
   return { form, refs, errors };
 }
@@ -70,7 +71,9 @@ export async function propertyWorkbook(profile?: PropertyInput) {
   if (profile) {
     const values = settingsValues(profile);
     for (const { key, choices } of settingsFields) {
-      const cell = form.getCell(refs.get(key)!.cell);
+      const ref = refs.get(key);
+      if (!ref) continue;
+      const cell = form.getCell(ref.cell);
       const value = values[key];
       cell.value = value ? (choices ? displayOption(value) : value) : null;
     }

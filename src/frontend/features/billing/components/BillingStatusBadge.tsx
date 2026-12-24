@@ -1,5 +1,6 @@
 "use client";
 import { useTranslations } from "next-intl";
+import { pill } from "@/frontend/components/ui/Badge";
 import type { DisplayStatus } from "../types/billing.types";
 
 // Colors from the billing specification, with dark text for contrast.
@@ -31,7 +32,7 @@ export function BillingStatusBadge({ status }: { status: DisplayStatus }) {
   const style = styles[status];
   return (
     <span
-      className={`badge badge-sm h-auto min-h-5 whitespace-nowrap border-0 font-semibold ${style.className}`}
+      className={`${pill} h-auto min-h-5 whitespace-nowrap ${style.className}`}
     >
       {status === "processing" && (
         <span aria-hidden="true" className="loading loading-spinner size-3" />

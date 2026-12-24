@@ -75,7 +75,7 @@ function contractSelect(start: Date, end: Date) {
     tenants: {
       orderBy: [{ isPrimary: "desc" }, { tenantId: "asc" }],
       take: 1,
-      select: { tenant: { select: { id: true, name: true } } },
+      select: { tenant: { select: { id: true, name: true, nameKm: true } } },
     },
     room: {
       select: {
@@ -86,7 +86,14 @@ function contractSelect(start: Date, end: Date) {
           select: {
             number: true,
             name: true,
-            property: { select: { id: true, name: true, ...billingDefaults } },
+            property: {
+              select: {
+                id: true,
+                name: true,
+                organizationId: true,
+                ...billingDefaults,
+              },
+            },
           },
         },
         meters: {
@@ -96,17 +103,23 @@ function contractSelect(start: Date, end: Date) {
               { OR: [{ removedOn: null }, { removedOn: { gte: start } }] },
             ],
           },
-          orderBy: { serial: "asc" },
+          // A replaced meter comes before the one that followed it.
+          orderBy: [
+            { installedOn: { sort: "asc", nulls: "first" } },
+            { serial: "asc" },
+          ],
           select: {
             id: true,
             serial: true,
             utility: true,
-            // The latest two readings up to the period end: the current one
-            // must fall inside the period, the other is its predecessor.
+            installedOn: true,
+            removedOn: true,
+            // Enough to reach past the period's own readings to the one the
+            // usage starts from.
             readings: {
               where: { readingDate: { lte: end } },
               orderBy: { readingDate: "desc" },
-              take: 2,
+              take: 40,
               select: { readingDate: true, value: true },
             },
           },
@@ -174,24 +187,37 @@ function meterInput(
   meter: {
     id: string;
     serial: string;
+    installedOn: Date | null;
+    removedOn: Date | null;
     readings: { readingDate: Date; value: Prisma.Decimal }[];
   },
   start: Date,
   leaseStart: Date | null,
 ): MeterInput {
-  const [latest, before] = meter.readings;
-  // The reading taken on the move-in day opens the lease. Alone it shows no
-  // usage by this tenant, so the period still needs a later reading.
-  const opening =
-    !!leaseStart && latest?.readingDate.getTime() === leaseStart.getTime();
-  const current =
-    latest && latest.readingDate >= start && !opening ? latest : null;
-  const previous = current ? before : latest;
+  const [latest] = meter.readings;
+  // A reading on the move-in day opens the lease, and one on the day a meter
+  // is installed opens the meter. Alone it shows no usage by this tenant, so
+  // the period still needs a later reading.
+  const from = Math.max(
+    leaseStart?.getTime() ?? 0,
+    meter.installedOn?.getTime() ?? 0,
+  );
+  const opens = (row: { readingDate: Date }) =>
+    row.readingDate < start || row.readingDate.getTime() <= from;
+  // Replaced on the day it was opened: nothing was used on it.
+  const closing =
+    !!meter.removedOn &&
+    latest?.readingDate.getTime() === meter.removedOn.getTime();
+  const current = latest && (closing || !opens(latest)) ? latest : null;
+  // Usage starts at the last reading before the period or the opening one, so
+  // extra readings during the month never hide part of it.
+  const previous = meter.readings.find(opens);
   return {
     meterId: meter.id,
     serial: meter.serial,
     current: current ? current.value.toString() : null,
-    previous: current && previous ? previous.value.toString() : null,
+    previous: previous ? previous.value.toString() : null,
+    ...(meter.removedOn ? { removed: true } : {}),
   };
 }
 
@@ -216,6 +242,11 @@ export async function loadContracts(
   const rates = await loadRates(
     db,
     [...new Set(rows.map((row) => row.room.floor.property.id))],
+    end,
+  );
+  const exchangeRates = await loadOwnRates(
+    db,
+    [...new Set(rows.map((row) => row.room.floor.property.organizationId))],
     end,
   );
   return rows.map((row) => {
@@ -243,7 +274,14 @@ export async function loadContracts(
         leaves || (kind === "water" && (fixedWater || flat !== "metered"))
           ? []
           : room.meters
-              .filter((meter) => meter.utility === kind)
+              .filter(
+                (meter) =>
+                  meter.utility === kind &&
+                  // Replaced before this tenant moved in.
+                  (enters ||
+                    !meter.removedOn ||
+                    meter.removedOn > row.startDate),
+              )
               .map((meter) =>
                 meterInput(meter, start, enters ? null : row.startDate),
               ),
@@ -261,6 +299,7 @@ export async function loadContracts(
       reference: row.number,
       tenantId: tenant?.id ?? "",
       tenant: tenant?.name ?? "",
+      tenantKm: tenant?.nameKm ?? "",
       propertyId: property.id,
       property: property.name,
       floor: room.floor.name ?? String(room.floor.number),
@@ -284,6 +323,7 @@ export async function loadContracts(
       water: utility("water"),
       invoice,
       dueDay: row.dueDay ?? property.dueDay,
+      exchangeRate: exchangeRates.get(property.organizationId),
       changeover: leaves || enters,
     };
   });
@@ -345,14 +385,42 @@ export async function loadRates(db: Db, propertyIds: string[], end: Date) {
   return rates;
 }
 
-// KHR per USD effective on or before the period end.
+const usdToKhr = (end: Date) =>
+  ({
+    base: "USD",
+    quote: "KHR",
+    effectiveDate: { lte: end },
+  }) as const;
+
+// The rate each business set for itself, in force on the given day.
+export async function loadOwnRates(
+  db: Db,
+  organizationIds: string[],
+  end: Date,
+) {
+  const rates = new Map<string, NonNullable<ExchangeRateInput>>();
+  if (!organizationIds.length) return rates;
+  const rows = await db.exchangeRate.findMany({
+    where: { ...usdToKhr(end), organizationId: { in: organizationIds } },
+    orderBy: { effectiveDate: "desc" },
+  });
+  for (const row of rows)
+    if (row.organizationId && !rates.has(row.organizationId))
+      rates.set(row.organizationId, {
+        rate: row.rate.toString(),
+        date: dayOf(row.effectiveDate),
+      });
+  return rates;
+}
+
+// The default KHR per USD on the period end, for businesses without their own.
 export async function loadExchangeRate(
   db: Db,
   period: string,
 ): Promise<ExchangeRateInput> {
   const { end } = periodDates(period);
   const row = await db.exchangeRate.findFirst({
-    where: { base: "USD", quote: "KHR", effectiveDate: { lte: end } },
+    where: { ...usdToKhr(end), organizationId: null },
     orderBy: { effectiveDate: "desc" },
   });
   return row
@@ -446,6 +514,7 @@ export async function loadOverdueInvoices(
       currency: true,
       dueDate: true,
       totalMinor: true,
+      exchangeRate: true,
       items: { where: { kind: "penalty" }, select: { sourceKey: true } },
       allocations: {
         where: { payment: { status: "paid" } },

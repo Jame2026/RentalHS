@@ -8,7 +8,6 @@ import {
   formatLedgerMoney,
 } from "@/shared/utils/ledger-text";
 import { localDate } from "@/shared/utils/date";
-import { aptosStyles } from "@/frontend/fonts/aptos";
 import { csvField, decimalString, safeCell } from "./tenant-ledger.calculator";
 import type { LedgerStatement } from "./tenant-ledger.types";
 
@@ -79,14 +78,22 @@ export const escapeHtml = (value: string) =>
     .replaceAll("'", "&#39;");
 
 export async function fontCss(locale: Locale) {
+  const bold = await readFile(
+    "src/frontend/fonts/kantumruy-pro/KantumruyPro-SemiBold.woff2",
+    "base64",
+  );
   const khmer = await readFile(
     "src/frontend/fonts/kantumruy-pro/KantumruyPro-Regular.woff2",
     "base64",
   );
+  const inter = await readFile(
+    "src/frontend/fonts/inter/Inter-Latin.woff2",
+    "base64",
+  );
   const family =
-    locale === "km" ? "Khmer, RentalAptos, Arial" : "RentalAptos, Arial, Khmer";
+    locale === "km" ? "Khmer, Inter, Arial" : "Inter, Arial, Khmer";
   return {
-    faces: `@font-face{font-family:Khmer;src:url(data:font/woff2;base64,${khmer})}${await aptosStyles(true)}`,
+    faces: `@font-face{font-family:Inter;font-weight:100 900;src:url(data:font/woff2;base64,${inter})}@font-face{font-family:Khmer;font-weight:600;src:url(data:font/woff2;base64,${bold})}@font-face{font-family:Khmer;font-weight:400;src:url(data:font/woff2;base64,${khmer})}`,
     family,
   };
 }

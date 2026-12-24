@@ -1,7 +1,6 @@
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { cookies } from "next/headers";
-import { aptosStyles } from "@/frontend/fonts/aptos";
 import { PreloadFonts } from "@/frontend/fonts/PreloadFonts";
 import "@/frontend/styles/globals.css";
 import { systemName } from "@/shared/constants/brand";
@@ -18,7 +17,6 @@ export default async function Layout({
   return (
     <html lang={await getLocale()} data-theme={dark ? "dark" : "light"}>
       <head>
-        <style>{await aptosStyles()}</style>
         <PreloadFonts />
       </head>
       {/* Browser extensions add attributes to <body> before hydration. This

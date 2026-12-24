@@ -32,7 +32,7 @@ export const roomSelect = {
       tenants: {
         orderBy: [{ isPrimary: "desc" }, { tenantId: "asc" }],
         take: 1,
-        select: { tenant: { select: { name: true } } },
+        select: { tenant: { select: { name: true, nameKm: true } } },
       },
     },
   },
@@ -68,6 +68,7 @@ export function toRoomRow(
         ? { minor: agreed, currency: current.currency }
         : null,
     tenant: current?.tenants[0]?.tenant.name ?? "",
+    tenantKm: current?.tenants[0]?.tenant.nameKm ?? "",
     status,
     movesIn: movesInOn(contractStart, today),
   };

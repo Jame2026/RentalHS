@@ -20,6 +20,7 @@ export type PropertyRow = RoomSummary & {
   id: string;
   code: string;
   name: string;
+  nameKm?: string;
   type: PropertyType;
   status: PropertyStatus;
   // On one line.
@@ -44,6 +45,7 @@ export type RoomRow = {
   contractRent: { minor: string; currency: Currency } | null;
   // The tenant living there today, or an empty string.
   tenant: string;
+  tenantKm?: string;
   status: RoomStatus;
   movesIn: string | null;
 };

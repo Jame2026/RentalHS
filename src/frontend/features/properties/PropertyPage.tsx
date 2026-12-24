@@ -127,7 +127,7 @@ export function PropertyPage({
                 className={
                   archived
                     ? "border-base-300 bg-base-100"
-                    : "border-error bg-base-100 text-error-text"
+                    : "border-error/40 bg-base-100 text-error-text"
                 }
                 onClick={() => open("archive")}
               >
@@ -154,7 +154,7 @@ export function PropertyPage({
       {property.sample && <Alert tone="info">{t("propSample")}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       <PropertySummary property={property} />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <section aria-labelledby="property-details" className="panel min-w-0">
           <div className="flex items-center justify-between gap-3 border-b border-base-300 p-4 sm:px-5">
             <h2 id="property-details" className="text-lg khmer-safe">

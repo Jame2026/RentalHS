@@ -58,15 +58,18 @@ const keep = (rows, change = {}) =>
 const last = (number) => Number(number.split("-").at(-1));
 
 test("each organization numbers its own records", { timeout: 180000 }, () =>
-  withTestDatabase(async (_db, url) => {
-    const { PrismaClient } = await import("@prisma/client");
-    const db = new PrismaClient({ datasourceUrl: url });
-    try {
-      await run(db);
-    } finally {
-      await db.$disconnect();
-    }
-  }),
+  withTestDatabase(
+    async (_db, url) => {
+      const { PrismaClient } = await import("@prisma/client");
+      const db = new PrismaClient({ datasourceUrl: url });
+      try {
+        await run(db);
+      } finally {
+        await db.$disconnect();
+      }
+    },
+    async () => {},
+  ),
 );
 
 async function run(db) {

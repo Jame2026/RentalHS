@@ -85,6 +85,14 @@ export function BillingPreviewModal({
                   <dt>{t("billingLineTotal")}</dt>
                   <dd className="tabular-nums">
                     {formatMinor(row.totalMinor, row.currency)}
+                    {row.otherTotal && (
+                      <span className="block text-xs font-normal text-secondary-text">
+                        {formatMinor(
+                          row.otherTotal.minor,
+                          row.otherTotal.currency,
+                        )}
+                      </span>
+                    )}
                   </dd>
                 </div>
               </dl>

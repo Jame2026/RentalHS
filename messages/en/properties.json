@@ -106,6 +106,7 @@
   "propAdded": "Added",
   "propDescription": "Description",
   "propRoomSearch": "Search room or tenant",
+  "propSearch": "Search properties",
   "propAllStatuses": "All statuses",
   "propRate": "Rate",
   "propContractRent": "Contract: {amount}",
@@ -266,5 +267,7 @@
   "propPh_bankName": "Enter bank name",
   "propPh_accountName": "Enter account holder name",
   "propPh_accountNumber": "Enter account number",
-  "propPh_houseRules": "Enter house rules"
+  "propPh_houseRules": "Enter house rules",
+  "propNameKm": "Name in Khmer",
+  "propPh_nameKm": "Enter the Khmer name"
 }

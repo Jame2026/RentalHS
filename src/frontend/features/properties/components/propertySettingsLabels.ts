@@ -16,6 +16,7 @@ export const placeholderKeys: Record<string, string> = {
   ...Object.fromEntries(
     [
       "name",
+      "nameKm",
       "floors",
       "address",
       "district",

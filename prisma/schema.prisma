@@ -143,6 +143,8 @@ model User {
   pendingEmail      String?              @map("pending_email")
   photoKey          String?              @map("photo_key")
   photoType         String?              @map("photo_type")
+  // "en" or "km", or null until the user picks one.
+  locale            String?
   accounts          Account[]
   sessions          Session[]
   roles             UserRole[]
@@ -327,6 +329,7 @@ model Organization {
   invoices   Invoice[]
   payments   Payment[]
   receipts   Receipt[]
+  exchangeRates ExchangeRate[]
   createdAt  DateTime             @default(now()) @map("created_at")
   updatedAt  DateTime             @default(now()) @updatedAt @map("updated_at")
 
@@ -423,6 +426,8 @@ model Property {
   ownerId     String         @map("owner_id")
   owner       User           @relation(fields: [ownerId], references: [id])
   name        String
+  // The name in Khmer. "name" is the English one.
+  nameKm      String?        @map("name_km")
   // Short unique code in capitals. The database picks the next PROP-000.
   code        String         @unique @default(dbgenerated("next_property_code()"))
   type        PropertyType   @default(room_rental)
@@ -603,6 +608,12 @@ model Room {
   @@map("rooms")
 }
 
+enum DocumentLanguage {
+  en
+  km
+  both
+}
+
 enum Gender {
   male
   female
@@ -618,6 +629,10 @@ model Tenant {
   userId                String?             @unique @map("user_id")
   user                  User?               @relation(fields: [userId], references: [id])
   name                  String
+  // The name in Khmer. "name" is the English one.
+  nameKm                String?             @map("name_km")
+  // Language of invoices. "both" prints each label twice.
+  language              DocumentLanguage    @default(both)
   phone                 String?
   email                 String?
   gender                Gender?
@@ -1007,6 +1022,11 @@ model Payment {
   recordedById   String?              @map("recorded_by_id")
   recordedBy     User?                @relation("PaymentRecorder", fields: [recordedById], references: [id])
   paidAt         DateTime?            @map("paid_at")
+  // Set together when the money came in the other currency. "amount" is its
+  // value in the invoice currency at the invoice's own rate.
+  receivedMinor    BigInt?            @map("received_minor")
+  receivedCurrency Currency?          @map("received_currency")
+  exchangeRate     Decimal?           @map("exchange_rate") @db.Decimal(20, 8)
   allocations    PaymentAllocation[]
   receipt        Receipt?
   depositActions DepositTransaction[]
@@ -1222,13 +1242,16 @@ model TenantLedgerEntry {
 
 model ExchangeRate {
   id            String   @id @default(cuid())
+  // Null is the default for businesses without a rate of their own.
+  organizationId String? @map("organization_id")
+  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   base          Currency
   quote         Currency
   rate          Decimal  @db.Decimal(20, 8)
   effectiveDate DateTime @map("effective_date") @db.Date
   createdAt     DateTime @default(now()) @map("created_at")
 
-  @@unique([base, quote, effectiveDate])
+  @@unique([organizationId, base, quote, effectiveDate])
   @@map("exchange_rates")
 }
 

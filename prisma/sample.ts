@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { loadEnvFile } from "node:process";
 import { PrismaClient } from "@prisma/client";
 import { databaseUrl } from "../src/backend/config/database-url.ts";
+import { addHgSample } from "./seeds/hg-residence.seed.ts";
 import { createSample } from "./seeds/sample.seed.ts";
 
 if (existsSync(".env")) loadEnvFile(".env");
@@ -13,6 +14,11 @@ const db = new PrismaClient({ datasourceUrl: url });
 try {
   const id = await db.$transaction(createSample, { timeout: 30000 });
   console.log(id ? "Sample property added." : "Sample property already there.");
+  console.log(
+    (await addHgSample(db))
+      ? "HG Residence added."
+      : "HG Residence already there.",
+  );
 } finally {
   await db.$disconnect();
 }

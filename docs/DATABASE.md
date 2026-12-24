@@ -24,11 +24,11 @@ Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each p
 | deposits, deposit_transactions | Money received per contract, and append-only rows that apply, refund, forfeit or void it in minor units. An applied row links its invoice and security_deposit payment. A correction links through reversal_of_id |
 | meters, meter_readings, utility_rates | Room, utility, installed_on and removed_on, nonnegative decimal readings and effective tariff. A trigger copies the room property to each meter. Serials are unique per property. A replacement meter is a new row utility_rates.basis charges water by meter, person or room. A new price is a new dated row. |
 | invoices, invoice_items | Contract, period (first of month, null for adjustments), number from document_numbers, issue and due dates, total_minor, applied exchange rate and date, snapshot. Items carry kind, amount_minor in the invoice currency and a source_key unique per invoice |
-| payments, payment_allocations, receipts | Payment reference, invoice, applied amount and unique receipt per payment |
+| payments, payment_allocations, receipts | Payment reference, invoice, applied amount and unique receipt per payment. The amount is in the invoice currency. Money taken in the other currency also keeps received_minor, received_currency and exchange_rate |
 | document_numbers | Prefix, digits and next number per organization and kind. A trigger adds the five rows with the organization. `next_document_number()` takes a number and locks its row until commit, so lock other rows first. Triggers number tenants and contracts. A number is unique within one organization |
 | reversals | Original payment, affected allocations, amount, reason and timestamp |
 | expenses, expense_categories | Property, category, paid date, amount and optional evidence |
-| settings, exchange_rates, audit_logs | Property defaults, dated rate source and immutable event metadata |
+| settings, exchange_rates, audit_logs | Property defaults, dated exchange rates per organization (null for the default) and immutable event metadata |
 | maintenance_requests, notifications, outbox | Later repair work, recipient preferences and deduplicated delivery events |
 
 ## Integrity checks

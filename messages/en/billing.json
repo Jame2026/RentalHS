@@ -180,5 +180,6 @@
   "billingErrorNotFound": "That property is not available to you.",
   "billingMissingReadingsNote": "Contracts waiting for meter readings: {count}. They cannot be billed until the readings are entered.",
   "billingMissingRate": "Some properties have no utility rate for this period. Add the rate before billing those contracts.",
-  "billingMissingExchange": "No approved USD–KHR exchange rate covers this period. Contracts with charges in another currency stay incomplete until one is added."
+  "billingMissingExchange": "No approved USD–KHR exchange rate covers this period. Contracts with charges in another currency stay incomplete until one is added.",
+  "billingRateToday": "Exchange rate: $1 = {rate}៛"
 }

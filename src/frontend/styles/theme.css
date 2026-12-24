@@ -13,7 +13,21 @@ body {
 .btn-payment:hover {
   --btn-color: var(--color-payment-hover);
 }
+/* Every table has the same small header, on a solid fill for sticky ones. */
+.table thead {
+  background-color: var(--color-table-head);
+}
+.table thead th {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+html:lang(en) .table thead th {
+  font-size: 0.6875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
 html[data-theme="dark"] {
+  --color-table-head: var(--color-base-200);
   --color-secondary-text: #a8b5c7;
   --color-muted: #a8b5c7;
   --color-primary-text: #a5b4fc;

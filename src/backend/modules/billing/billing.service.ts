@@ -111,7 +111,11 @@ export async function listBillableContracts(
     propertyId: query.propertyId ?? null,
     exchangeRate: ctx.exchangeRate,
     contracts: inputs.map((input) =>
-      toBillableContract(input, calculateContract(input, ctx)),
+      toBillableContract(
+        input,
+        calculateContract(input, ctx),
+        ctx.exchangeRate,
+      ),
     ),
     sample: application.demo,
   };
@@ -161,7 +165,7 @@ export async function previewBilling(body: {
   if (inputs.length !== new Set(body.contractIds).size)
     throw new AppError("NOT_FOUND");
   const contracts = inputs.map((input) =>
-    toBillableContract(input, calculateContract(input, ctx)),
+    toBillableContract(input, calculateContract(input, ctx), ctx.exchangeRate),
   );
   const eligible = contracts.filter((row) => row.status === "unbilled");
   return {
@@ -340,7 +344,8 @@ async function overdueRows(actor: BillingActor) {
             balanceMinor,
             daysLate,
           },
-          rate?.rate ?? null,
+          // The rate saved on the invoice comes first.
+          invoice.exchangeRate?.toString() ?? rate?.rate ?? null,
         )
       : null;
     const view: OverdueRow = {

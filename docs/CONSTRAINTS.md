@@ -12,7 +12,7 @@ Change these only with the owner's approval.
 |---|---|---|
 | Processes | Next.js serves pages and Express serves the API. Only Express reads PostgreSQL for web requests. | [Architecture](ARCHITECTURE.md) |
 | Property scope | The server checks membership and the property of every linked record. Super Admin alone grants no property data. | [Security](SECURITY.md#proposed-access-matrix) |
-| Money | USD cents and whole KHR, stored as integers. One currency per invoice. No mixed-currency allocations. | [Database](DATABASE.md#integrity-checks) |
+| Money | USD cents and whole KHR, stored as integers. One currency per invoice. No mixed-currency allocations: riel paid on a dollar invoice is stored in dollars at the invoice's saved rate, with the riel received beside it. | [Database](DATABASE.md#integrity-checks) |
 | History | Issued invoices and posted entries are never edited. Corrections are linked adjustments or reversals. | [Rules](RULES.md#data-integrity) |
 | Billing | One regular invoice per contract and month. | [Database](DATABASE.md#integrity-checks) |
 | Occupancy | One active contract per room, with no overlapping dates. | [Known gaps](#known-gaps) |
@@ -51,7 +51,7 @@ See [Setup](setup.md) for configuration.
 
 Confirm these with the owner before live billing. Keep unapproved automatic fees off.
 
-- Exchange rate source and rounding
+- Exchange rate source. The owner types it; amounts round half up to the cent or riel
 - Mid-month proration
 - Due dates and late fees
 - Deposit deductions

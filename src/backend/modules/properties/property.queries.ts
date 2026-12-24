@@ -38,6 +38,7 @@ export async function listProperties(
       id: true,
       code: true,
       name: true,
+      nameKm: true,
       type: true,
       status: true,
       address: true,
@@ -51,7 +52,17 @@ export async function listProperties(
     },
   });
   return rows.map(
-    ({ floors, archivedAt, id, code, name, type, status, ...place }) => {
+    ({
+      floors,
+      archivedAt,
+      id,
+      code,
+      name,
+      nameKm,
+      type,
+      status,
+      ...place
+    }) => {
       const summary = countRooms(
         floors.flatMap((floor) =>
           floor.rooms.map((room) => toRoomRow(room, false, today)),
@@ -61,6 +72,7 @@ export async function listProperties(
         id,
         code,
         name,
+        nameKm: nameKm ?? "",
         type,
         status,
         ...summary,
@@ -110,7 +122,7 @@ export function pageRooms(rows: RoomRow[], query: PropertyRoomsQuery) {
     .filter(
       (row) =>
         (!query.status || row.status === query.status) &&
-        [row.unit, row.tenant].some((value) =>
+        [row.unit, row.tenant, row.tenantKm ?? ""].some((value) =>
           value.toLowerCase().includes(text),
         ),
     )

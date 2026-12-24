@@ -58,6 +58,7 @@ function field(
 export const settingsFields = [
   field(0, "code", "propCode"),
   field(1, "name", "propName", true),
+  field(1, "nameKm", "propNameKm"),
   field(1, "type", "propType", true, "room_rental"),
   field(1, "status", "propStatus", true, "active"),
   field(1, "floors", "propFloors", true, "1"),
@@ -119,6 +120,7 @@ const scalar = z.union([z.string(), z.number().finite()]).transform(String);
 const settingsInput = z.strictObject({
   code: z.string().default(""),
   name: z.string(),
+  nameKm: z.string().optional(),
   type: z.string(),
   status: z.string(),
   floors: scalar,
@@ -165,6 +167,8 @@ export const propertySettingsSchema = settingsInput.transform((input, ctx) => {
         : group === "amenities"
           ? input.amenities[sub as keyof typeof input.amenities]
           : input[key as keyof typeof input];
+    // Left out, the saved Khmer name stays as it is.
+    if (v === undefined && !flag) continue;
     values[key] = flag ? (v ? "Yes" : "No") : String(v);
   }
   const result = validateSettings(values);
@@ -222,6 +226,7 @@ export function validateSettings(
   };
   const flags: Record<string, boolean> = {};
   for (const { key, flag, choices, initial } of settingsFields) {
+    if (key === "nameKm" && values.nameKm === undefined) continue;
     const [group, sub] = key.split(".");
     let value = values[key]?.trim() ?? "";
     if (flag) {

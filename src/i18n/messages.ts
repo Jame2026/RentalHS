@@ -18,6 +18,7 @@ export const sections = [
   "users",
   "login-page",
   "numbering",
+  "meters",
   "validation",
 ] as const;
 

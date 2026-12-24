@@ -129,7 +129,7 @@ const toRow = (row: BalanceRecord): DepositRow => ({
 const withTenant = (propertyIds: readonly string[]) => Prisma.sql`
  FROM (${balances(propertyIds)}) x
  LEFT JOIN LATERAL (
-  SELECT n.id, n.name, n.phone FROM contract_tenants ct
+  SELECT n.id, n.name, n.name_km, n.phone FROM contract_tenants ct
   JOIN tenants n ON n.id = ct.tenant_id
   WHERE ct.contract_id = x.contract_id
   ORDER BY ct.is_primary DESC, ct.created_at, ct.tenant_id LIMIT 1) n ON true`;
@@ -143,7 +143,7 @@ export async function listDeposits(
   if (q) {
     const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
     conditions.push(
-      Prisma.sql`(n.name ILIKE ${pattern} OR n.phone ILIKE ${pattern})`,
+      Prisma.sql`(n.name ILIKE ${pattern} OR n.name_km ILIKE ${pattern} OR n.phone ILIKE ${pattern})`,
     );
   }
   if (status) conditions.push(Prisma.sql`x.status = ${status}`);

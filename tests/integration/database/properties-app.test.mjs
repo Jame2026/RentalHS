@@ -251,6 +251,16 @@ async function settingsUpdates({ owner: page, staff }, db) {
     "billing.dueDay": "31",
   }))
     await field(name).fill(value);
+  // A new property starts blank, so its choices are made too.
+  await field("floors").fill("1");
+  await field("country").fill("Cambodia");
+  for (const [name, value] of Object.entries({
+    type: "room_rental",
+    status: "active",
+    "billing.currency": "USD",
+    "billing.waterBasis": "metered",
+  }))
+    await field(name).selectOption(value);
   const { id, sample } = await submit("POST", "/api/properties", 201);
   assert.equal(sample, false);
   await page.waitForURL((url) => url.searchParams.get("id") === id);
@@ -259,7 +269,7 @@ async function settingsUpdates({ owner: page, staff }, db) {
   const { id: storedId, ...first } = await read();
   assert.equal(storedId, id);
   assert.equal(first.billing.accountNumber, "000123");
-  await page.goto("/en/settings/properties");
+  await page.goto("/en/settings/properties?id=" + id);
   await expect(field("name")).toHaveValue("AAA Settings House");
   await field("name").fill("ZZZ Settings House");
   await field("billing.waterRate").fill("0.4321");
@@ -267,7 +277,7 @@ async function settingsUpdates({ owner: page, staff }, db) {
   await expect(save).toBeEnabled();
   await expect(field("name")).toHaveValue("ZZZ Settings House");
   await field("billing.trashFee").fill("2.75");
-  await form.getByRole("switch", { name: /Wi-Fi/ }).click();
+  await form.getByRole("switch", { name: /Wi-?Fi/ }).click();
   await submit("PATCH", api, 200);
   await expect(save).toBeEnabled();
   assert.equal((await page.request.patch(api, { data: first })).status(), 409);
@@ -276,7 +286,7 @@ async function settingsUpdates({ owner: page, staff }, db) {
   await expect(field("billing.waterRate")).toHaveValue("0.4321");
   await expect(field("billing.trashFee")).toHaveValue("2.75");
   await expect(field("ownerPhone")).toHaveValue("012345678");
-  await expect(form.getByRole("switch", { name: /Wi-Fi/ })).toHaveAttribute(
+  await expect(form.getByRole("switch", { name: /Wi-?Fi/ })).toHaveAttribute(
     "aria-checked",
     "true",
   );

@@ -22,12 +22,14 @@ import {
 
 export type NavIcon = ComponentType<SVGProps<SVGSVGElement>>;
 export type NavItem = { label: string; href: string; icon: NavIcon };
-export type NavGroup = { label: string; items: NavItem[] };
+// A quiet label is only read aloud, for a group of one obvious item.
+export type NavGroup = { label: string; quiet?: boolean; items: NavItem[] };
 
 // Labels are translation keys. Hrefs omit the locale prefix.
 export const navigation: NavGroup[] = [
   {
     label: "navMain",
+    quiet: true,
     items: [{ label: "dashboard", href: "/dashboard", icon: HomeIcon }],
   },
   {
@@ -85,7 +87,6 @@ export const plannedSections: Record<string, string> = {
   reports: "reports",
   utilities: "utilities",
   "room-assignments": "roomAssignments",
-  "meter-readings": "meterReadings",
   notifications: "notificationLogs",
   "activity-logs": "activityLogs",
 };

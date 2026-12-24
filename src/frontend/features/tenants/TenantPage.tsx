@@ -54,12 +54,12 @@ export function TenantPage({
   const occupied = rows.filter(
     (r) =>
       r.tenant &&
-      [r.unit, r.tenant].some((v) =>
+      [r.unit, r.tenant, r.tenantKm ?? ""].some((v) =>
         v.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   );
   const waiting = unassigned.filter((person) =>
-    [person.name, person.phone].some((value) =>
+    [person.name, person.nameKm, person.phone].some((value) =>
       value.toLowerCase().includes(query.trim().toLowerCase()),
     ),
   );

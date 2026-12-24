@@ -10,6 +10,8 @@ export type MeterInput = {
   // Decimal strings. Previous is the reading before current on the same meter.
   previous: string | null;
   current: string | null;
+  // Taken out of service during the period.
+  removed?: boolean;
 };
 
 export type UtilityInput = {
@@ -37,6 +39,7 @@ export type ContractInput = {
   reference: string;
   tenantId: string;
   tenant: string;
+  tenantKm?: string;
   propertyId: string;
   property: string;
   floor: string;
@@ -53,6 +56,8 @@ export type ContractInput = {
   invoice: { id: string; number: string } | null;
   // Day of the month payment is due; the policy decides when empty.
   dueDay?: number | null;
+  // The business's own rate for the period. Without one the default applies.
+  exchangeRate?: ExchangeRateInput;
   // The contract was renewed during this month, so it is billed by the day.
   // The new contract carries the month's fees and utilities.
   changeover?: boolean;

@@ -21,6 +21,7 @@ const number = (value: Prisma.Decimal | null) =>
 // The columns of everything but the code, the floors and billing.
 export const profileColumns = (input: Input) => ({
   name: input.name,
+  nameKm: input.nameKm === undefined ? undefined : input.nameKm || null,
   type: input.type,
   status: input.status,
   description: input.description || null,
@@ -81,6 +82,7 @@ export function toProfile(
   const fee = (value: Prisma.Decimal) => (value.isZero() ? "" : number(value));
   return {
     name: property.name,
+    nameKm: property.nameKm ?? "",
     code: property.code,
     type: property.type,
     status: property.status,
@@ -142,7 +144,11 @@ export function changedFields(before: PropertyProfile, input: Input) {
   const differs = (a: unknown, b: unknown) => same(a) !== same(b);
   const keys = <T extends object>(from: T, to: object) =>
     (Object.keys(from) as (keyof T & string)[]).filter(
-      (key) => key !== "billing" && differs(from[key], to[key as never]),
+      (key) =>
+        key !== "billing" &&
+        // Left out, the saved Khmer name was not touched.
+        !(key === "nameKm" && to[key as never] === undefined) &&
+        differs(from[key], to[key as never]),
     );
   return [
     ...keys(before, input),

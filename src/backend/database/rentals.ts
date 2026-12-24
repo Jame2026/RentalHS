@@ -30,7 +30,7 @@ const select = {
       startDate: true,
       tenants: {
         orderBy: [{ isPrimary: "desc" }, { tenantId: "asc" }],
-        select: { tenant: { select: { id: true, name: true } } },
+        select: { tenant: { select: { id: true, name: true, nameKm: true } } },
       },
     },
   },
@@ -51,6 +51,7 @@ function asRental(room: Unit, ledgerIn: readonly string[] = []): Rental {
     coverImageUrl: room.coverImageUrl,
     capacity: room.capacity,
     tenant: tenant?.name ?? "",
+    ...(tenant?.nameKm ? { tenantKm: tenant.nameKm } : {}),
     ...(tenant && ledgerIn.includes(room.floor.propertyId)
       ? { ledgerTenantId: tenant.id }
       : {}),

@@ -31,6 +31,7 @@ export type BillableContract = {
   reference: string;
   tenantId: string;
   tenant: string;
+  tenantKm?: string;
   propertyId: string;
   property: string;
   floor: string;
@@ -46,6 +47,8 @@ export type BillableContract = {
   chargesMinor: MinorAmount;
   discountsMinor: MinorAmount;
   totalMinor: MinorAmount;
+  // The total in the other currency, or null without an exchange rate.
+  otherTotal: { currency: Currency; minor: MinorAmount } | null;
   invoice: { id: string; number: string } | null;
 };
 

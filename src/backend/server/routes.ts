@@ -119,6 +119,21 @@ import {
 import { generateInvoice } from "../modules/invoices";
 import { getInvoicePdf } from "../modules/invoices/invoice.pdf";
 import {
+  getInvoice,
+  getInvoices,
+  postInvoicePayment,
+} from "../modules/invoices/invoice.service";
+import {
+  postReplacement,
+  putReadings,
+  readReadings,
+} from "../modules/meters/meter.controller";
+import {
+  getExchangeRate,
+  putExchangeRate,
+} from "../modules/exchange-rates/exchange-rate.controller";
+import { putLocale } from "../modules/users/locale.controller";
+import {
   deleteAsset,
   patchAsset,
   postAsset,
@@ -199,6 +214,9 @@ export function createApiRouter(): Router {
   router.post("/v1/organizations", adapt(postOrganization));
   router.get("/v1/document-numbers", adapt(getDocumentNumbers));
   router.put("/v1/document-numbers", adapt(putDocumentNumbers));
+  router.get("/v1/exchange-rate", adapt(getExchangeRate));
+  router.put("/v1/exchange-rate", adapt(putExchangeRate));
+  router.put("/v1/viewer/locale", adapt(putLocale));
 
   // User administration: Super Admins and organization owners.
   router.get("/v1/users", adapt(getUsers));
@@ -221,6 +239,11 @@ export function createApiRouter(): Router {
   router.post("/v1/billing/overdue/preview", adapt(postOverduePreview));
   router.post("/v1/billing/preview", adapt(postPreview));
   router.get("/v1/billing/summary", adapt(getSummary));
+
+  // v1: Meter readings
+  router.get("/v1/meter-readings", adapt(readReadings));
+  router.put("/v1/meter-readings", adapt(putReadings));
+  router.post("/v1/meters/:id/replacement", adapt(postReplacement));
 
   // v1: Contracts
   router.get("/v1/contracts", adapt(listContractsRoute));
@@ -301,6 +324,9 @@ export function createApiRouter(): Router {
 
   // v1: Invoices & Payments
   router.post("/v1/invoices", adapt(generateInvoice));
+  router.get("/v1/invoices", adapt(getInvoices));
+  router.get("/v1/invoices/:id", adapt(getInvoice));
+  router.post("/v1/invoices/:id/payments", adapt(postInvoicePayment));
   router.get(
     "/v1/invoices/:id/pdf",
     adapt(async (_request, { params }) => {

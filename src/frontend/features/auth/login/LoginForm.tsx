@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
+import type { AccountProfile } from "@/shared/types/dashboard.types";
 import { credentialsSchema } from "@/shared/schemas/auth.schema";
 import type { SocialProvider } from "@/shared/schemas/login-page.schema";
 import { EnvelopeIcon } from "@/frontend/lib/icons";
@@ -20,6 +21,19 @@ const socialLabels: Record<SocialProvider, string> = {
   apple: "lpApple",
   github: "login",
 };
+// The language this user picked before, on any device.
+async function savedLocale(current: string) {
+  try {
+    const response = await fetch("/api/v1/viewer");
+    const { profile } = (await response.json()) as {
+      profile: AccountProfile | null;
+    };
+    return profile?.locale ?? current;
+  } catch {
+    return current;
+  }
+}
+
 export function LoginForm({
   social,
   initialError,
@@ -40,6 +54,9 @@ export function LoginForm({
     defaultValues: { email: "", password: "", remember: false },
   });
   const { errors } = formState;
+  // Registered in the order shown, so the first wrong field takes the focus.
+  const email = register("email");
+  const password = register("password");
 
   // Stays busy after success, until the next page replaces this one.
   async function attempt(run: () => Promise<string | void>) {
@@ -60,7 +77,7 @@ export function LoginForm({
       if (!result?.ok || result.error) return "loginFailed";
       // Start with a fresh router cache after the authenticated identity changes.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign(`/${locale}/dashboard`);
+      window.location.assign(`/${await savedLocale(locale)}/dashboard`);
     }),
   );
 
@@ -106,7 +123,7 @@ export function LoginForm({
               type="email"
               autoComplete="username"
               {...control}
-              {...register("email")}
+              {...email}
             />
           )}
         </AuthField>
@@ -114,7 +131,7 @@ export function LoginForm({
           label={t("authPassword")}
           error={!!errors.password && t("fieldPassword")}
           autoComplete="current-password"
-          {...register("password")}
+          {...password}
         />
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <label className="flex cursor-pointer items-center gap-2 font-normal khmer-safe">

@@ -176,7 +176,7 @@ test("property settings switch languages and fit mobile and desktop", async ({
     await expect(dialog.getByRole("switch")).toHaveCount(10);
     await expect(dialog.locator("label").first()).toHaveCSS(
       "font-family",
-      km ? /^"Kantumruy Pro"/ : /^RentalAptos/,
+      km ? /^"Kantumruy Pro"/ : /^Inter/,
     );
     await expect(
       dialog.getByLabel(km ? "អត្រាអគ្គិសនី" : "Electricity Rate"),
@@ -260,4 +260,22 @@ test("property pages fit the screen and report unknown records", async ({
   await page.getByText("This property was not found.").waitFor();
   await page.goto("/en/rooms/missing");
   await page.getByText("This room was not found.").waitFor();
+});
+
+test("anywhere on a property row opens the property", async ({ page }) => {
+  for (const [locale, width, hint] of [
+    ["en", 1440, "Search properties"],
+    ["km", 390, "ស្វែងរកអចលនទ្រព្យ"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/${locale}/properties`, { waitUntil: "networkidle" });
+    await expect(page.getByPlaceholder(hint)).toBeVisible();
+    const row = page.getByRole("table").getByRole("row").nth(1);
+    // The code on a phone, the last number on a desktop: neither is the name.
+    const cells = row.getByRole("cell");
+    const cell = width < 768 ? cells.first() : cells.last();
+    const box = (await cell.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL(new RegExp(`/${locale}/properties/demo$`));
+  }
 });

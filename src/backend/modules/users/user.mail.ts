@@ -20,6 +20,7 @@ const pages: Record<AccountMailKind, string> = {
   signup: "invite",
   email: "verify-email",
   reset: "reset-password",
+  forgot: "reset-password",
 };
 
 // The token travels in the fragment, which browsers never send to servers or

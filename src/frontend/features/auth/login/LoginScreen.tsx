@@ -40,7 +40,7 @@ export function LoginScreen({
         <div className="grid w-full max-w-[1100px] bg-(--login-panel) @3xl:min-h-[650px] @3xl:grid-cols-[2fr_3fr] @3xl:overflow-hidden @3xl:rounded-[40px] @3xl:border @3xl:border-white/80 @3xl:shadow-2xl @3xl:shadow-stone-900/15 @5xl:grid-cols-2">
           <ImageCarousel settings={settings} page={page} locale={locale} />
           <div className="relative z-40 -mt-6 grid place-items-center rounded-t-[28px] bg-(--login-panel) px-6 py-12 @3xl:mt-0 @3xl:rounded-none @3xl:px-10 @3xl:py-8">
-            <LanguageSwitcher className="btn btn-ghost btn-sm absolute top-4 right-5 font-normal" />
+            <LanguageSwitcher className="absolute top-4 right-5" />
             <div className="grid w-full max-w-[420px] gap-6">
               <div className="grid justify-items-center gap-1 text-center">
                 <BrandLogo settings={settings} />

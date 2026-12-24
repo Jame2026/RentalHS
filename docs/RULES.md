@@ -14,7 +14,7 @@
 ## Data integrity
 
 - Derive access from the authenticated user and current membership. Verify the property of every linked record.
-- Store USD cents and whole KHR as integers. Use precise decimal arithmetic for rates and readings. Reject mixed-currency allocations.
+- Store USD cents and whole KHR as integers. Use precise decimal arithmetic for rates and readings. Reject mixed-currency allocations; convert a payment at the invoice's saved rate first.
 - Use one transaction for payment, allocations, receipt and audit event. Enforce uniqueness in PostgreSQL and handle retries.
 - Preserve issued documents and posted entries. Make corrections through linked adjustments or reversals. Archive occupied inventory only after resolving active commitments.
 - Store event timestamps in UTC. Interpret billing dates in Asia/Phnom_Penh.

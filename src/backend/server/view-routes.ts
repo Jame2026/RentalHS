@@ -8,6 +8,7 @@ import { application } from "../config/application";
 import { AppError } from "../errors/app-error";
 import { handleRequest } from "../errors/error-handler";
 import { getBillingPage } from "../modules/billing";
+import { getMeterReadingsPage } from "../modules/meters/meter.service";
 import { getDashboardData, getOwnerRentals } from "../modules/dashboard";
 import { getInventoryOptions, getInventoryView } from "../modules/inventory";
 import { getProperties, getPropertyExportRecords } from "../modules/properties";
@@ -96,6 +97,10 @@ export function registerViewRoutes(router: Router) {
     }),
   );
   router.get("/v1/billing-view", read(billingQuerySchema, getBillingPage));
+  router.get(
+    "/v1/meter-readings-view",
+    read(billingQuerySchema, getMeterReadingsPage),
+  );
   router.get(
     "/v1/property-list",
     read(propertyListSchema, async ({ archived }) => {

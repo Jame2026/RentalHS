@@ -141,7 +141,11 @@ export async function listContracts(
               { room: { unit: text } },
               {
                 tenants: {
-                  some: { tenant: { OR: [{ name: text }, { phone: text }] } },
+                  some: {
+                    tenant: {
+                      OR: [{ name: text }, { nameKm: text }, { phone: text }],
+                    },
+                  },
                 },
               },
             ],
