@@ -57,10 +57,6 @@ export const countRows: Aggregate = { value: Prisma.sql`count(*)` };
 export const sum = (key: string): Aggregate => ({
   value: Prisma.sql`coalesce(sum(${name(key)}), 0)`,
 });
-export const sumMoney = (key: string): Aggregate => ({
-  ...sum(key),
-  khr: sum(key + "Khr").value,
-});
 
 const toText = (value: unknown) => {
   if (value === null || value === undefined) return null;

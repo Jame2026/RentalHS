@@ -38,6 +38,10 @@
 
 ### Other changes
 
+- In Khmer, the Edit and Renew contract forms take new fees and utility rates in riel, and the rent in dollars. Riel amounts are saved exactly and converted at the exchange rate on each invoice. Saved dollar amounts stay in dollars until the field is emptied. Needs the [contract_rate_currency migration](../prisma/migrations/20261225000100_contract_rate_currency/migration.sql), which adds two empty columns.
+- **Generate Billing**, **Meter Readings** and the **Room Assignment History** report load faster with many rooms, and show the same data. See the [measurements](CONTEXT.md#performance).
+- Raised `unzipper`, used by `exceljs`, to 0.12.5 for the fix to [GHSA-2756-j7rr-9464](https://github.com/advisories/GHSA-2756-j7rr-9464). Next.js now loads `exceljs` outside its server bundle, because this version of `unzipper` broke the Properties page with "Can't resolve '@aws-sdk/client-s3'". Two advisories under `minio` have no compatible fix yet; see [Constraints](CONSTRAINTS.md#known-gaps).
+- Removed code that nothing used: seven small starter files, the old Excel sheet builder and two unused exports. Nothing changes on screen.
 - Room photos can be uploaded in the Add and Edit room forms, as well as linked. The browser makes large photos smaller first. They are private: only people who may read the room can open them.
 - The users database test no longer sends email through the SMTP server in `.env`.
 - Added **Edit** and **Delete** to each room on the Rooms page, for owners and managers. A room with an active or upcoming contract, or with equipment in it, cannot be deleted. A room with past records is hidden and its history stays; an unused one is removed. See the [API](API.md) and [workflow](WORKFLOW.md#edit-or-delete-a-room).

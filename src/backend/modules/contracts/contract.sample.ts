@@ -66,6 +66,10 @@ function build(index: number, today: string): ContractDetail | null {
     internetFeeMinor: usd ? "500" : "20000",
     maintenanceFeeMinor: null,
     trashFeeMinor: null,
+    currencies: {
+      internetFee: currency,
+      ...(index === 0 && { waterRate: currency }),
+    },
     motorbikes: 1,
     cars: 0,
     monthlyFees: [
@@ -278,7 +282,11 @@ export function sampleInvoicePreview(
   return {
     period,
     contract: covered
-      ? toBillableContract(input, calculateContract(input, context), context.exchangeRate)
+      ? toBillableContract(
+          input,
+          calculateContract(input, context),
+          context.exchangeRate,
+        )
       : null,
     sample: true,
   };

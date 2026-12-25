@@ -169,6 +169,9 @@ async function run(
       currency,
       electricityRate: contract.electricityRate,
       waterRate: contract.waterRate,
+      electricityRateCurrency:
+        contract.electricityRateCurrency ?? contract.currency,
+      waterRateCurrency: contract.waterRateCurrency ?? contract.currency,
       dueDay: contract.dueDay,
       motorbikes: contract.motorbikes,
       cars: contract.cars,

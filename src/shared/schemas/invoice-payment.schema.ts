@@ -39,7 +39,6 @@ export const invoicePaymentSchema = z.strictObject({
   requestKey: z.uuid(),
 });
 export type InvoicePaymentInput = z.infer<typeof invoicePaymentSchema>;
-export type InvoicePaymentForm = z.input<typeof invoicePaymentSchema>;
 
 export const invoiceStates = [
   "unpaid",

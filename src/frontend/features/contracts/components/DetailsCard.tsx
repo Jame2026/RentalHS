@@ -98,7 +98,13 @@ export function DetailsCard({
   const fixedWater = contract.waterFeeMinor !== "0";
   const right: Fact[] = [
     [t("conRent"), money(contract.rentMinor)],
-    [t("conWaterFee"), money(contract.waterFeeMinor)],
+    [
+      t("conWaterFee"),
+      formatLedgerMoney(
+        contract.waterFeeMinor,
+        contract.currencies.waterFee ?? currency,
+      ),
+    ],
     fee("conInternetFee", "internet"),
     fee("conMaintenanceFee", "maintenance"),
     fee("conTrashFee", "trash"),

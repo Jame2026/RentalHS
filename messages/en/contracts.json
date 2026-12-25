@@ -216,6 +216,7 @@
   "conCars": "Cars parked",
   "conVehiclesHint": "Charged at the property's parking fee.",
   "conFeeHint": "Leave empty to use the property's fee. 0 is no fee.",
+  "conConvertNote": "Amounts in the other currency are converted at your exchange rate on each invoice.",
   "conDueDayDefault": "1 to 28. Leave empty for day {day}, the property's due day.",
   "conState_transferred": "Transferred",
   "conTransferredFrom": "Transferred from contract {reference}.",

@@ -287,6 +287,49 @@ async function editing(db) {
   assert.equal(view.electricityRate.isDefault, false);
   assert.equal(view.daysRemaining, 284);
   assert.equal(view.state, "active");
+  assert.equal(view.currencies.electricityRate, "USD");
+
+  // Riel fees and rates on a dollar contract stay exact.
+  const riel = terms({
+    waterFee: "10000",
+    trashFee: "2000",
+    electricityRate: "1000",
+    currencies: { waterFee: "KHR", trashFee: "KHR", electricityRate: "KHR" },
+    version: view.version,
+  });
+  await rejects(
+    updateContract(db, actor, c.id, { ...riel, waterFee: "0.5" }),
+    "INVALID_INPUT",
+  );
+  await updateContract(db, actor, c.id, riel);
+  const inRiel = await detail(db, c.id);
+  assert.equal(inRiel.waterFeeMinor, "10000");
+  assert.deepEqual(inRiel.currencies, {
+    waterFee: "KHR",
+    trashFee: "KHR",
+    internetFee: "USD",
+    maintenanceFee: "USD",
+    electricityRate: "KHR",
+  });
+  assert.equal(inRiel.electricityRate.currency, "KHR");
+  const [january] = await loadContracts(db, ["default"], "2027-01", [c.id]);
+  assert.deepEqual(january.electricity.rate, {
+    unitPrice: "1000",
+    currency: "KHR",
+  });
+  const context = { period: "2027-01", policy };
+  assert.ok(
+    calculateContract(january, {
+      ...context,
+      exchangeRate: null,
+    }).issues.includes("missingExchangeRate"),
+  );
+  // Rent 310.00, water 2.50 and trash 0.50 at 4,000.
+  const converted = calculateContract(january, {
+    ...context,
+    exchangeRate: { rate: "4000", date: "2026-01-01" },
+  });
+  assert.equal(converted.feesMinor, 300n);
   assert.equal((await detail(db, c.id, "2027-10-05")).daysRemaining, -5);
   assert.equal((await detail(db, c.id, "2027-10-05")).state, "expired");
 }

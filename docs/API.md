@@ -107,7 +107,7 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | PATCH | /tenants/{id}/profile | Edit name, phone, email, birth date and ID number. Identity also needs contracts:manage. A stale version returns 409 |
 | GET, PATCH, DELETE | /tenants/{id} | View, edit or archive |
 | GET | /contracts, /contracts/{id} | List contracts (q, state, page, limit), or one with occupants, files, deposit and unpaid invoices. ID numbers are masked |
-| PATCH | /contracts/{id}, /contracts/{id}/capacity | Change terms for months not billed yet, or the room limit. A stale version returns 409 |
+| PATCH | /contracts/{id}, /contracts/{id}/capacity | Change terms for months not billed yet, or the room limit. Optional `currencies` gives the currency of each fee and rate; one left out is in the contract currency. A stale version returns 409 |
 | POST | /contracts/{id}/renew | Create the contract that follows. Overlapping dates return 409 |
 | POST, PATCH | /contracts/{id}/occupants, /{occupantId}, /{occupantId}/move-out, /{occupantId}/reveal-id | Add, edit or close a stay, or show one full ID number. A full room returns 409 |
 | GET, POST | /contracts/{id}/invoices | Preview or create one month's invoice. A billed month returns 409 |

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "findings": [
+    {
+      "path": "messages/km/auth.json",
+      "rule": "secret.hardcoded-password",
+      "sha256": "67410c3d10104ca826d42c173d437260dccb9172f43f966fee6045a511085457",
+      "fingerprint": "67410c3d10104ca826d42c173d437260dccb9172f43f966fee6045a511085457"
+    },
+    {
+      "path": "messages/km/auth.json",
+      "rule": "secret.hardcoded-password",
+      "sha256": "e2d265e0c0b4e559b5ab4bd405e717f5dab7a90ce493d3a9b1e48c97ce4bf6f7",
+      "fingerprint": "e2d265e0c0b4e559b5ab4bd405e717f5dab7a90ce493d3a9b1e48c97ce4bf6f7"
+    },
+    {
+      "path": "messages/km/login-page.json",
+      "rule": "secret.hardcoded-password",
+      "sha256": "a8f0e40dc28c197d7691ab197e54e6af9a7b98a96a7515fbf8fee2101a78e471",
+      "fingerprint": "a8f0e40dc28c197d7691ab197e54e6af9a7b98a96a7515fbf8fee2101a78e471"
+    },
+    {
+      "path": "messages/km/shell.json",
+      "rule": "secret.hardcoded-password",
+      "sha256": "56dcdeb33a09d4a2933f3fbfbdbb0fce5f2e439c3cb3438a73af8da9a9fad73f",
+      "fingerprint": "56dcdeb33a09d4a2933f3fbfbdbb0fce5f2e439c3cb3438a73af8da9a9fad73f"
+    },
+    {
+      "path": "messages/km/users.json",
+      "rule": "secret.hardcoded-password",
+      "sha256": "c1f14f0d60541af025dd23d3758a5127dc25175ec3373c072f64ef559ba0ab8b",
+      "fingerprint": "c1f14f0d60541af025dd23d3758a5127dc25175ec3373c072f64ef559ba0ab8b"
+    },
+    {
+      "path": "src/backend/modules/docs/openapi.ts",
+      "rule": "secret.hardcoded-password",
+      "sha256": "c64ef41b5505c15ebd4045ebe354fcd17a226e596a6df5eb47aa9de2e12af6e4",
+      "fingerprint": "c64ef41b5505c15ebd4045ebe354fcd17a226e596a6df5eb47aa9de2e12af6e4"
+    },
+    {
+      "path": "src/frontend/fonts/PreloadFonts.tsx",
+      "rule": "code.xss-dangerously-set-inner-html",
+      "sha256": "620f9d9fc1f1bb3affaece212121777ffffe84ec43c14875006fb57fe3bc5b51",
+      "fingerprint": "620f9d9fc1f1bb3affaece212121777ffffe84ec43c14875006fb57fe3bc5b51"
+    }
+  ]
+}

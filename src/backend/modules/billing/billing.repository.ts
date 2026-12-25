@@ -53,6 +53,8 @@ function contractSelect(start: Date, end: Date) {
     endDate: true,
     electricityRate: true,
     waterRate: true,
+    electricityRateCurrency: true,
+    waterRateCurrency: true,
     dueDay: true,
     motorbikes: true,
     cars: true,
@@ -115,12 +117,6 @@ function contractSelect(start: Date, end: Date) {
             utility: true,
             installedOn: true,
             removedOn: true,
-            readings: {
-              where: { readingDate: { lte: end } },
-              orderBy: { readingDate: "desc" },
-              take: 40,
-              select: { readingDate: true, value: true },
-            },
           },
         },
       },
@@ -181,18 +177,53 @@ function residents(
   return Math.max(1, living.length, row.assignment?.people ?? 1);
 }
 
+type Reading = { readingDate: Date; value: Prisma.Decimal };
+
+// The month's readings and the last one before it, newest first. Older ones
+// are never used, so the cost does not grow with every month of history.
+async function loadReadings(
+  db: Db,
+  meterIds: string[],
+  start: Date,
+  end: Date,
+) {
+  const readings = new Map<string, Reading[]>();
+  if (!meterIds.length) return readings;
+  const first = dayOf(start);
+  const rows = await db.$queryRaw<(Reading & { meterId: string })[]>`
+    SELECT meter_id AS "meterId", reading_date AS "readingDate", value
+    FROM meter_readings
+    WHERE meter_id = ANY(${meterIds}::text[])
+      AND reading_date BETWEEN ${first}::date AND ${dayOf(end)}::date
+    UNION ALL
+    SELECT m.id, r.reading_date, r.value
+    FROM unnest(${meterIds}::text[]) AS m(id)
+    CROSS JOIN LATERAL (
+      SELECT reading_date, value FROM meter_readings
+      WHERE meter_id = m.id AND reading_date < ${first}::date
+      ORDER BY reading_date DESC LIMIT 1
+    ) r
+    ORDER BY "readingDate" DESC`;
+  for (const { meterId, readingDate, value } of rows) {
+    const list = readings.get(meterId);
+    if (list) list.push({ readingDate, value });
+    else readings.set(meterId, [{ readingDate, value }]);
+  }
+  return readings;
+}
+
 function meterInput(
   meter: {
     id: string;
     serial: string;
     installedOn: Date | null;
     removedOn: Date | null;
-    readings: { readingDate: Date; value: Prisma.Decimal }[];
   },
+  readings: Reading[],
   start: Date,
   leaseStart: Date | null,
 ): MeterInput {
-  const [latest] = meter.readings;
+  const [latest] = readings;
   const from = Math.max(
     leaseStart?.getTime() ?? 0,
     meter.installedOn?.getTime() ?? 0,
@@ -206,7 +237,7 @@ function meterInput(
   const current = latest && (closing || !opens(latest)) ? latest : null;
   // Usage starts at the last reading before the period or the opening one, so
   // extra readings during the month never hide part of it.
-  const previous = meter.readings.find(opens);
+  const previous = readings.find(opens);
   return {
     meterId: meter.id,
     serial: meter.serial,
@@ -234,6 +265,12 @@ export async function loadContracts(
     orderBy: [{ room: { unit: "asc" } }, { id: "asc" }],
     select: contractSelect(start, end),
   });
+  const readings = await loadReadings(
+    db,
+    rows.flatMap((row) => row.room.meters.map((meter) => meter.id)),
+    start,
+    end,
+  );
   const rates = await loadRates(
     db,
     [...new Set(rows.map((row) => row.room.floor.property.id))],
@@ -276,12 +313,16 @@ export async function loadContracts(
               .map((meter) =>
                 meterInput(
                   meter,
+                  readings.get(meter.id) ?? [],
                   start,
                   enters && !moved ? null : row.startDate,
                 ),
               ),
       rate: custom[kind]
-        ? { unitPrice: custom[kind].toString(), currency: row.currency }
+        ? {
+            unitPrice: custom[kind].toString(),
+            currency: row[`${kind}RateCurrency`] ?? row.currency,
+          }
         : (roomRate(room, kind) ??
           rates.get(property.id + ":" + kind) ?? {
             unitPrice: "0",

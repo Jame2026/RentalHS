@@ -30,6 +30,7 @@ export type Agreement = {
     | "currency"
     | "rentMinor"
     | "waterFeeMinor"
+    | "currencies"
     | "monthlyFees"
     | "electricityRate"
     | "waterRate"
@@ -107,7 +108,15 @@ export async function agreementHtml(
     [t("conDue"), due],
     [t("conDeposit"), deposit],
     ...(fixedWater
-      ? [[t("conWaterFee"), money(contract.waterFeeMinor)] as [string, string]]
+      ? [
+          [
+            t("conWaterFee"),
+            formatLedgerMoney(
+              contract.waterFeeMinor,
+              contract.currencies.waterFee ?? currency,
+            ),
+          ] as [string, string],
+        ]
       : []),
     ...contract.monthlyFees.map((fee): [string, string] => [
       fee.kind === "other" ? fee.description : t("conFeeKind_" + fee.kind),

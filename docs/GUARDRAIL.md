@@ -33,12 +33,14 @@ Cheap layers that each catch a different kind of mistake, whether a person or an
 - Never log passwords, tokens, session IDs or personal data. See [Security](SECURITY.md#controls-to-implement).
 - Never change production configuration or merge to `main` without review.
 
+## Security scan
+
+Run `safe-anything . --baseline .safe-anything-baseline.json`. The [baseline](../.safe-anything-baseline.json) hides seven false alarms reviewed on 2026-12-24: five Khmer password labels, the example password in the API docs and the fixed font script. Changing one of those lines reports it again. Add an entry only after checking it, and never for a real secret or a vulnerable package. The two `minio` advisories stay visible; see [Constraints](CONSTRAINTS.md#known-gaps).
+
 ## Existing exceptions
 
 Found on 2026-12-23. Do not add to them; remove each entry when it is fixed.
 
 - `pnpm format:check` fails on 19 files, so CI is expected to stop at that step.
-- `pnpm lint` warns about the unused `addSheet` in `src/frontend/features/properties/excel/workbook.ts`.
-- `any` appears once, in `src/backend/server/web-adapter.ts`.
 - `as unknown as` appears in `prisma/owner-setup.ts` and `tests/unit/organization.test.ts`.
 - Most `eslint-disable` comments give no reason. The majority allow a plain `<img>`.

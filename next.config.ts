@@ -16,7 +16,8 @@ export default createNextIntlPlugin()({
       : {}),
     optimizePackageImports: ["@tanstack/react-query", "next-intl"],
   },
-  serverExternalPackages: ["playwright", "playwright-core"],
+  // exceljs loads unzipper, whose optional S3 support requires a package we do not install.
+  serverExternalPackages: ["exceljs", "playwright", "playwright-core"],
   outputFileTracingIncludes: {
     "/*": ["./src/frontend/fonts/aptos/*.woff2"],
   },

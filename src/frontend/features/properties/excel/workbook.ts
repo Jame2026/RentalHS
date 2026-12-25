@@ -11,7 +11,7 @@ import type {
 import { standardDeposit } from "@/shared/utils/deposit";
 import { fromKhmerNumber } from "@/shared/utils/khmer-number";
 import { localDate } from "@/shared/utils/date";
-import { sections, isFlag, type Sheet, type Field } from "./fields";
+import { sections, isFlag, type Field } from "./fields";
 
 type Translate = (key: string) => string;
 export type FormDataSource =
@@ -20,9 +20,7 @@ export type FormDataSource =
 export class ExcelError extends Error {}
 const signature = "RHMS-1";
 const ink = "FF232E3A";
-const muted = "FF53606D";
 const paper = "FFFFFFFF";
-const section = "FFE9EDF0";
 const keyRowBg = "FFF8F9FA";
 const rule = "FFB3BDC5";
 const thinRule = "FFD6DCE2";
@@ -426,116 +424,6 @@ function localizedChoiceLabel(field: Field, value: string, t?: Translate) {
   return choiceLabel(value);
 }
 
-function addSheet(
-  book: Workbook,
-  sheet: Sheet,
-  t: Translate,
-  source?: FormDataSource,
-) {
-  const ws = book.addWorksheet(sheet, {
-    views: [{ state: "frozen", ySplit: 3, showGridLines: false }],
-    pageSetup: {
-      paperSize: 9,
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 0,
-      printTitlesRow: "1:3",
-    },
-  });
-  ws.columns = [
-    { width: 30 },
-    { width: 46 },
-    { width: 42 },
-    { width: 22, hidden: true },
-  ];
-  const band = (
-    title: string,
-    size: number,
-    height: number,
-    background = paper,
-  ) => {
-    const row = ws.addRow([title]);
-    ws.mergeCells(row.number, 1, row.number, 3);
-    row.height = height;
-    const cell = row.getCell(1);
-    cell.fill = fill(background);
-    cell.font = {
-      name: "Aptos",
-      size,
-      bold: size > 10,
-      color: { argb: size > 10 ? ink : muted },
-    };
-    cell.alignment = { vertical: "middle", indent: 1, wrapText: true };
-  };
-  band(t(sheet === "Room" ? "roomDetails" : "propDetails"), 16, 36);
-  ws.getCell("D1").value = signature;
-  band(t("excelInstructions"), 10, 32);
-  const head = ws.addRow([t("excelField"), t("excelValue"), t("excelGuide")]);
-  head.height = 26;
-  head.eachCell((cell) => {
-    cell.fill = fill(ink);
-    cell.font = { name: "Aptos", bold: true, color: { argb: paper } };
-    cell.alignment = { vertical: "middle", indent: 1 };
-  });
-  for (const [title, fields] of sections(
-    sheet,
-    source?.sheet !== "Property" || source.canBill,
-  )) {
-    band(t(title), 11, 25, section);
-    for (const f of fields) {
-      const raw = displayValue(f, source);
-      const value = f.choices ? choiceLabel(raw) : raw;
-      const guide = f.hint
-        ? t(f.hint)
-        : f.choices && !isFlag(f)
-          ? t("excelChoose")
-          : "";
-      const row = ws.addRow([
-        t(f.label) + (f.required ? " *" : ""),
-        value,
-        guide,
-        f.key,
-      ]);
-      row.height = Math.min(
-        225,
-        Math.max(
-          26,
-          18 * Math.ceil(guide.length / 34),
-          20 * Math.ceil(value.length / 38),
-          18 * Math.ceil(t(f.label).length / 24),
-          20 * value.split("\n").length,
-        ),
-      );
-      for (const i of [1, 2, 3]) {
-        const cell = row.getCell(i);
-        cell.alignment = {
-          vertical: "middle",
-          horizontal: "left",
-          wrapText: true,
-          indent: 1,
-        };
-        cell.font = {
-          name: "Aptos",
-          size: i === 3 ? 10 : 11,
-          bold: i === 1 && f.required,
-          color: { argb: i === 3 ? muted : ink },
-        };
-        cell.fill = fill(i === 2 ? "FFF5F6F7" : paper);
-      }
-      const input = row.getCell(2);
-      input.border = { bottom: { style: "thin", color: { argb: rule } } };
-      input.numFmt = "@";
-      if (f.choices)
-        input.dataValidation = {
-          type: "list",
-          allowBlank: !f.required,
-          formulae: ['"' + f.choices.map(choiceLabel).join(",") + '"'],
-          showErrorMessage: true,
-          error: t("excelChoose"),
-        };
-    }
-  }
-}
 function addPropertiesSummarySheet(
   book: Workbook,
   t: Translate,

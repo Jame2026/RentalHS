@@ -40,6 +40,12 @@ const termColumns = (input: Terms, currency: Currency) => {
     rent: decimal(input.rent, currency),
     electricityRate: input.electricityRate || null,
     waterRate: input.waterRate || null,
+    electricityRateCurrency: input.electricityRate
+      ? (input.currencies?.electricityRate ?? currency)
+      : null,
+    waterRateCurrency: input.waterRate
+      ? (input.currencies?.waterRate ?? currency)
+      : null,
     dueDay: input.dueDay ? Number(input.dueDay) : null,
     motorbikes: Number(input.motorbikes || 0),
     cars: Number(input.cars || 0),
@@ -61,7 +67,6 @@ export function updateContract(
       contract.updatedAt.toISOString() !== version
     )
       throw new AppError("CONFLICT");
-    const { currency } = contract;
     const startDate = dayOf(contract.startDate);
     const endDate = input.endDate || null;
     if (endDate && endDate < startDate) throw new AppError("INVALID_INPUT");
@@ -73,18 +78,21 @@ export function updateContract(
       rent: contract.rent.toString(),
       electricityRate: contract.electricityRate?.toString() ?? null,
       waterRate: contract.waterRate?.toString() ?? null,
+      electricityRateCurrency: contract.electricityRateCurrency,
+      waterRateCurrency: contract.waterRateCurrency,
       dueDay: contract.dueDay,
       motorbikes: contract.motorbikes,
       cars: contract.cars,
       fees: contract.fees
         .filter((fee) => fee.kind !== "other")
-        .map((fee) => `${fee.kind}:${fee.amountMinor}`),
+        .map((fee) => `${fee.kind}:${fee.amountMinor}:${fee.currency}`),
     };
     await tx.contract.update({
       where: { id },
-      data: termColumns(input, currency),
+      data: termColumns(input, contract.currency),
     });
     for (const { kind, field, description } of fixedFees) {
+      const currency = input.currencies?.[field] ?? contract.currency;
       const amountMinor = minorAmount(input[field], currency);
       if (!keepsFee(kind, input[field])) {
         await tx.contractFee.deleteMany({ where: { contractId: id, kind } });
@@ -197,12 +205,15 @@ export async function renewContract(
             create: [
               ...fixedFees
                 .filter(({ kind, field }) => keepsFee(kind, input[field]))
-                .map(({ kind, field, description }) => ({
-                  kind,
-                  description,
-                  amountMinor: minorAmount(input[field], currency),
-                  currency,
-                })),
+                .map(({ kind, field, description }) => {
+                  const feeCurrency = input.currencies?.[field] ?? currency;
+                  return {
+                    kind,
+                    description,
+                    amountMinor: minorAmount(input[field], feeCurrency),
+                    currency: feeCurrency,
+                  };
+                }),
               ...contract.fees
                 .filter((fee) => fee.kind === "other" && !fee.endsOn)
                 .map(({ kind, description, amountMinor, currency }) => ({

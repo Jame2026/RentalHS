@@ -29,7 +29,7 @@ import {
 } from "../deposits/deposit.calculator.ts";
 import { unpaidInvoices } from "../deposits/deposit.repository.ts";
 import { minorOf } from "../tenant-ledger/tenant-ledger.repository.ts";
-import { inScope, type Db } from "./contract.common.ts";
+import { fixedFees, inScope, type Db } from "./contract.common.ts";
 
 const person = (user: { name: string | null; email: string | null } | null) =>
   user?.name ?? user?.email ?? null;
@@ -293,6 +293,8 @@ export async function contractDetail(
       ...rowSelect,
       electricityRate: true,
       waterRate: true,
+      electricityRateCurrency: true,
+      waterRateCurrency: true,
       dueDay: true,
       motorbikes: true,
       cars: true,
@@ -364,7 +366,7 @@ export async function contractDetail(
     if (own)
       return {
         unitPrice: own.toString(),
-        currency,
+        currency: found[`${kind}RateCurrency`] ?? currency,
         isDefault: false,
         basis: "metered",
       };
@@ -406,6 +408,20 @@ export async function contractDetail(
     trashFeeMinor: fee("trash"),
     internetFeeMinor: fee("internet"),
     maintenanceFeeMinor: fee("maintenance"),
+    currencies: {
+      ...Object.fromEntries(
+        fixedFees.flatMap(({ kind, field }) => {
+          const own = found.fees.find((item) => item.kind === kind);
+          return own ? [[field, own.currency]] : [];
+        }),
+      ),
+      ...(found.electricityRate && {
+        electricityRate: found.electricityRateCurrency ?? currency,
+      }),
+      ...(found.waterRate && {
+        waterRate: found.waterRateCurrency ?? currency,
+      }),
+    },
     motorbikes: found.motorbikes,
     cars: found.cars,
     monthlyFees: monthlyFees(found, defaults, found.room)

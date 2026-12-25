@@ -3,13 +3,11 @@ import type { Request as ExpressRequest, RequestHandler } from "express";
 import { NextRequest } from "next/server";
 import { requestContext, setClientAddress } from "./request-context";
 
-type WebHandler =
-  | (() => Promise<Response> | Response)
-  | ((request: Request) => Promise<Response> | Response)
-  | ((
-      request: Request,
-      context: { params: Promise<any> },
-    ) => Promise<Response> | Response);
+type RouteParams = Record<string, string>;
+type WebHandler<P extends RouteParams> = (
+  request: Request,
+  context: { params: Promise<P> },
+) => Promise<Response> | Response;
 
 function toWebRequest(req: ExpressRequest): Request {
   const protocol = req.protocol || "http";
@@ -38,17 +36,20 @@ function toWebRequest(req: ExpressRequest): Request {
   return new NextRequest(url, init);
 }
 
-export function adapt(handler: WebHandler): RequestHandler {
+export function adapt<P extends RouteParams>(
+  handler: WebHandler<P>,
+): RequestHandler {
   return async (req, res, next) => {
     try {
       const webReq = toWebRequest(req);
       setClientAddress(webReq, req.ip);
-      const params: Record<string, string> = {};
+      const params: RouteParams = {};
       for (const [key, value] of Object.entries(req.params)) {
         params[key] = Array.isArray(value) ? value.join("/") : String(value);
       }
       const response = await requestContext.run(webReq, () =>
-        handler(webReq, { params: Promise.resolve(params) }),
+        // The route path decides which names exist, so it must match P.
+        handler(webReq, { params: Promise.resolve(params as P) }),
       );
       res.status(response.status);
       const setCookies = response.headers.getSetCookie?.() ?? [];

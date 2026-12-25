@@ -294,7 +294,9 @@ const closing = (contract: Prisma.Sql) => sql`
 function history({ propertyIds, ledgerIds, filters }: ReportScope) {
   const { from, to, action } = filters;
   return sql`
-  WITH RECURSIVE scoped AS (
+  -- Without NOT MATERIALIZED, PostgreSQL guesses a few rows here and compares
+  -- every assignment with every other one.
+  WITH RECURSIVE scoped AS NOT MATERIALIZED (
     SELECT a.*, r.unit, r.archived_at, f.property_id,
       p.name AS property, p.name_km AS property_km
     FROM room_assignments a

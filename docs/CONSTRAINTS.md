@@ -50,6 +50,7 @@ See [Setup](setup.md) for configuration.
 - **A deleted room with history keeps its number.** The unique index on rooms also covers archived ones, and no screen restores them.
 - **The Excel form on the Properties list has no Khmer name.** Importing one leaves it empty. The v4 workbook in Property records has it.
 - **Google and Apple sign-in are untested** against the real providers.
+- **Two packages used by `minio` 8.0.7 have open advisories.** They are `decode-uri-component` 0.2.2 and `stream-json` 1.9.1. The app never runs the affected code: `minio` only builds query strings and loads only the JSON Lines parser. Do not override them; the fixed versions are ES modules that `minio` cannot load correctly. Upgrade `minio` when a newer release drops them. Checked on 2026-12-24.
 
 ## Open decisions
 

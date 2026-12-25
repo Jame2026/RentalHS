@@ -1,12 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
-import { useForm } from "react-hook-form";
-import type {
-  ContractActionResult,
-  ContractDetail,
-  ContractRate,
+import { useLocale, useTranslations } from "next-intl";
+import { useForm, useWatch } from "react-hook-form";
+import {
+  termAmounts,
+  type ContractActionResult,
+  type ContractDetail,
+  type ContractRate,
+  type TermCurrencies,
 } from "@/shared/types/contract.types";
 import { addDays } from "@/shared/utils/contract";
 import { localDate } from "@/shared/utils/date";
@@ -22,6 +24,7 @@ import {
 import { contractsApi } from "../api/contracts.api";
 import { FormEnd } from "./ContractFormParts";
 import { parseZero } from "./settlement";
+import { termCurrency, validRate } from "./term-currency";
 
 type Form = {
   startDate: string;
@@ -72,10 +75,44 @@ export function ContractTermsModal({
   onSaved: (result: ContractActionResult) => void;
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const { currency } = contract;
-  // Empty when the property's fee applies.
-  const typedFee = (minor: string | null) =>
-    minor === null ? "" : toTyped(minor, currency);
+  // The contract's own amounts. Null when the property's applies.
+  const saved = {
+    waterFee: contract.waterFeeMinor,
+    internetFee: contract.internetFeeMinor,
+    maintenanceFee: contract.maintenanceFeeMinor,
+    trashFee: contract.trashFeeMinor,
+    electricityRate: ownRate(contract.electricityRate),
+    waterRate: ownRate(contract.waterRate),
+  };
+  const [currencies, setCurrencies] = useState(
+    () =>
+      Object.fromEntries(
+        termAmounts.map((name) => [
+          name,
+          termCurrency(
+            saved[name] === null
+              ? null
+              : {
+                  value: saved[name],
+                  currency: contract.currencies[name] ?? currency,
+                },
+            currency,
+            locale,
+          ),
+        ]),
+      ) as Required<TermCurrencies>,
+  );
+  const typedFee = (name: (typeof fees)[number][0]) =>
+    saved[name] === null ? "" : toTyped(saved[name], currencies[name]);
+  // In Khmer, emptying a dollar amount makes its field a riel one.
+  const toRiel =
+    (name: (typeof termAmounts)[number]) =>
+    ({ target }: { target: { value: string } }) => {
+      if (locale === "km" && !target.value.trim())
+        setCurrencies((all) => ({ ...all, [name]: "KHR" }));
+    };
   const [requestKey] = useState(() => crypto.randomUUID());
   // The first day a renewal can start on.
   const [earliest] = useState(() =>
@@ -84,28 +121,35 @@ export function ContractTermsModal({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<Form>({
     defaultValues: {
       startDate: renew ? earliest : contract.startDate,
       endDate: renew ? addDays(earliest, 364) : (contract.endDate ?? ""),
       rent: toTyped(contract.rentMinor, currency),
-      waterFee: toTyped(contract.waterFeeMinor, currency),
-      internetFee: typedFee(contract.internetFeeMinor),
-      maintenanceFee: typedFee(contract.maintenanceFeeMinor),
-      trashFee: typedFee(contract.trashFeeMinor),
+      waterFee: typedFee("waterFee"),
+      internetFee: typedFee("internetFee"),
+      maintenanceFee: typedFee("maintenanceFee"),
+      trashFee: typedFee("trashFee"),
       motorbikes: String(contract.motorbikes),
       cars: String(contract.cars),
-      electricityRate: ownRate(contract.electricityRate),
-      waterRate: ownRate(contract.waterRate),
+      electricityRate: saved.electricityRate,
+      waterRate: saved.waterRate,
       dueDay: contract.dueDay ? String(contract.dueDay) : "",
     },
   });
+  const amounts = useWatch({ control, name: termAmounts });
+  const converts = termAmounts.some(
+    (name, index) =>
+      currencies[name] !== currency && /[1-9១-៩]/.test(amounts[index]),
+  );
   const save = useMutation({
     mutationFn: ({ startDate, ...form }: Form) => {
       const terms = {
         ...form,
         waterFee: form.waterFee.trim() || "0",
+        currencies,
       };
       return renew
         ? contractsApi.renew(contract.id, { ...terms, startDate, requestKey })
@@ -188,7 +232,7 @@ export function ContractTermsModal({
           {fees.map(([name, label]) => (
             <FormField
               key={name}
-              label={`${t(label)} (${currency})`}
+              label={`${t(label)} (${currencies[name]})`}
               hint={t(name === "waterFee" ? "conWaterHint" : "conFeeHint")}
               error={errors[name] && t("conInvalidNumber")}
             >
@@ -199,8 +243,10 @@ export function ContractTermsModal({
                   className="tabular-nums"
                   {...field}
                   {...register(name, {
+                    onChange: toRiel(name),
                     validate: (value) =>
-                      !value.trim() || parseZero(value, currency) !== null,
+                      !value.trim() ||
+                      parseZero(value, currencies[name]) !== null,
                   })}
                 />
               )}
@@ -209,7 +255,7 @@ export function ContractTermsModal({
           {rates.map(([name, label, unit]) => (
             <FormField
               key={name}
-              label={`${t(label)} (${currency}/${unit})`}
+              label={`${t(label)} (${currencies[name]}/${unit})`}
               hint={t("conRateHint")}
               error={errors[name] && t("conInvalidNumber")}
             >
@@ -220,7 +266,8 @@ export function ContractTermsModal({
                   className="tabular-nums"
                   {...field}
                   {...register(name, {
-                    validate: matches(/^(\d{1,9}(\.\d{1,6})?)?$/),
+                    onChange: toRiel(name),
+                    validate: (value) => validRate(value, currencies[name]),
                   })}
                 />
               )}
@@ -265,6 +312,11 @@ export function ContractTermsModal({
             )}
           </FormField>
         </div>
+        {converts && (
+          <p className="text-sm text-secondary-text khmer-safe">
+            {t("conConvertNote")}
+          </p>
+        )}
         <FormEnd
           error={save.error}
           conflict="conErrorOverlap"

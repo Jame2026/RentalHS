@@ -206,6 +206,9 @@ describe("contract input", () => {
     expect(valid({ rent: "-1" })).toBe(false);
     expect(valid({ rent: "1e3" })).toBe(false);
     expect(valid({ waterFee: "1.234" })).toBe(false);
+    expect(valid({ currencies: { waterFee: "KHR" } })).toBe(true);
+    expect(valid({ currencies: { waterFee: "THB" } })).toBe(false);
+    expect(valid({ currencies: { rent: "KHR" } })).toBe(false);
     expect(valid({ dueDay: "28" })).toBe(true);
     expect(valid({ dueDay: "29" })).toBe(false);
     expect(valid({ status: "active" })).toBe(false);

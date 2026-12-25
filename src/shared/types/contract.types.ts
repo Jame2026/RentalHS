@@ -46,6 +46,19 @@ export type ContractList = {
   sample: boolean;
 };
 
+// Fees and rates that can be in another currency than the rent.
+export const termAmounts = [
+  "waterFee",
+  "internetFee",
+  "maintenanceFee",
+  "trashFee",
+  "electricityRate",
+  "waterRate",
+] as const;
+export type TermCurrencies = Partial<
+  Record<(typeof termAmounts)[number], Currency>
+>;
+
 // A unit price per kWh or m³. isDefault: from the property, not the contract.
 export type ContractRate = {
   unitPrice: string;
@@ -134,6 +147,8 @@ export type ContractDetail = ContractRow & {
   internetFeeMinor: Minor | null;
   maintenanceFeeMinor: Minor | null;
   trashFeeMinor: Minor | null;
+  // The currency of each amount the contract sets itself.
+  currencies: TermCurrencies;
   motorbikes: number;
   cars: number;
   // Everything charged each month beside rent, usage and fixed water.

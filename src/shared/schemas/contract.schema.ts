@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ContractStatus } from "../enums/contract-status.ts";
-import { contractStates } from "../types/contract.types.ts";
+import { contractStates, termAmounts } from "../types/contract.types.ts";
 import { settlementModes } from "../utils/deposit-split.ts";
 import { fromKhmerNumber } from "../utils/khmer-number.ts";
 import { dateSchema, idSchema } from "../utils/validation.ts";
@@ -73,6 +73,10 @@ const terms = {
   electricityRate: optional(rate),
   waterRate: optional(rate),
   dueDay: optional(digits.pipe(z.string().regex(/^([1-9]|1\d|2[0-8])$/))),
+  // Currency of each fee and rate. One left out is in the contract currency.
+  currencies: z
+    .partialRecord(z.enum(termAmounts), z.enum(["USD", "KHR"]))
+    .default({}),
 };
 export const contractTermsSchema = z.strictObject({
   ...terms,

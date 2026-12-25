@@ -23,6 +23,7 @@ An agent may be unable to see its exact usage or run `/compact` itself. It then 
 
 - Use pnpm only. Never add an npm, Yarn or Bun lockfile.
 - Self-host PostgreSQL and MinIO. Do not replace them with managed third-party services.
+- Keep `exceljs` in `serverExternalPackages` in `next.config.ts`. Its `unzipper` 0.12.5 has optional S3 code that needs `@aws-sdk/client-s3`, which is not installed. Bundling it breaks the Properties page.
 - Use snake_case for database columns. Prisma maps them to camelCase fields with `@map`.
 
 ### Inventory
@@ -58,6 +59,7 @@ Built on 2026-12-24 and committed in `ee3689a`. The migration `20261224000100_kh
 
 - Each organization sets its own exchange rate, from a date. An invoice keeps the rate it was issued with. A month not billed yet follows the current rate.
 - An invoice has one currency. Riel paid on a dollar invoice is stored in dollars at that invoice's rate, with the riel received beside it. A payment in both currencies makes two payments and two receipts in one transaction. Paying more than the amount due is refused.
+- Rent is in the contract currency. Each contract fee, electricity rate and water rate has its own. In Khmer, new ones are typed in riel; the owner chose this on 2026-12-25. Never relabel a saved amount when the language changes. A dollar contract with riel fees cannot be billed without an exchange rate. The migration `20261225000100` is applied to local RentalHS.
 
 **Meter readings**
 
@@ -103,6 +105,21 @@ Added on 2026-12-24, not committed. Migrations `20261224000300` and `20261224000
 Added on 2026-12-24. `updateRoom` and `deleteRoom` in `room.actions.ts` lock the property, then the room. Both use the existing `rooms:create` permission. Deleting sets `archived_at` when the room has any past record, otherwise it removes the row and its meters. No migration was needed.
 
 Uploaded room photos are stored as `/api/v1/rooms/<id>/photos/<name>` in the existing `cover_image_url` and `gallery_images` columns; `room.photos.ts` maps that address to a file in STORAGE_DIR. A save may keep a room's own uploaded addresses but not another room's.
+
+## Performance
+
+Measured on 2026-12-24 with `fast-anything`, Node's profiler and a temporary database: 1,000 rooms, 900 contracts, 9,900 invoices and 21,600 meter readings. Times are median API responses on one PC, without page rendering or network.
+
+| Data for | Before | After |
+|---|---|---|
+| Room Assignment History | 830 ms | 106 ms |
+| Generate Billing | 467 ms | 229 ms |
+| Meter Readings | 460 ms | 255 ms |
+
+- Do not port code to Rust for speed. The time goes to PostgreSQL and Prisma, whose engine is already Rust. The app's own calculations take about 25 ms per billing request.
+- `loadReadings` fetches only the month's readings and the last one before it. Loading the full history made these pages slower every month.
+- Keep `NOT MATERIALIZED` on `scoped` in the history report. Without it PostgreSQL compares every assignment with every other one.
+- Every other list and report endpoint measured took about 200 ms or less.
 
 ## Unresolved
 

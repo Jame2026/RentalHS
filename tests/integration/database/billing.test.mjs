@@ -121,6 +121,39 @@ async function verify(db) {
     "missingReadings",
   );
 
+  // Long history and extra readings during the month leave usage unchanged:
+  // it runs from the last reading before the month to the newest one in it.
+  const electricity = reference.electricity.meters[0];
+  const long = await db.meter.findUniqueOrThrow({
+    where: { id: electricity.meterId },
+    select: { roomId: true },
+  });
+  const history = await db.meter.create({
+    data: {
+      roomId: long.roomId,
+      serial: "HISTORY",
+      utility: "electricity",
+      readings: {
+        create: [
+          ...Array.from({ length: 60 }, (_, i) => ({
+            readingDate: new Date(day("2026-10-20").getTime() - i * 864e5),
+            value: 500 - i,
+          })),
+          { readingDate: day("2026-11-10"), value: 520 },
+          { readingDate: day("2026-11-25"), value: 545 },
+          { readingDate: day("2026-12-05"), value: 900 },
+        ],
+      },
+    },
+  });
+  const [loaded] = await loadContracts(db, ["default"], period, [ready]);
+  const { previous, current } = loaded.electricity.meters.find(
+    (meter) => meter.meterId === history.id,
+  );
+  assert.deepEqual([previous, current], ["500", "545"]);
+  await db.meterReading.deleteMany({ where: { meterId: history.id } });
+  await db.meter.delete({ where: { id: history.id } });
+
   // Two concurrent runs for the same contract create one invoice.
   const runs = await Promise.all([
     generateInvoices(db, request(), [

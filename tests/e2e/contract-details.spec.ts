@@ -1,6 +1,7 @@
 import { test, expect } from "../setup/browser";
 import asn from "../../messages/km/assignments.json";
 import km from "../../messages/km/contracts.json";
+import common from "../../messages/km/common.json";
 
 const demoSaved = "Demo: the form is valid. Nothing was saved.";
 const first = "/en/contracts/sample-contract-1";
@@ -142,4 +143,39 @@ test("Khmer checkout is one form that fits a phone", async ({ page }) => {
   await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(page.getByText(km.conDemoSaved)).toBeVisible();
+});
+
+test("the Khmer form takes new fees and rates in riel and the rent in dollars", async ({
+  page,
+}) => {
+  await page.goto("/km/contracts/sample-contract-1", {
+    waitUntil: "networkidle",
+  });
+  await page.getByRole("button", { name: km.conEdit }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel(km.conRent + " (USD)")).toHaveValue("120.00");
+  for (const label of [km.conWaterFee, km.conMaintenanceFee, km.conTrashFee])
+    await expect(dialog.getByLabel(label + " (KHR)")).toBeVisible();
+  await expect(
+    dialog.getByLabel(km.conElectricityRate + " (KHR/kWh)"),
+  ).toBeVisible();
+
+  // A saved dollar amount stays in dollars until it is emptied.
+  const water = dialog.getByLabel(km.conWaterRate + " (USD/m³)");
+  await expect(water).toHaveValue("0.5");
+  await water.fill("");
+  await dialog.getByLabel(km.conWaterRate + " (KHR/m³)").fill("0.5");
+  await dialog.getByLabel(km.conTrashFee + " (KHR)").fill("10000");
+  await expect(dialog.getByText(km.conConvertNote)).toBeVisible();
+  const request = page.waitForRequest((item) => item.method() === "PATCH");
+  await dialog.getByRole("button", { name: common.save }).click();
+  await expect(dialog.getByText(km.conInvalidNumber)).toBeVisible();
+  await dialog.getByLabel(km.conWaterRate + " (KHR/m³)").fill("2000");
+  await dialog.getByRole("button", { name: common.save }).click();
+  expect((await request).postDataJSON()).toMatchObject({
+    rent: "120.00",
+    trashFee: "10000",
+    waterRate: "2000",
+    currencies: { trashFee: "KHR", waterRate: "KHR", internetFee: "USD" },
+  });
 });

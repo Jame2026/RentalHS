@@ -698,9 +698,12 @@ model Contract {
   status          ContractStatus      @default(draft)
   rent            Decimal             @db.Decimal(18, 2)
   currency        Currency            @default(USD)
-  // Unit prices in the contract currency that replace the property's rates.
+  // Unit prices that replace the property's rates. An empty currency is the
+  // contract's.
   electricityRate Decimal?            @map("electricity_rate") @db.Decimal(18, 6)
   waterRate       Decimal?            @map("water_rate") @db.Decimal(18, 6)
+  electricityRateCurrency Currency?   @map("electricity_rate_currency")
+  waterRateCurrency Currency?         @map("water_rate_currency")
   // Day of the month payment is due, 1 to 28.
   dueDay          Int?                @map("due_day")
   // Vehicles charged at the property's parking fees.
