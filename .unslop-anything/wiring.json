@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "targets": [
+    "src/frontend/features/billing/components/BillingPreviewModal.tsx",
+    "src/frontend/features/invoices/InvoicePage.tsx",
+    "src/frontend/features/contracts/components/NewInvoiceModal.tsx"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "src/frontend/features/billing/components/BillingPreviewModal.tsx",
+      "file": "src/frontend/features/billing/components/BillingPreviewModal.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClose onClose",
+      "line": 22,
+      "file": "src/frontend/features/billing/components/BillingPreviewModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onClose",
+      "line": 111,
+      "file": "src/frontend/features/billing/components/BillingPreviewModal.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/frontend/features/invoices/InvoicePage.tsx",
+      "file": "src/frontend/features/invoices/InvoicePage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setPaying",
+      "line": 68,
+      "file": "src/frontend/features/invoices/InvoicePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setPaying",
+      "line": 247,
+      "file": "src/frontend/features/invoices/InvoicePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSaved setPaying",
+      "line": 248,
+      "file": "src/frontend/features/invoices/InvoicePage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/frontend/features/contracts/components/NewInvoiceModal.tsx",
+      "file": "src/frontend/features/contracts/components/NewInvoiceModal.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClose onClose",
+      "line": 80,
+      "file": "src/frontend/features/contracts/components/NewInvoiceModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit event.preventDefault",
+      "line": 83,
+      "file": "src/frontend/features/contracts/components/NewInvoiceModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange save.reset",
+      "line": 96,
+      "file": "src/frontend/features/contracts/components/NewInvoiceModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick preview.refetch",
+      "line": 108,
+      "file": "src/frontend/features/contracts/components/NewInvoiceModal.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose onClose",
+      "line": 142,
+      "file": "src/frontend/features/contracts/components/NewInvoiceModal.tsx"
+    }
+  ]
+}

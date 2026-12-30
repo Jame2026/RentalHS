@@ -35,6 +35,8 @@ export type InvoiceLine = {
   amountMinor: MinorAmount;
 };
 export type InvoiceDetail = InvoiceRow & {
+  // Included in paidMinor, not a second deduction.
+  advanceMinor?: MinorAmount;
   propertyKm: string;
   address: string;
   language: "en" | "km" | "both";

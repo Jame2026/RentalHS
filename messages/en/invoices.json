@@ -25,6 +25,7 @@
   "invcState_voided": "Voided",
   "invcNone": "No invoices found.",
   "invcDenied": "You do not have permission to see invoices.",
+  "invcPreviewPdf": "Preview PDF",
   "invcPdf": "Download PDF",
   "invcDescription": "Description",
   "invcReadings": "Readings",

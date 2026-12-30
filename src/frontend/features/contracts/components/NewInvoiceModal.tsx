@@ -1,4 +1,5 @@
 "use client";
+import { InvoicePdfActions } from "@/frontend/features/invoices/InvoicePdfActions";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -118,14 +119,7 @@ export function NewInvoiceModal({
                 <span className="khmer-safe">
                   {t("conInvoiceExists", { number: bill.invoice.number })}
                 </span>
-                <a
-                  className="btn btn-sm"
-                  href={`/api/v1/invoices/${encodeURIComponent(bill.invoice.id)}/pdf`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t("conInvoiceOpen")}
-                </a>
+                <InvoicePdfActions document={bill.invoice} />
               </Alert>
             )}
             {bill && !bill.invoice && !ready && (

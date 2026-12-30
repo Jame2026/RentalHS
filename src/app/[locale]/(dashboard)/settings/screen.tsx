@@ -7,6 +7,7 @@ import {
   BuildingStorefrontIcon,
   ArchiveBoxIcon,
   DocumentCurrencyDollarIcon,
+  DocumentDuplicateIcon,
   HashtagIcon,
   PaintBrushIcon,
 } from "@/frontend/lib/icons";
@@ -32,6 +33,13 @@ const cards = [
     icon: ArchiveBoxIcon,
     title: "invSettings",
     hint: "invSettingsHint",
+  },
+  {
+    id: "invoice-settings",
+    path: "invoices",
+    icon: DocumentDuplicateIcon,
+    title: "invoiceSettingsTitle",
+    hint: "invoiceSettingsHint",
   },
   {
     id: "numbering-settings",
@@ -67,17 +75,19 @@ const mayOpen = (path: string) =>
   );
 
 export default async function Settings() {
-  const [locale, t, loginPage, numbering, rate] = await Promise.all([
+  const [locale, t, loginPage, numbering, rate, invoices] = await Promise.all([
     getLocale(),
     getTranslations(),
     mayOpen("login-page/settings"),
     mayOpen("document-numbers"),
     mayOpen("exchange-rate"),
+    mayOpen("invoice-settings"),
   ]);
   const visible = cards.filter(
     ({ path }) =>
       (path !== "login-page" || loginPage) &&
       (path !== "numbering" || numbering) &&
+      (path !== "invoices" || invoices) &&
       (path !== "exchange-rate" || rate),
   );
   return (

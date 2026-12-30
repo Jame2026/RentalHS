@@ -163,7 +163,11 @@ export async function findInvoice(
       allocations: {
         ...paid,
         orderBy: { createdAt: "asc" },
-        select: { amount: true, payment: { include: { receipt: true } } },
+        select: {
+          amount: true,
+          appliedFromId: true,
+          payment: { include: { receipt: true } },
+        },
       },
     },
   });
@@ -172,6 +176,13 @@ export async function findInvoice(
   const base = toRow(row, today);
   return {
     ...base,
+    advanceMinor: row.allocations
+      .reduce(
+        (sum, part) =>
+          part.appliedFromId ? sum + minorOf(part.amount, row.currency) : sum,
+        0n,
+      )
+      .toString(),
     propertyKm: property.nameKm ?? "",
     address: fullAddress(property),
     language: row.contract.tenants[0]?.tenant.language ?? "both",

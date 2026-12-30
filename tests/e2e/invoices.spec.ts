@@ -20,8 +20,23 @@ test("Khmer fonts, theme switching and invoice download", async ({ page }) => {
   });
 
   expect(weights).toEqual(["400", "600"]);
+  const preview = page
+    .getByRole("link", { name: /^(Preview PDF|មើល PDF ជាមុន)/ })
+    .first();
+  const downloadLink = page
+    .getByRole("link", { name: /^(Download PDF|ទាញយក PDF)/ })
+    .first();
+  await expect(preview).toHaveAttribute("target", "_blank");
+  const href = await downloadLink.getAttribute("href");
+  const inline = `${href}?disposition=inline`;
+  await expect(preview).toHaveAttribute("href", inline);
+  const response = await page.request.get(inline);
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
+  expect(response.headers()["content-disposition"]).toMatch(/^inline;/);
+
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: /^PDF/ }).first().click();
+  await downloadLink.click();
   const file = await download;
   expect(await file.failure()).toBeNull();
   const bytes = await readFile(await file.path());

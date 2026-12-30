@@ -1,9 +1,10 @@
 "use client";
+import { InvoicePdfActions } from "@/frontend/features/invoices/InvoicePdfActions";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { Modal } from "@/frontend/components/ui/Modal";
 import { Alert } from "@/frontend/components/ui/Alert";
-import { ArrowDownTrayIcon, LockClosedIcon } from "@/frontend/lib/icons";
+import { LockClosedIcon } from "@/frontend/lib/icons";
 import { ledgerApi } from "../api/tenant-ledger.api";
 import { ledgerKeys } from "../hooks/useLedgerSummary";
 import type { LedgerRow } from "../types/tenant-ledger.types";
@@ -137,13 +138,7 @@ export function LedgerTransactionModal({
       </p>
       <div className="flex flex-wrap justify-end gap-2">
         {detail?.invoice && !sample && (
-          <a
-            className="btn btn-sm h-10 rounded-lg border-base-300 bg-base-100"
-            href={`/api/v1/invoices/${encodeURIComponent(detail.invoice.id)}/pdf`}
-          >
-            <ArrowDownTrayIcon aria-hidden="true" className="size-4" />
-            {t("ledgerDownloadInvoice")}
-          </a>
+          <InvoicePdfActions document={detail.invoice} />
         )}
         <button
           type="button"

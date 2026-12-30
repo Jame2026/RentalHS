@@ -25,6 +25,7 @@
   "invcState_voided": "បានលុបចោល",
   "invcNone": "រកមិនឃើញវិក្កយបត្រទេ។",
   "invcDenied": "អ្នកមិនមានសិទ្ធិមើលវិក្កយបត្រទេ។",
+  "invcPreviewPdf": "មើល PDF ជាមុន",
   "invcPdf": "ទាញយក PDF",
   "invcDescription": "បរិយាយ",
   "invcReadings": "លេខកុងទ័រ",

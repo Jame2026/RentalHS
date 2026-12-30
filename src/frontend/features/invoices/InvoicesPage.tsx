@@ -1,3 +1,4 @@
+import { InvoicePdfActions } from "@/frontend/features/invoices/InvoicePdfActions";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -155,13 +156,7 @@ export function InvoicesPage({
                       <InvoiceBadge state={row.state} />
                     </td>
                     <td className={cell + " text-right"}>
-                      <a
-                        className="btn btn-sm border-base-300 bg-base-100"
-                        download
-                        href={`/api/v1/invoices/${encodeURIComponent(row.id)}/pdf`}
-                      >
-                        PDF<span className="sr-only"> {row.number}</span>
-                      </a>
+                      <InvoicePdfActions document={row} compact />
                     </td>
                   </tr>
                 );

@@ -14,6 +14,8 @@ export const sections = [
   "assignments",
   "reports",
   "invoices",
+  "invoice-fields",
+  "invoice-settings",
   "payments",
   "deposits",
   "notifications",

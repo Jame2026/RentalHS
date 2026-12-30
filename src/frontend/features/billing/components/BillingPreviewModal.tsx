@@ -1,4 +1,5 @@
 "use client";
+import { InvoicePdfActions } from "@/frontend/features/invoices/InvoicePdfActions";
 import { useTranslations } from "next-intl";
 import { Modal } from "@/frontend/components/ui/Modal";
 import type { BillableContract } from "../types/billing.types";
@@ -8,10 +9,12 @@ import { BillingStatusBadge } from "./BillingStatusBadge";
 // Statement lines as the server calculated them; nothing here is saved.
 export function BillingPreviewModal({
   contracts,
+  period,
   periodLabel,
   onClose,
 }: {
   contracts: BillableContract[];
+  period: string;
   periodLabel: string;
   onClose: () => void;
 }) {
@@ -102,6 +105,18 @@ export function BillingPreviewModal({
                     .map((issue) => t("billingIssue_" + issue))
                     .join(", ")}
                 </p>
+              )}
+              {(row.invoice || row.status === "unbilled") && (
+                <div className="mt-3 flex justify-end">
+                  <InvoicePdfActions
+                    document={row.invoice ?? {
+                      id: row.id,
+                      reference: row.reference,
+                      period,
+                      totalMinor: row.totalMinor,
+                    }}
+                  />
+                </div>
               )}
             </article>
           );

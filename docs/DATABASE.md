@@ -6,6 +6,8 @@ The [asset category migration](../prisma/migrations/20261223000300_asset_categor
 
 ## Core records
 
+Invoice Settings use `Setting.key = invoice-settings:<propertyId>` and a versioned [template catalog](../src/shared/schemas/invoice-settings.ts). Treat the JSON as private: it includes bank details and embedded PNG/JPEG images. Only `billing:configure` can manage it. Reprints use the current purpose default, including payment instructions; invoice items, amounts and exchange rates are not rewritten. With no catalog or no template for a purpose, the standard layout and property payment details apply. Invalid stored catalogs fail closed with 409: preserve the row, have an authorized administrator restore its last validated version from backup, and verify the payee before reprinting. Do not delete the row to clear an error.
+
 Property settings use the existing PropertyType, PropertyStatus, Currency and RateBasis enums. The nested billing fields map to Decimal columns and dated UtilityRate rows. The amenities boolean map stores the selected keys in the existing string array. The [settings migration](../prisma/migrations/20261222000100_property_settings/migration.sql) defaults new records to Cambodia and one deposit month without rewriting existing values. Deleting an archived property records `deleted_at`, revokes its memberships and keeps its code, floors, files, rates and audit history.
 
 Use UUID primary keys, explicit foreign keys and UTC creation timestamps. Each property-scoped table carries property_id. Use composite references such as (property_id, room_id) to prevent cross-property links. Add a matching unique key on each referenced parent.

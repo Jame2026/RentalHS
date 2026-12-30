@@ -137,7 +137,11 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | POST | /billing/overdue/preview, /billing/overdue/apply | List overdue invoices and apply the approved penalty rule once per invoice and month. Apply returns 409 without an approved rule A property's own late fee is charged once per invoice. The preview returns the rule for each property |
 | GET, PATCH | /billing/automation | Read or change the automation schedule. Changing needs billing:configure |
 | POST | /invoices/{id}/issue | Freeze charges and assign a number (planned; generated invoices are issued directly) |
-| GET | /invoices/{id}/pdf | Download an authorized copy in the tenant's language |
+| GET | /invoice-settings | Properties where the actor has `billing:configure` |
+| GET, PATCH | /invoice-settings/{propertyId} | Versioned catalog of 1–15 templates. One default per populated purpose. Conflicting revisions return 409. Demo cannot save. |
+| POST | /invoice-settings/{propertyId}/preview | Authorized `{template, format}` blank template with configured branding and payment instructions; `html` returns `{html}`, `pdf` returns an inline A4 PDF. No invoice is created. |
+| GET | /invoices/{id}/pdf | Authorized PDF in the tenant's language; `disposition=inline` previews instead of downloading |
+| GET | /billing/contracts/{id}/pdf | Preview or download an unissued draft with `period=YYYY-MM` and `expectedTotalMinor`; requires invoice read access. Returns conflict on incomplete, changed-total or already billed calculations. Optional `disposition=inline` or `attachment` (default). |
 | POST | /payments | Record a payment and its allocations |
 | POST | /payments/{id}/reversals | Correct a posted payment with a reason |
 | GET | /receipts/{id}/pdf | Reprint a receipt |

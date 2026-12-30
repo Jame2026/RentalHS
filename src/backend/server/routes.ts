@@ -149,8 +149,14 @@ import {
   postReversal,
   postUsage,
 } from "../modules/inventory";
+import {
+  getInvoiceSettings,
+  getInvoiceSettingsProperties,
+  patchInvoiceSettings,
+  postInvoiceSettingsPreview,
+} from "../modules/invoice-settings/controller";
 import { generateInvoice } from "../modules/invoices";
-import { getInvoicePdf } from "../modules/invoices/invoice.pdf";
+import { invoicePdfHandler } from "../modules/invoices/invoice-pdf.controller";
 import {
   checkPaymentReference,
   createPayment,
@@ -290,6 +296,10 @@ export function createApiRouter(): Router {
   router.get("/v1/billing/automation", adapt(getAutomationSettings));
   router.patch("/v1/billing/automation", adapt(patchAutomation));
   router.get("/v1/billing/contracts", adapt(getContracts));
+  router.get(
+    "/v1/billing/contracts/:id/pdf",
+    adapt(invoicePdfHandler("draft")),
+  );
   router.post("/v1/billing/generate", adapt(postGenerate));
   router.get("/v1/billing/results/:id/csv", adapt(getBillingResultCsv));
   router.get("/v1/billing/history", adapt(getHistory));
@@ -448,18 +458,21 @@ export function createApiRouter(): Router {
   );
   router.post("/v1/inventory/:id/usage", adapt(postUsage));
 
+  // v1: Invoice settings
+  router.get("/v1/invoice-settings", adapt(getInvoiceSettingsProperties));
+  router.get("/v1/invoice-settings/:id", adapt(getInvoiceSettings));
+  router.patch("/v1/invoice-settings/:id", adapt(patchInvoiceSettings));
+  router.post(
+    "/v1/invoice-settings/:id/preview",
+    adapt(postInvoiceSettingsPreview),
+  );
+
   // v1: Invoices & Payments
   router.post("/v1/invoices", adapt(generateInvoice));
   router.get("/v1/invoices", adapt(getInvoices));
   router.get("/v1/invoices/:id", adapt(getInvoice));
   router.post("/v1/invoices/:id/payments", adapt(postInvoicePayment));
-  router.get(
-    "/v1/invoices/:id/pdf",
-    adapt(async (_request, { params }) => {
-      const { id } = await (params as Promise<{ id: string }>);
-      return getInvoicePdf(id.slice(0, 64));
-    }),
-  );
+  router.get("/v1/invoices/:id/pdf", adapt(invoicePdfHandler("stored")));
   router.get("/v1/payments", adapt(getPayments));
   router.get("/v1/payments/desk-context", adapt(getPaymentDeskContext));
   router.get("/v1/payments/tenants", adapt(getPaymentTenants));

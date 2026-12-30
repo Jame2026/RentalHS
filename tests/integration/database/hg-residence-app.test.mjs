@@ -258,7 +258,7 @@ async function run(db, url) {
       const bytes = await pdf.body();
       assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
       // English pages need it too, for the riel sign.
-      assert.ok(/Kantumruy/.test(bytes.toString("latin1")), language);
+      assert.ok(/Noto-Sans-Khmer/.test(bytes.toString("latin1")), language);
       if (shots)
         (await import("node:fs")).writeFileSync(
           path.join(shots, `invoice-${language}.pdf`),

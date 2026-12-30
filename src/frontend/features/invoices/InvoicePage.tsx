@@ -1,4 +1,5 @@
 "use client";
+import { InvoicePdfActions } from "@/frontend/features/invoices/InvoicePdfActions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -54,13 +55,7 @@ export function InvoicePage({ invoice }: { invoice: InvoiceDetail }) {
         subtitle={`${localName(invoice.property, invoice.propertyKm, locale)} · ${t("invcRoom")} ${invoice.room}`}
         actions={
           <>
-            <a
-              className="btn h-10 min-h-10 border-base-300 bg-base-100"
-              download
-              href={`/api/v1/invoices/${encodeURIComponent(invoice.id)}/pdf`}
-            >
-              {t("invcPdf")}
-            </a>
+            <InvoicePdfActions document={invoice} />
             {invoice.canPay && (
               <button
                 type="button"

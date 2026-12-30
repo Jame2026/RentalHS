@@ -63,6 +63,8 @@ All tasks start pending. Use [TESTING.md](TESTING.md) for acceptance. Mark a tas
 ## 08 · Monthly billing
 
 - [ ] **G13 · Invoices** — Generate monthly drafts, itemize charges and adjustments, issue and print bills.
+  - [x] Property-scoped Invoice Settings, sample previews and default monthly/checkout PDF layouts. See [template checks](../tests/unit/invoice-settings.test.ts).
+  - [ ] Verify template saving, reload and access denial using isolated PostgreSQL and the full settings UI.
   - [ ] Run the G13 acceptance check and attach evidence. Generation, duplicate prevention and penalties pass in [the database suite](../tests/integration/database/billing.test.mjs); adjustments, the issue step and notification delivery remain.
   - [x] Invoice list, invoice page and PDF in English, Khmer or both. [Tested](../tests/integration/database/hg-residence-app.test.mjs) on 2026-12-24.
 

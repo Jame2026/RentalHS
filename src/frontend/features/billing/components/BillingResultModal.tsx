@@ -1,10 +1,10 @@
 "use client";
+import { InvoicePdfActions } from "@/frontend/features/invoices/InvoicePdfActions";
 import Link from "next/link";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Modal } from "@/frontend/components/ui/Modal";
 import {
-  ArrowDownTrayIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
 } from "@/frontend/lib/icons";
@@ -118,14 +118,7 @@ export function BillingResultModal({
                   {t("billingPdfUnavailable")}
                 </span>
               ) : (
-                <a
-                  className="btn btn-ghost btn-xs"
-                  href={`/api/v1/invoices/${row.invoice!.id}/pdf`}
-                  download
-                >
-                  <ArrowDownTrayIcon aria-hidden="true" className="size-4" />
-                  {t("billingResultPdf")}
-                </a>
+                <InvoicePdfActions document={row.invoice!} compact />
               )}
             </li>
           ))}

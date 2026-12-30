@@ -53,7 +53,7 @@ type Props = {
 
 type Dialog =
   | { kind: "confirm"; preview: BillingPreview }
-  | { kind: "preview"; contracts: BillableContract[]; back?: BillingPreview }
+  | { kind: "preview"; preview: BillingPreview; back?: boolean }
   | { kind: "result"; result: BillingResult }
   | { kind: "overdue" }
   | null;
@@ -151,8 +151,7 @@ export function BillingPage(props: Props) {
   }
   function previewOne(row: BillableContract) {
     preview.mutate([row.id], {
-      onSuccess: (data) =>
-        setDialog({ kind: "preview", contracts: data.contracts }),
+      onSuccess: (data) => setDialog({ kind: "preview", preview: data }),
     });
   }
   function confirm(data: BillingPreview) {
@@ -323,8 +322,8 @@ export function BillingPage(props: Props) {
           onPreview={() =>
             setDialog({
               kind: "preview",
-              contracts: dialog.preview.contracts,
-              back: dialog.preview,
+              preview: dialog.preview,
+              back: true,
             })
           }
           onConfirm={() => confirm(dialog.preview)}
@@ -332,11 +331,12 @@ export function BillingPage(props: Props) {
       )}
       {dialog?.kind === "preview" && (
         <BillingPreviewModal
-          contracts={dialog.contracts}
-          periodLabel={label}
+          contracts={dialog.preview.contracts}
+          period={dialog.preview.period}
+          periodLabel={labelOf(dialog.preview.period, t)}
           onClose={() =>
             setDialog(
-              dialog.back ? { kind: "confirm", preview: dialog.back } : null,
+              dialog.back ? { kind: "confirm", preview: dialog.preview } : null,
             )
           }
         />

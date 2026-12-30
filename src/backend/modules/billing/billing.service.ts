@@ -25,6 +25,7 @@ import { auditActions } from "./billing.constants";
 import {
   applyPenaltyInTransaction,
   batchOptions,
+  dueDate,
   generateInvoiceBatch,
   oncePenaltyKey,
   penaltyAmount,
@@ -107,6 +108,33 @@ const scopeFor = (
   application.demo
     ? Promise.resolve(null)
     : requireBillingScope(permission, propertyId);
+
+// Print only complete, still-unbilled calculations. Unlike the interactive
+// list, a document request must not start renewals or apply advances.
+export async function monthlyDraft(
+  id: string,
+  period: string,
+  expected: string,
+) {
+  const actor = await scopeFor("invoices:read");
+  const contract = actor
+    ? (await loadContracts(prisma, actor.propertyIds, period, [id]))[0]
+    : sampleContracts().find((row) => row.id === id);
+  if (!contract) throw new AppError("NOT_FOUND");
+  const ctx = await context(period);
+  const calculation = calculateContract(contract, ctx);
+  if (
+    calculation.status !== "unbilled" ||
+    calculation.totalMinor.toString() !== expected
+  )
+    throw new AppError("CONFLICT");
+  return {
+    contract,
+    calculation,
+    rate: contract.exchangeRate ?? ctx.exchangeRate,
+    due: dueDate(localDate(), contract.dueDay, ctx.policy.dueDays),
+  };
+}
 
 export async function listBillableContracts(
   query: BillingQuery,
