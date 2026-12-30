@@ -1,21 +1,45 @@
+@page {
+  size: A4;
+  margin: 16mm;
+}
+
 @media print {
-  header,
+  header:not(.print-agreement-root header),
   aside,
-  footer,
+  footer:not(.print-agreement-root footer),
   nav,
   button,
   dialog,
   input,
-  select {
+  select,
+  .print\:hidden {
     display: none !important;
   }
   body,
   .panel {
     background: white !important;
     color: black !important;
-    box-shadow: none;
+    box-shadow: none !important;
   }
   tr {
     break-inside: avoid;
+  }
+  /* Print only the A4 agreement cleanly with no highlights or page splits. */
+  .print-agreement-root article {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  .print-agreement-root mark {
+    background: transparent !important;
+    padding: 0 !important;
+    color: black !important;
+  }
+  .print-agreement-root li,
+  .print-agreement-root footer {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }

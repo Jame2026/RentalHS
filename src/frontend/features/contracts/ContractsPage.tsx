@@ -4,7 +4,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  agreementStatuses,
+  type AgreementStatus,
+} from "@/shared/types/agreement.types";
+import {
   contractStates,
+  type ContractAgreementSummary,
   type ContractList,
 } from "@/shared/types/contract.types";
 import {
@@ -13,13 +18,14 @@ import {
 } from "@/shared/utils/ledger-text";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { Alert } from "@/frontend/components/ui/Alert";
+import { Badge, type BadgeTone } from "@/frontend/components/ui/Badge";
 import { Button } from "@/frontend/components/ui/Button";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
 import { Input } from "@/frontend/components/ui/Input";
+import { Modal } from "@/frontend/components/ui/Modal";
 import { Select } from "@/frontend/components/ui/Select";
 import { LedgerPagination } from "@/frontend/features/tenant-ledger/components/LedgerPagination";
 import { MagnifyingGlassIcon } from "@/frontend/lib/icons";
-import { AgreementTermsModal } from "./components/AgreementTermsModal";
 import { ContractStateBadge } from "./components/ContractStateBadge";
 
 const columns = [
@@ -28,18 +34,71 @@ const columns = [
   "conRoom",
   "conColPeriod",
   "conColRent",
+  "conColAgreement",
   "depColStatus",
 ];
+
+const agreementTones: Record<AgreementStatus | "not_created", BadgeTone> = {
+  details_missing: "warning",
+  ready_to_print: "info",
+  waiting_for_thumbprints: "info",
+  signed: "success",
+  not_created: "neutral",
+};
+
+const agreementActions: Record<AgreementStatus | "not_created", string> = {
+  details_missing: "conAgreementAction_fill_in",
+  ready_to_print: "conAgreementAction_print",
+  waiting_for_thumbprints: "conAgreementAction_upload",
+  signed: "conAgreementAction_view",
+  not_created: "conAgreementAction_create",
+};
+
+function AgreementCell({
+  contractId,
+  agreement,
+  locale,
+}: {
+  contractId: string;
+  agreement: ContractAgreementSummary | null;
+  locale: string;
+}) {
+  const t = useTranslations();
+  const key = agreement?.status ?? "not_created";
+  const label =
+    key === "details_missing"
+      ? t("conAgreementState_details_missing", {
+          count: agreement?.missingCount ?? 0,
+        })
+      : t("conAgreementState_" + key);
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Badge
+        tone={agreementTones[key]}
+        className="h-auto min-h-5 whitespace-nowrap"
+      >
+        {label}
+      </Badge>
+      <Link
+        className="link link-primary text-xs font-medium text-primary-text underline"
+        href={`/${locale}/contracts/${encodeURIComponent(contractId)}?tab=agreement`}
+      >
+        {t(agreementActions[key])}
+      </Link>
+    </div>
+  );
+}
 
 export function ContractsPage({
   list,
   q,
   state,
-  termFields,
+  agreement,
 }: {
   list: ContractList;
   q: string;
   state: string;
+  agreement: string;
   termFields: string;
 }) {
   const t = useTranslations();
@@ -47,20 +106,22 @@ export function ContractsPage({
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
-  const [editing, setEditing] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [pickingTenant, setPickingTenant] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState("");
 
   // Filters and paging live in the URL, so a link reopens the same view.
   function navigate(change: {
     q?: string;
     state?: string;
+    agreement?: string;
     page?: number;
     limit?: number;
   }) {
-    const next = { q, state, page: 1, limit: list.limit, ...change };
+    const next = { q, state, agreement, page: 1, limit: list.limit, ...change };
     const query = new URLSearchParams();
     if (next.q) query.set("q", next.q);
     if (next.state) query.set("state", next.state);
+    if (next.agreement) query.set("agreement", next.agreement);
     if (next.page > 1) query.set("page", String(next.page));
     if (next.limit !== 10) query.set("limit", String(next.limit));
     const search = query.toString();
@@ -77,21 +138,28 @@ export function ContractsPage({
         title={t("contracts")}
         subtitle={t("conSubtitle")}
         actions={
-          list.canEditTerms && (
+          <div className="flex flex-wrap gap-2">
+            {list.canEditTerms && (
+              <Link
+                className="btn border-base-300 bg-base-100"
+                href={`/${locale}/contracts/terms`}
+              >
+                {t("conTermsEdit")}
+              </Link>
+            )}
             <Button
-              className="border-base-300 bg-base-100"
+              className="btn-primary"
               onClick={() => {
-                setNotice("");
-                setEditing(true);
+                setPickerQuery("");
+                setPickingTenant(true);
               }}
             >
-              {t("conTermsEdit")}
+              {t("conNewAgreement")}
             </Button>
-          )
+          </div>
         }
       />
       {list.sample && <Alert tone="info">{t("conSample")}</Alert>}
-      {notice && <Alert tone="success">{notice}</Alert>}
       <section
         aria-label={t("contracts")}
         aria-busy={pending}
@@ -99,7 +167,7 @@ export function ContractsPage({
       >
         {/* The key resets the fields when the URL changes, as with Back. */}
         <form
-          key={`${q}|${state}`}
+          key={`${q}|${state}|${agreement}`}
           role="search"
           className="flex flex-wrap gap-3 p-4"
           onSubmit={(event) => {
@@ -108,6 +176,7 @@ export function ContractsPage({
             navigate({
               q: String(form.get("q")).trim(),
               state: String(form.get("state")),
+              agreement: String(form.get("agreement")),
             });
           }}
         >
@@ -134,14 +203,27 @@ export function ContractsPage({
               </option>
             ))}
           </Select>
+          <Select
+            name="agreement"
+            className="w-full sm:w-52"
+            aria-label={t("conColAgreement")}
+            defaultValue={agreement}
+          >
+            <option value="">{t("conAllAgreements")}</option>
+            {agreementStatuses.map((value) => (
+              <option key={value} value={value}>
+                {t("conAgreementFilter_" + value)}
+              </option>
+            ))}
+          </Select>
           <Button type="submit" className="btn-primary">
             <MagnifyingGlassIcon aria-hidden="true" className="size-4" />
             {t("depFilter")}
           </Button>
-          {(q || state) && (
+          {(q || state || agreement) && (
             <Button
               className="border-base-300 bg-base-100"
-              onClick={() => navigate({ q: "", state: "" })}
+              onClick={() => navigate({ q: "", state: "", agreement: "" })}
             >
               {t("depReset")}
             </Button>
@@ -152,7 +234,7 @@ export function ContractsPage({
         >
           {list.rows.length ? (
             <div className="overflow-x-auto">
-              <table className="table min-w-[820px] text-sm">
+              <table className="table min-w-[960px] text-sm">
                 <caption className="sr-only">{t("contracts")}</caption>
                 <thead className="bg-base-200 text-xs text-secondary-text">
                   <tr>
@@ -192,6 +274,13 @@ export function ContractsPage({
                         {formatLedgerMoney(row.rentMinor, row.currency)}
                       </td>
                       <td>
+                        <AgreementCell
+                          contractId={row.id}
+                          agreement={row.agreement}
+                          locale={locale}
+                        />
+                      </td>
+                      <td>
                         <ContractStateBadge state={row.state} />
                       </td>
                     </tr>
@@ -201,7 +290,11 @@ export function ContractsPage({
             </div>
           ) : (
             <EmptyState>
-              {t(q || state || list.page > 1 ? "conNoMatch" : "conEmpty")}
+              {t(
+                q || state || agreement || list.page > 1
+                  ? "conNoMatch"
+                  : "conEmpty",
+              )}
             </EmptyState>
           )}
         </div>
@@ -215,15 +308,85 @@ export function ContractsPage({
           />
         )}
       </section>
-      {editing && (
-        <AgreementTermsModal
-          fields={termFields}
-          onClose={() => setEditing(false)}
-          onSaved={(result) => {
-            setEditing(false);
-            setNotice(t(result.sample ? "conDemoSaved" : "conSaved"));
-          }}
-        />
+      {pickingTenant && (
+        <Modal
+          title={t("conPickTenantTitle")}
+          onClose={() => setPickingTenant(false)}
+        >
+          <p className="text-sm text-secondary-text khmer-safe">
+            {t("conPickTenantSubtitle")}
+          </p>
+          <Input
+            type="search"
+            value={pickerQuery}
+            onChange={(e) => setPickerQuery(e.target.value)}
+            placeholder={t("conSearch")}
+            aria-label={t("conSearch")}
+          />
+          <ul className="max-h-72 divide-y divide-base-300 overflow-y-auto rounded-lg border border-base-300">
+            {list.rows
+              .filter((row) => {
+                const needle = pickerQuery.trim().toLowerCase();
+                if (!needle) return true;
+                return (
+                  row.tenant.toLowerCase().includes(needle) ||
+                  row.room.toLowerCase().includes(needle) ||
+                  row.reference.toLowerCase().includes(needle)
+                );
+              })
+              .map((row) => (
+                <li key={row.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPickingTenant(false);
+                      startTransition(() =>
+                        router.push(
+                          `/${locale}/contracts/${encodeURIComponent(row.id)}?tab=agreement`,
+                        ),
+                      );
+                    }}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-base-200"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium khmer-safe">
+                        {row.tenant}
+                      </p>
+                      <p className="truncate text-xs text-secondary-text khmer-safe">
+                        {row.reference} · {row.property} — {row.room}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs font-medium text-primary-text">
+                      {t(
+                        agreementActions[row.agreement?.status ?? "not_created"],
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            {list.rows.filter((row) => {
+              const needle = pickerQuery.trim().toLowerCase();
+              if (!needle) return true;
+              return (
+                row.tenant.toLowerCase().includes(needle) ||
+                row.room.toLowerCase().includes(needle) ||
+                row.reference.toLowerCase().includes(needle)
+              );
+            }).length === 0 && (
+              <li className="px-4 py-6 text-center text-sm text-secondary-text khmer-safe">
+                {t("conNoMatch")}
+              </li>
+            )}
+          </ul>
+          <div className="flex justify-end">
+            <Button
+              className="border-base-300 bg-base-100"
+              onClick={() => setPickingTenant(false)}
+            >
+              {t("agtCancel")}
+            </Button>
+          </div>
+        </Modal>
       )}
     </div>
   );

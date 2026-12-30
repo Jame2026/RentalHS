@@ -37,6 +37,11 @@ export const personFields = {
   email: optional(z.email().max(254)),
   gender: z.union([z.literal(""), z.enum(genders)]),
   birthDate: optional(dateSchema.refine((value) => value <= localDate())),
+  birthYear: z.number().int().min(1900).max(2100).nullable().optional(),
+  ethnicity: z.string().trim().max(80).optional(),
+  occupation: z.string().trim().max(120).optional(),
+  nationalId: z.string().trim().max(60).optional(),
+  homeAddress: z.string().trim().max(300).optional(),
   // All empty, or a name and a phone number.
   emergency: z
     .strictObject({

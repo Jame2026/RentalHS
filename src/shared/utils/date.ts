@@ -56,7 +56,7 @@ export function formatDateTime(value: Date | string) {
 
 // Not every browser knows Khmer month names, so they are kept here. Otherwise
 // the server and the browser would show different text.
-const khmerMonths = [
+export const khmerMonths = [
   "មករា",
   "កុម្ភៈ",
   "មីនា",

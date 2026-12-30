@@ -3,6 +3,7 @@ import { roomTerms, roomRate } from "../billing/billing.fees.ts";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { ContractQuery } from "../../../shared/schemas/contract.schema.ts";
 import type {
+  ContractAgreementSummary,
   ContractDepositView,
   ContractDetail,
   ContractMeter,
@@ -10,6 +11,13 @@ import type {
   ContractRow,
   ContractState,
 } from "../../../shared/types/contract.types.ts";
+import { agreementSnapshotSchema } from "../../../shared/schemas/agreement.schema.ts";
+import { fullAddress } from "../../../shared/utils/address.ts";
+import {
+  buildAgreementFieldValues,
+  calculateAgreementStatus,
+  findMissingAgreementFields,
+} from "../../../shared/utils/agreement-template.ts";
 import type { Currency } from "../../../shared/types/currency.types.ts";
 import {
   contractState,
@@ -50,7 +58,38 @@ const rowSelect = {
   tenants: {
     orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }, { tenantId: "asc" }],
     take: 1,
-    select: { tenant: { select: { id: true, name: true, email: true } } },
+    select: {
+      tenant: {
+        select: {
+          id: true,
+          name: true,
+          nameKm: true,
+          email: true,
+          gender: true,
+          birthYear: true,
+          birthDate: true,
+          ethnicity: true,
+          occupation: true,
+          nationalId: true,
+          homeAddress: true,
+          phone: true,
+        },
+      },
+    },
+  },
+  deposits: {
+    orderBy: { receivedAt: "asc" },
+    take: 1,
+    select: { amount: true, currency: true },
+  },
+  agreement: {
+    select: {
+      snapshot: true,
+      minStayMonths: true,
+      printedAt: true,
+      signedAt: true,
+      signedFilePaths: true,
+    },
   },
   room: {
     select: {
@@ -59,7 +98,22 @@ const rowSelect = {
       capacity: true,
       ...roomTerms,
       roomType: { select: { name: true } },
-      floor: { select: { property: { select: { id: true, name: true } } } },
+      floor: {
+        select: {
+          property: {
+            select: {
+              id: true,
+              name: true,
+              address: true,
+              commune: true,
+              district: true,
+              province: true,
+              postalCode: true,
+              country: true,
+            },
+          },
+        },
+      },
     },
   },
 } satisfies Prisma.ContractSelect;
@@ -67,6 +121,63 @@ type RowRecord = Prisma.ContractGetPayload<{ select: typeof rowSelect }>;
 
 const liveRenewal = (row: RowRecord) =>
   row.renewedBy && row.renewedBy.status !== "draft" ? row.renewedBy : null;
+
+function agreementSummaryOf(row: RowRecord): ContractAgreementSummary | null {
+  if (!row.agreement) return null;
+  const parsed = agreementSnapshotSchema.safeParse(row.agreement.snapshot);
+  if (!parsed.success) return null;
+  const snapshot = parsed.data;
+  const tenant = row.tenants[0]?.tenant;
+  const deposit = row.deposits[0];
+  const rentFormatted =
+    row.currency === "USD"
+      ? String(Number(minorOf(row.rent, row.currency)) / 100)
+      : minorOf(row.rent, row.currency).toString();
+  const depositFormatted = deposit
+    ? deposit.currency === "USD"
+      ? String(Number(minorOf(deposit.amount, deposit.currency)) / 100)
+      : minorOf(deposit.amount, deposit.currency).toString()
+    : "";
+  const live = buildAgreementFieldValues({
+    rent: rentFormatted,
+    deposit: depositFormatted,
+    startDate: row.startDate,
+    minStayMonths: row.agreement.minStayMonths,
+    dueDay: snapshot.rules.dueDay,
+    lateFeePerDay: snapshot.rules.lateFeePerDay,
+    cutoffDay: snapshot.rules.cutoffDay,
+    room: row.room.unit,
+    propertyAddress: fullAddress(row.room.floor.property),
+    tenant: tenant
+      ? {
+          name: tenant.nameKm || tenant.name,
+          sex: tenant.gender,
+          year: tenant.birthYear,
+          birthDate: tenant.birthDate,
+          ethnicity: tenant.ethnicity,
+          occupation: tenant.occupation,
+          nationalId: tenant.nationalId,
+          homeAddress: tenant.homeAddress,
+          phone: tenant.phone,
+        }
+      : undefined,
+    landlord: snapshot.landlord,
+    signDate: row.agreement.signedAt,
+  });
+  const values = snapshot.frozenValues
+    ? { ...live, ...snapshot.frozenValues }
+    : live;
+  const missingFields = findMissingAgreementFields(snapshot, values);
+  return {
+    status: calculateAgreementStatus({
+      printedAt: row.agreement.printedAt,
+      signedAt: row.agreement.signedAt,
+      signedFilePaths: row.agreement.signedFilePaths,
+      missingFields,
+    }),
+    missingCount: missingFields.length,
+  };
+}
 
 function toRow(row: RowRecord, today: string): ContractRow {
   const endDate = row.endDate ? dayOf(row.endDate) : null;
@@ -89,6 +200,7 @@ function toRow(row: RowRecord, today: string): ContractRow {
       },
       today,
     ),
+    agreement: agreementSummaryOf(row),
   };
 }
 
@@ -129,7 +241,7 @@ function stateWhere(
 export async function listContracts(
   db: Db,
   propertyIds: readonly string[],
-  { q, state, page, limit }: ContractQuery,
+  { q, state, agreement, page, limit }: ContractQuery,
   today = localDate(),
 ): Promise<{ rows: ContractRow[]; total: number }> {
   const text = { contains: q, mode: "insensitive" as const };
@@ -137,6 +249,40 @@ export async function listContracts(
     AND: [
       inScope(propertyIds),
       state ? stateWhere(state, asDate(today)) : {},
+      agreement === "signed"
+        ? {
+            agreement: {
+              is: {
+                signedAt: { not: null },
+                NOT: { signedFilePaths: { equals: [] } },
+              },
+            },
+          }
+        : agreement === "waiting_for_thumbprints"
+          ? {
+              agreement: {
+                is: {
+                  printedAt: { not: null },
+                  OR: [
+                    { signedAt: null },
+                    { signedFilePaths: { equals: [] } },
+                  ],
+                },
+              },
+            }
+          : agreement === "details_missing" || agreement === "ready_to_print"
+            ? {
+                agreement: {
+                  is: {
+                    printedAt: null,
+                    OR: [
+                      { signedAt: null },
+                      { signedFilePaths: { equals: [] } },
+                    ],
+                  },
+                },
+              }
+            : {},
       q
         ? {
             OR: [
@@ -155,6 +301,23 @@ export async function listContracts(
         : {},
     ],
   };
+  // Statuses details_missing / ready_to_print depend on rendered snapshot
+  // fields, so filter them after mapping in the same single query.
+  if (agreement === "details_missing" || agreement === "ready_to_print") {
+    const rows = (
+      await db.contract.findMany({
+        where,
+        orderBy: [{ startDate: "desc" }, { id: "desc" }],
+        select: rowSelect,
+      })
+    )
+      .map((row) => toRow(row, today))
+      .filter((row) => row.agreement?.status === agreement);
+    return {
+      rows: rows.slice((page - 1) * limit, page * limit),
+      total: rows.length,
+    };
+  }
   const [total, rows] = await Promise.all([
     db.contract.count({ where }),
     db.contract.findMany({

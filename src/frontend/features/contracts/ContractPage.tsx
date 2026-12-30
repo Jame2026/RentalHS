@@ -7,6 +7,8 @@ import type {
   ContractActionResult,
   ContractDetail,
 } from "@/shared/types/contract.types";
+import type { ContractAgreementView } from "@/shared/types/agreement.types";
+import type { AgreementLanguage } from "@/shared/utils/agreement-template";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
 import { Dropdown, dropdownItem } from "@/frontend/components/ui/Dropdown";
@@ -19,7 +21,9 @@ import {
   EnvelopeIcon,
   PrinterIcon,
 } from "@/frontend/lib/icons";
+import { agreementsApi } from "./api/agreements.api";
 import { AgreementCard } from "./components/AgreementCard";
+import { AgreementTab } from "./components/AgreementTab";
 import { ContractTermsModal } from "./components/ContractTermsModal";
 import { DepositCard } from "./components/DepositCard";
 import { DetailsCard } from "./components/DetailsCard";
@@ -28,16 +32,54 @@ import { NewInvoiceModal } from "./components/NewInvoiceModal";
 import { OccupantsCard } from "./components/OccupantsCard";
 
 type Dialog = "edit" | "email" | "invoice" | "renew";
+type Tab = "overview" | "agreement";
 
-export function ContractPage({ contract }: { contract: ContractDetail }) {
+export function ContractPage({
+  contract,
+  initialTab = "overview",
+}: {
+  contract: ContractDetail;
+  initialTab?: Tab;
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [agreementLanguage, setAgreementLanguage] =
+    useState<AgreementLanguage>(locale === "en" ? "en" : "km");
+  const [agreementRecord, setAgreementRecord] =
+    useState<ContractAgreementView | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [notice, setNotice] = useState("");
   const { can, emailBlock, tenantEmail } = contract;
   const base = `/${locale}/contracts/${encodeURIComponent(contract.id)}`;
+
+  function switchTab(next: Tab) {
+    setTab(next);
+    const target = next === "agreement" ? `${base}?tab=agreement` : base;
+    router.replace(target, { scroll: false });
+  }
+
+  async function handlePrintAgreement() {
+    window.print();
+    if (
+      can.manage &&
+      agreementRecord &&
+      !agreementRecord.printedAt &&
+      !(agreementRecord.signedAt && agreementRecord.signedFilePaths.length > 0)
+    ) {
+      try {
+        const updated = await agreementsApi.updateRecord(contract.id, {
+          printedAt: new Date().toISOString(),
+        });
+        setAgreementRecord(updated);
+        startTransition(() => router.refresh());
+      } catch {
+        // Print already opened; status can be retried on next action.
+      }
+    }
+  }
 
   const open = (next: Dialog) => {
     setNotice("");
@@ -116,53 +158,129 @@ export function ContractPage({ contract }: { contract: ContractDetail }) {
             {contract.tenant} · {contract.property} — {contract.room}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden flex-wrap gap-2 md:flex">
-            {quiet("btn border-base-300 bg-base-100")}
-          </div>
-          {can.renew && (
-            <Button className="btn-primary" onClick={() => open("renew")}>
-              <ArrowPathIcon {...icon} />
-              {t("conRenew")}
-            </Button>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          {tab === "agreement" && agreementRecord ? (
+            <>
+              <a
+                className="btn border-base-300 bg-base-100"
+                href={agreementsApi.docUrl(contract.id, agreementLanguage)}
+              >
+                {t("cagDownloadDoc")}
+              </a>
+              <a
+                className="btn border-base-300 bg-base-100"
+                href={agreementsApi.pdfUrl(contract.id, agreementLanguage)}
+              >
+                {t("cagDownloadPdf")}
+              </a>
+              <Button className="btn-primary" onClick={handlePrintAgreement}>
+                <PrinterIcon {...icon} />
+                {agreementRecord.missingFields.length > 0
+                  ? t("cagPrintWithBlanks")
+                  : t("conPrint")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="hidden flex-wrap gap-2 md:flex">
+                {quiet("btn border-base-300 bg-base-100")}
+              </div>
+              {can.renew && (
+                <Button className="btn-primary" onClick={() => open("renew")}>
+                  <ArrowPathIcon {...icon} />
+                  {t("conRenew")}
+                </Button>
+              )}
+              {can.checkout && (
+                <Link className="btn btn-warning" href={`${base}/checkout`}>
+                  <ArrowRightStartOnRectangleIcon {...icon} />
+                  {t("conCheckout")}
+                </Link>
+              )}
+              <div className="md:hidden">
+                <Dropdown
+                  label={t("conMore")}
+                  trigger={<EllipsisVerticalIcon {...icon} />}
+                  triggerClassName="btn border-base-300 bg-base-100"
+                  strategy="fixed"
+                >
+                  {(done) =>
+                    quiet(`${dropdownItem} min-h-11 disabled:opacity-50`, done)
+                  }
+                </Dropdown>
+              </div>
+            </>
           )}
-          {can.checkout && (
-            <Link className="btn btn-warning" href={`${base}/checkout`}>
-              <ArrowRightStartOnRectangleIcon {...icon} />
-              {t("conCheckout")}
-            </Link>
-          )}
-          <div className="md:hidden">
-            <Dropdown
-              label={t("conMore")}
-              trigger={<EllipsisVerticalIcon {...icon} />}
-              triggerClassName="btn border-base-300 bg-base-100"
-              strategy="fixed"
-            >
-              {(done) =>
-                quiet(`${dropdownItem} min-h-11 disabled:opacity-50`, done)
-              }
-            </Dropdown>
-          </div>
         </div>
       </div>
-      {can.manage && emailBlock && (
-        <p id="email-block" className="text-sm text-secondary-text khmer-safe">
+      <div
+        role="tablist"
+        aria-label={t("contracts")}
+        className="flex gap-6 border-b border-base-300 print:hidden"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "overview"}
+          onClick={() => switchTab("overview")}
+          className={`-mb-px border-b-2 pb-2.5 text-sm font-medium transition-colors khmer-safe ${
+            tab === "overview"
+              ? "border-primary text-primary-text"
+              : "border-transparent text-secondary-text hover:text-base-content"
+          }`}
+        >
+          {t("cagTabOverview")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "agreement"}
+          onClick={() => switchTab("agreement")}
+          className={`-mb-px border-b-2 pb-2.5 text-sm font-medium transition-colors khmer-safe ${
+            tab === "agreement"
+              ? "border-primary text-primary-text"
+              : "border-transparent text-secondary-text hover:text-base-content"
+          }`}
+        >
+          {t("conColAgreement")}
+        </button>
+      </div>
+      {tab === "overview" && can.manage && emailBlock && (
+        <p id="email-block" className="text-sm text-secondary-text khmer-safe print:hidden">
           {t("conEmailBlock_" + emailBlock)}
         </p>
       )}
-      {contract.sample && <Alert tone="info">{t("conSample")}</Alert>}
-      {notice && <Alert tone="success">{notice}</Alert>}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="grid min-w-0 gap-5">
-          <DetailsCard contract={contract} onEdit={() => open("edit")} />
-          <OccupantsCard contract={contract} onSaved={saved} />
+      {contract.sample && (
+        <div className="print:hidden">
+          <Alert tone="info">{t("conSample")}</Alert>
         </div>
-        <div className="grid min-w-0 gap-5">
-          <AgreementCard contract={contract} onSaved={saved} />
-          <DepositCard contract={contract} onSaved={saved} />
+      )}
+      {notice && (
+        <div className="print:hidden">
+          <Alert tone="success">{notice}</Alert>
         </div>
-      </div>
+      )}
+      {tab === "agreement" ? (
+        <AgreementTab
+          contractId={contract.id}
+          canManage={can.manage}
+          language={agreementLanguage}
+          onLanguageChange={setAgreementLanguage}
+          onRecordLoaded={setAgreementRecord}
+          onStatusChange={() => startTransition(() => router.refresh())}
+        />
+      ) : (
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid min-w-0 gap-5">
+            <DetailsCard contract={contract} onEdit={() => open("edit")} />
+            <OccupantsCard contract={contract} onSaved={saved} />
+          </div>
+          <div className="grid min-w-0 gap-5">
+            <AgreementCard contract={contract} onSaved={saved} />
+            <DepositCard contract={contract} onSaved={saved} />
+          </div>
+        </div>
+      )}
       {(dialog === "edit" || dialog === "renew") && (
         <ContractTermsModal
           contract={contract}

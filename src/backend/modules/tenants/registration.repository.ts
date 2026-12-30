@@ -1,4 +1,5 @@
 import { logActivity } from "../audit-logs/activity.service.ts";
+import { snapshotAgreementForNewContract } from "../agreements/agreement.repository.ts";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { TenantRegistrationInput } from "../../../shared/schemas/tenant-registration.schema.ts";
 import type {
@@ -393,10 +394,16 @@ export async function registerTenant(
               select: {
                 id: true,
                 number: true,
+                organizationId: true,
                 startDate: true,
                 tenants: { select: { tenantId: true } },
               },
             }),
+        );
+        await snapshotAgreementForNewContract(
+          tx,
+          contract.id,
+          contract.organizationId,
         );
         const { tenantId } = contract.tenants[0];
         for (const utility of ["electricity", "water"] as const)

@@ -16,6 +16,7 @@ import { addDays } from "../../../shared/utils/contract.ts";
 import { localDate } from "../../../shared/utils/date.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { asDate, dayOf } from "../billing/billing.repository.ts";
+import { snapshotAgreementForNewContract } from "../agreements/agreement.repository.ts";
 import {
   activityRoom,
   audit,
@@ -301,6 +302,11 @@ export async function renewContract(
         },
       });
       const next = { ...renewal, room: contract.room };
+      await snapshotAgreementForNewContract(
+        tx,
+        renewal.id,
+        renewal.organizationId,
+      );
       await contractActivity(tx, actor.userId, next, "contract.renew", {
         after: terms(renewal),
       });

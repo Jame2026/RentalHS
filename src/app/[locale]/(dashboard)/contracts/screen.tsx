@@ -20,6 +20,7 @@ export default async function Page({
   const parsed = contractQuerySchema.safeParse({
     q: pick("q")?.slice(0, 80),
     state: pick("state"),
+    agreement: pick("agreement"),
     page: pick("page"),
     limit: pick("limit"),
   });
@@ -35,6 +36,7 @@ export default async function Page({
       list={list}
       q={query.q ?? ""}
       state={query.state ?? ""}
+      agreement={query.agreement ?? ""}
       termFields={termsFields.map((name) => `{${name}}`).join(" ")}
     />
   );

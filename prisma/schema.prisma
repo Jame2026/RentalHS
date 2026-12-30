@@ -195,6 +195,8 @@ model User {
   roomStatusChanges RoomStatusHistory[]
   notificationAttempts NotificationAttempt[]
   telegramLinkTokens   TelegramLinkToken[]
+  publishedAgreementTemplates AgreementTemplate[] @relation("AgreementTemplatePublisher")
+  editedAgreementTemplates    AgreementTemplate[] @relation("AgreementTemplateEditor")
 
   @@map("users")
 }
@@ -349,6 +351,7 @@ model Organization {
   payments   Payment[]
   receipts   Receipt[]
   exchangeRates ExchangeRate[]
+  agreementTemplates AgreementTemplate[]
   createdAt  DateTime             @default(now()) @map("created_at")
   updatedAt  DateTime             @default(now()) @updatedAt @map("updated_at")
 
@@ -661,6 +664,12 @@ model Tenant {
   email                 String?
   gender                Gender?
   birthDate             DateTime?           @map("birth_date") @db.Date
+  // Year of birth when only the year is known (otherwise derived from birthDate).
+  birthYear             Int?                @map("birth_year") @db.SmallInt
+  ethnicity             String?
+  occupation            String?
+  nationalId            String?             @map("national_id")
+  homeAddress           String?             @map("home_address")
   // Where a tenant without a contract belongs. With one, the room decides.
   propertyId            String?             @map("property_id")
   property              Property?           @relation(fields: [propertyId], references: [id])
@@ -747,6 +756,7 @@ model Contract {
   payments        Payment[]
   assetInspections AssetInspection[]
   notificationLogs NotificationLog[]
+  agreement        ContractAgreement?
   createdAt       DateTime            @default(now()) @map("created_at")
   updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at")
 
@@ -1831,4 +1841,79 @@ model TelegramLinkToken {
   @@index([tenantId])
   @@index([expiresAt])
   @@map("telegram_link_tokens")
+}
+
+// =============================================================================
+// Rental Agreements (template drafts/versions + per-contract snapshots)
+// =============================================================================
+
+enum AgreementTemplateStatus {
+  draft
+  published
+}
+
+// One editable draft per organization (enforced by a partial unique index) plus
+// numbered published versions. A trigger blocks UPDATE/DELETE on published rows.
+model AgreementTemplate {
+  id                   String                  @id @default(cuid())
+  organizationId       String                  @map("organization_id")
+  organization         Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  status               AgreementTemplateStatus @default(draft)
+  // Null for the draft; 1, 2, 3... when published.
+  version              Int?
+
+  // Landlord details (empty in seed; never hardcode real IDs or phones).
+  landlordName         String?                 @map("landlord_name")
+  landlordSex          Gender?                 @map("landlord_sex")
+  landlordYear         Int?                    @map("landlord_year") @db.SmallInt
+  landlordId           String?                 @map("landlord_id")
+  landlordPhone        String?                 @map("landlord_phone")
+  landlordAddress      String?                 @map("landlord_address")
+
+  // Rent rules stored as numbers.
+  dueDay               Int                     @default(5) @map("due_day") @db.SmallInt
+  lateFeePerDay        Decimal                 @default(2) @map("late_fee_per_day") @db.Decimal(10, 2)
+  cutoffDay            Int                     @default(15) @map("cutoff_day") @db.SmallInt
+  defaultMinStayMonths Int                     @default(6) @map("default_min_stay_months") @db.SmallInt
+
+  openingParagraph     String                  @default("") @map("opening_paragraph")
+  // Ordered JSON array of { id, title, text, enabled }.
+  clauses              Json                    @default("[]")
+  signatureLine        String                  @default("") @map("signature_line")
+
+  publishedAt          DateTime?               @map("published_at")
+  publishedById        String?                 @map("published_by")
+  publishedBy          User?                   @relation("AgreementTemplatePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  updatedById          String?                 @map("updated_by")
+  updatedBy            User?                   @relation("AgreementTemplateEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  agreements           ContractAgreement[]
+  createdAt            DateTime                @default(now()) @map("created_at")
+  updatedAt            DateTime                @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([organizationId, version])
+  @@index([organizationId, status])
+  @@map("agreement_templates")
+}
+
+// One per contract. Status is derived from the data, never stored:
+// details_missing | ready_to_print | waiting_for_thumbprints | signed.
+model ContractAgreement {
+  id              String             @id @default(cuid())
+  contractId      String             @unique @map("contract_id")
+  contract        Contract           @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  templateId      String?            @map("template_id")
+  template        AgreementTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  templateVersion Int                @map("template_version")
+  // Full copy of landlord, rules, openingParagraph, clauses, signatureLine.
+  snapshot        Json
+  minStayMonths   Int                @map("min_stay_months") @db.SmallInt
+  printedAt       DateTime?          @map("printed_at")
+  signedAt        DateTime?          @map("signed_at")
+  // Private storage keys under private/ (served via authenticated route only).
+  signedFilePaths String[]           @default([]) @map("signed_file_paths")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at")
+
+  @@index([templateId])
+  @@map("contract_agreements")
 }

@@ -58,6 +58,16 @@ function build(index: number, today: string): ContractDetail | null {
       { status, endDate, renewed: false, renewal: false },
       today,
     ),
+    agreement:
+      index === 0
+        ? { status: "details_missing", missingCount: 5 }
+        : index === 1
+          ? { status: "ready_to_print", missingCount: 0 }
+          : index === 2
+            ? { status: "waiting_for_thumbprints", missingCount: 0 }
+            : index === 3
+              ? { status: "signed", missingCount: 0 }
+              : null,
     daysRemaining: daysRemaining(endDate, today),
     dueDay: index % 2 ? null : 16,
     defaultDueDay: null,
@@ -190,13 +200,14 @@ export function sampleContract(id: string, today = localDate()) {
 }
 
 export function sampleContractList(
-  { q, state, page, limit }: ContractQuery,
+  { q, state, agreement, page, limit }: ContractQuery,
   today = localDate(),
 ): { rows: ContractRow[]; total: number } {
   const text = q?.toLowerCase();
   const rows = all(today).filter(
     (row) =>
       (!state || row.state === state) &&
+      (!agreement || row.agreement?.status === agreement) &&
       (!text ||
         row.tenant.toLowerCase().includes(text) ||
         row.room.toLowerCase().includes(text)),

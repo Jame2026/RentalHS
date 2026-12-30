@@ -91,6 +91,20 @@ import {
   readTerms,
 } from "../modules/contracts";
 import {
+  patchContractAgreement,
+  patchContractAgreementTenant,
+  postContractAgreement,
+  postPublishAgreementTemplate,
+  postRefreshContractAgreement,
+  postSignedAgreementFile,
+  putAgreementDraft,
+  readAgreementTemplates,
+  readContractAgreement,
+  readContractAgreementDoc,
+  readContractAgreementPdf,
+  readSignedAgreementFile,
+} from "../modules/agreements";
+import {
   getAssignmentHistory,
   getAssignments,
   postMoveIn,
@@ -288,6 +302,47 @@ export function createApiRouter(): Router {
   router.get("/v1/meter-readings", adapt(readReadings));
   router.put("/v1/meter-readings", adapt(putReadings));
   router.post("/v1/meters/:id/replacement", adapt(postReplacement));
+
+  // v1: Rental agreement templates & per-contract agreement records
+  router.get("/v1/agreement-template", adapt(readAgreementTemplates));
+  router.put("/v1/agreement-template/draft", adapt(putAgreementDraft));
+  router.post(
+    "/v1/agreement-template/publish",
+    adapt(postPublishAgreementTemplate),
+  );
+  router.get("/v1/contracts/:id/agreement-record", adapt(readContractAgreement));
+  router.post(
+    "/v1/contracts/:id/agreement-record",
+    adapt(postContractAgreement),
+  );
+  router.patch(
+    "/v1/contracts/:id/agreement-record",
+    adapt(patchContractAgreement),
+  );
+  router.post(
+    "/v1/contracts/:id/agreement-record/files",
+    adapt(postSignedAgreementFile),
+  );
+  router.get(
+    "/v1/contracts/:id/agreement-record/files",
+    adapt(readSignedAgreementFile),
+  );
+  router.post(
+    "/v1/contracts/:id/agreement-record/refresh",
+    adapt(postRefreshContractAgreement),
+  );
+  router.patch(
+    "/v1/contracts/:id/agreement-record/tenant",
+    adapt(patchContractAgreementTenant),
+  );
+  router.get(
+    "/v1/contracts/:id/agreement-record/doc",
+    adapt(readContractAgreementDoc),
+  );
+  router.get(
+    "/v1/contracts/:id/agreement-record/pdf",
+    adapt(readContractAgreementPdf),
+  );
 
   // v1: Contracts
   router.get("/v1/contracts", adapt(listContractsRoute));

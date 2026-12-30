@@ -1,4 +1,5 @@
 import type { BillableContract } from "./billing.types.ts";
+import type { AgreementStatus } from "./agreement.types.ts";
 import type { RateBasis } from "../schemas/property.schema.ts";
 import type { Currency } from "./currency.types.ts";
 import type { DepositStatus } from "./deposit.types.ts";
@@ -24,6 +25,11 @@ export const contractStates = [
 ] as const;
 export type ContractState = (typeof contractStates)[number];
 
+export type ContractAgreementSummary = {
+  status: AgreementStatus;
+  missingCount: number;
+};
+
 export type ContractRow = {
   id: string;
   reference: string;
@@ -35,6 +41,7 @@ export type ContractRow = {
   currency: Currency;
   rentMinor: Minor;
   state: ContractState;
+  agreement: ContractAgreementSummary | null;
 };
 
 export type ContractList = {

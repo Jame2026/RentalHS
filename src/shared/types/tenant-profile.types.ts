@@ -12,6 +12,11 @@ export type TenantPerson = {
   email: string;
   gender: "" | (typeof genders)[number];
   birthDate: string;
+  birthYear?: number | null;
+  ethnicity?: string;
+  occupation?: string;
+  nationalId?: string;
+  homeAddress?: string;
   emergency: { name: string; relationship: string; phone: string };
   hasPhoto: boolean;
 };

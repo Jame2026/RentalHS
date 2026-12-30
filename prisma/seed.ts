@@ -4,6 +4,7 @@ import { seedRoles } from "./seeds/roles.seed.ts";
 import { seedPermissions } from "./seeds/permissions.seed.ts";
 import { seedProperties } from "./seeds/properties.seed.ts";
 import { seedSettings } from "./seeds/settings.seed.ts";
+import { seedAgreementTemplate } from "./seeds/agreement-template.seed.ts";
 
 const db = new PrismaClient();
 async function main() {
@@ -14,6 +15,7 @@ async function main() {
       const owner = await seedUsers(tx);
       await seedProperties(tx, owner.id, roles.owner);
       await seedSettings(tx);
+      await seedAgreementTemplate(tx);
     },
     { timeout: 30000 },
   );

@@ -26,6 +26,11 @@ export const toPerson = (tenant: Tenant): TenantPerson => ({
   email: tenant.email ?? "",
   gender: tenant.gender ?? "",
   birthDate: tenant.birthDate ? dayOf(tenant.birthDate) : "",
+  birthYear: tenant.birthYear ?? null,
+  ethnicity: tenant.ethnicity ?? "",
+  occupation: tenant.occupation ?? "",
+  nationalId: tenant.nationalId ?? "",
+  homeAddress: tenant.homeAddress ?? "",
   emergency: {
     name: tenant.emergencyName ?? "",
     relationship: tenant.emergencyRelationship ?? "",
@@ -44,6 +49,11 @@ export const personColumns = (
     | "email"
     | "gender"
     | "birthDate"
+    | "birthYear"
+    | "ethnicity"
+    | "occupation"
+    | "nationalId"
+    | "homeAddress"
     | "emergency"
   >,
 ) => ({
@@ -54,6 +64,15 @@ export const personColumns = (
   email: input.email || null,
   gender: input.gender || null,
   birthDate: input.birthDate ? asDate(input.birthDate) : null,
+  birthYear: input.birthYear === undefined ? undefined : input.birthYear,
+  ethnicity:
+    input.ethnicity === undefined ? undefined : input.ethnicity || null,
+  occupation:
+    input.occupation === undefined ? undefined : input.occupation || null,
+  nationalId:
+    input.nationalId === undefined ? undefined : input.nationalId || null,
+  homeAddress:
+    input.homeAddress === undefined ? undefined : input.homeAddress || null,
   emergencyName: input.emergency.name || null,
   emergencyRelationship: input.emergency.relationship || null,
   emergencyPhone: input.emergency.phone || null,

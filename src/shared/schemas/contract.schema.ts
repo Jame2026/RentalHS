@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ContractStatus } from "../enums/contract-status.ts";
+import { agreementStatuses } from "../types/agreement.types.ts";
 import { contractStates, termAmounts } from "../types/contract.types.ts";
 import { settlementModes } from "../utils/deposit-split.ts";
 import { fromKhmerNumber } from "../utils/khmer-number.ts";
@@ -50,6 +51,7 @@ export const documentTypes = ["application/pdf", "image/jpeg", "image/png"];
 export const contractQuerySchema = z.strictObject({
   q: z.string().trim().max(80).optional(),
   state: z.enum(contractStates).optional(),
+  agreement: z.enum(agreementStatuses).optional(),
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
   limit: z.coerce
     .number()
