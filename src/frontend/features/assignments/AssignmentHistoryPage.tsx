@@ -5,6 +5,7 @@ import type { AssignmentHistory } from "@/shared/types/room-assignment.types";
 import { localName } from "@/shared/utils/localized";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -98,9 +99,8 @@ export function AssignmentHistoryPage({
             label={t(name === "from" ? "asnFrom" : "asnTo")}
           >
             {({ id }) => (
-              <Input
+              <DateSelect
                 id={id}
-                type="date"
                 name={name}
                 defaultValue={filters[name]}
               />

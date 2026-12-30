@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import type { DepositSettlement } from "@/shared/schemas/deposit.schema";
 import { ledgerPaymentMethods } from "@/shared/schemas/tenant-ledger.schema";
 import type {
@@ -16,6 +16,7 @@ import {
 } from "@/shared/utils/ledger-text";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -236,16 +237,27 @@ function SettleForm({
           error={errors.date && t("depDateInvalid")}
         >
           {(field) => (
-            <Input
-              required
-              type="date"
-              min={deposit.receivedOn}
-              max={localDate()}
-              {...field}
-              {...register("date", {
+            <Controller
+              control={control}
+              name="date"
+              rules={{
                 validate: (value) =>
-                  value >= deposit.receivedOn && value <= localDate(),
-              })}
+                  !!value &&
+                  value >= deposit.receivedOn &&
+                  value <= localDate(),
+              }}
+              render={({ field: { value, onChange } }) => (
+                <DateSelect
+                  id={field.id}
+                  value={value}
+                  onChange={onChange}
+                  minYear={Math.max(
+                    1990,
+                    Number(deposit.receivedOn.slice(0, 4)) - 1,
+                  )}
+                  maxYear={Number(localDate().slice(0, 4))}
+                />
+              )}
             />
           )}
         </FormField>

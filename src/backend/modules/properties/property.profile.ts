@@ -37,6 +37,20 @@ export const profileColumns = (input: Input) => ({
   ownerName: input.ownerName,
   ownerPhone: input.ownerPhone,
   ownerEmail: input.ownerEmail || null,
+  ownerSex:
+    input.ownerSex === undefined ? undefined : input.ownerSex || null,
+  ownerYear:
+    input.ownerYear === undefined
+      ? undefined
+      : input.ownerYear
+        ? Number(input.ownerYear)
+        : null,
+  ownerNationalId:
+    input.ownerNationalId === undefined
+      ? undefined
+      : input.ownerNationalId || null,
+  ownerAddress:
+    input.ownerAddress === undefined ? undefined : input.ownerAddress || null,
   managerName: input.managerName || null,
   managerPhone: input.managerPhone || null,
   managerEmail:
@@ -102,6 +116,13 @@ export function toProfile(
     ownerName: owner(property.ownerName),
     ownerPhone: owner(property.ownerPhone),
     ownerEmail: owner(property.ownerEmail),
+    ownerSex: seesMoney ? (property.ownerSex ?? "") : "",
+    ownerYear:
+      seesMoney && property.ownerYear !== null
+        ? String(property.ownerYear)
+        : "",
+    ownerNationalId: owner(property.ownerNationalId),
+    ownerAddress: owner(property.ownerAddress),
     managerName: property.managerName ?? "",
     managerPhone: property.managerPhone ?? "",
     managerEmail: property.managerEmail ?? "",

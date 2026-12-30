@@ -19,6 +19,7 @@ import {
 import type { Currency } from "@/shared/types/currency.types";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -597,11 +598,10 @@ export function AssetFormModal({
               {" "}
               <FormField label={t("assetFieldPurchaseDate")}>
                 {(props) => (
-                  <Input
-                    {...props}
-                    type="date"
+                  <DateSelect
+                    id={props.id}
                     value={purchaseDate}
-                    onChange={(e) => handlePurchaseDateChange(e.target.value)}
+                    onChange={handlePurchaseDateChange}
                   />
                 )}
               </FormField>
@@ -626,11 +626,11 @@ export function AssetFormModal({
               </FormField>
               <FormField label={t("assetFieldWarranty")}>
                 {(props) => (
-                  <Input
-                    {...props}
-                    type="date"
+                  <DateSelect
+                    id={props.id}
                     value={warrantyExpiryDate}
-                    onChange={(e) => setWarrantyExpiryDate(e.target.value)}
+                    onChange={setWarrantyExpiryDate}
+                    maxYear={new Date().getFullYear() + 15}
                   />
                 )}
               </FormField>
@@ -660,11 +660,11 @@ export function AssetFormModal({
               {" "}
               <FormField label={t("invServiceDue")}>
                 {(props) => (
-                  <Input
-                    {...props}
-                    type="date"
+                  <DateSelect
+                    id={props.id}
                     value={nextServiceDate}
-                    onChange={(e) => setNextServiceDate(e.target.value)}
+                    onChange={setNextServiceDate}
+                    maxYear={new Date().getFullYear() + 10}
                   />
                 )}
               </FormField>
@@ -675,11 +675,11 @@ export function AssetFormModal({
               {" "}
               <FormField label={t("assetFieldLastService")}>
                 {(props) => (
-                  <Input
-                    {...props}
-                    type="date"
+                  <DateSelect
+                    id={props.id}
                     value={lastServiceDate}
-                    onChange={(e) => setLastServiceDate(e.target.value)}
+                    onChange={setLastServiceDate}
+                    maxYear={new Date().getFullYear()}
                   />
                 )}
               </FormField>

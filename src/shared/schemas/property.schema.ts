@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { genders } from "./tenant-registration.schema.ts";
 import { currencies } from "../constants/currencies.ts";
 import { roomStatuses } from "../constants/statuses.ts";
 import { fromKhmerNumber } from "../utils/khmer-number.ts";
@@ -100,7 +101,14 @@ const billing = z
 export type PropertyBilling = z.infer<typeof billing>;
 
 // Older workbooks and clients leave these out. The saved value then stays.
-export const laterFields: readonly string[] = ["nameKm", "managerEmail"];
+export const laterFields: readonly string[] = [
+  "nameKm",
+  "managerEmail",
+  "ownerSex",
+  "ownerYear",
+  "ownerNationalId",
+  "ownerAddress",
+];
 
 const fields = {
   name: text(150, 2),
@@ -123,6 +131,10 @@ const fields = {
   ownerName: text(150, 1),
   ownerPhone: phone,
   ownerEmail: optional(z.email().max(150)),
+  ownerSex: z.union([z.literal(""), z.enum(genders)]).optional(),
+  ownerYear: optional(typed(/^(19|20)\d{2}$/)).optional(),
+  ownerNationalId: text(60).optional(),
+  ownerAddress: text(300).optional(),
   managerName: text(150),
   managerPhone: optional(phone),
   // Left out, the saved one stays.

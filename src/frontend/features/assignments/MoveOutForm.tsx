@@ -11,6 +11,7 @@ import { formatDay } from "@/shared/utils/date";
 import { formatLedgerMoney, ledgerMonth } from "@/shared/utils/ledger-text";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -169,14 +170,12 @@ export function MoveOutForm({
         error={dateWrong && t("asnDateFuture")}
       >
         {(field) => (
-          <Input
-            required
-            type="date"
-            min={contract.startDate}
-            max={today}
+          <DateSelect
+            id={field.id}
             value={moveOutDate}
-            onChange={(event) => setMoveOutDate(event.target.value)}
-            {...field}
+            onChange={setMoveOutDate}
+            minYear={Math.max(1990, Number(contract.startDate.slice(0, 4)) - 1)}
+            maxYear={Number(today.slice(0, 4))}
           />
         )}
       </FormField>

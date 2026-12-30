@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { get, useForm, useWatch, type Path } from "react-hook-form";
 import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -26,6 +26,9 @@ import { Modal } from "@/frontend/components/ui/Modal";
 import { Select } from "@/frontend/components/ui/Select";
 import { ChevronDownIcon } from "@/frontend/lib/icons";
 import { propertiesApi, propertyErrorKey } from "../api/properties.api";
+import { CambodiaAddressInput } from "../../contracts/components/CambodiaAddressInput";
+import { genders } from "@/shared/schemas/tenant-registration.schema";
+import { cambodiaProvinces } from "@/shared/constants/cambodia-address";
 
 const grid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 const required = "after:text-error-text after:content-['_*']";
@@ -53,6 +56,10 @@ const empty: PropertyProfile = {
   ownerName: "",
   ownerPhone: "",
   ownerEmail: "",
+  ownerSex: "",
+  ownerYear: "",
+  ownerNationalId: "",
+  ownerAddress: "",
   managerName: "",
   managerPhone: "",
   managerEmail: "",
@@ -192,6 +199,8 @@ export function PropertyForm({
   onSaved: (result: PropertyActionResult) => void;
 }) {
   const t = useTranslations();
+  const locale = useLocale();
+  const lang = locale === "km" ? "km" : "en";
   const canBill = !property || property.can.billing;
   const [opened, setOpened] = useState<Partial<Record<Panel, boolean>>>({});
   const {
@@ -199,6 +208,7 @@ export function PropertyForm({
     control,
     handleSubmit,
     setError,
+    setValue,
     formState: { errors },
   } = useForm<PropertyInput>({
     resolver: zodResolver(propertySchema),
@@ -210,6 +220,51 @@ export function PropertyForm({
       : (initial ?? empty),
   });
   const billing = useWatch({ control, name: "billing" });
+  const ownerAddress = useWatch({ control, name: "ownerAddress" }) ?? "";
+  const currentProvince = useWatch({ control, name: "province" }) ?? "";
+  const currentDistrict = useWatch({ control, name: "district" }) ?? "";
+  const currentCommune = useWatch({ control, name: "commune" }) ?? "";
+  const matchedProvince = cambodiaProvinces.find(
+    (p) => p.km === currentProvince || p.en === currentProvince,
+  );
+  const districtOptions = matchedProvince?.districts ?? [];
+  const matchedDistrict = districtOptions.find(
+    (d) => d.km === currentDistrict || d.en === currentDistrict,
+  );
+  const communeOptions = matchedDistrict?.villages ?? [];
+  const provinceChoices: [string, string][] = [
+    ["", t("addrSelectProvince")],
+    ...(currentProvince && !matchedProvince
+      ? [[currentProvince, currentProvince] as [string, string]]
+      : []),
+    ...cambodiaProvinces.map((p) => {
+      const label = lang === "km" ? p.km : p.en;
+      return [label, label] as [string, string];
+    }),
+  ];
+  const districtChoices: [string, string][] = [
+    ["", t("addrSelectDistrict")],
+    ...(currentDistrict && !matchedDistrict
+      ? [[currentDistrict, currentDistrict] as [string, string]]
+      : []),
+    ...districtOptions.map((d) => {
+      const label = lang === "km" ? d.km : d.en;
+      return [label, label] as [string, string];
+    }),
+  ];
+  const matchedCommune = communeOptions.find(
+    (v) => v.km === currentCommune || v.en === currentCommune,
+  );
+  const communeChoices: [string, string][] = [
+    ["", t("addrSelectVillage")],
+    ...(currentCommune && !matchedCommune
+      ? [[currentCommune, currentCommune] as [string, string]]
+      : []),
+    ...communeOptions.map((v) => {
+      const label = lang === "km" ? v.km : v.en;
+      return [label, label] as [string, string];
+    }),
+  ];
   const save = useMutation({
     mutationFn: (input: PropertyInput) =>
       property
@@ -359,14 +414,78 @@ export function PropertyForm({
               maxLength: 255,
             })}
           </div>
-          {text("district", mustFill("propDistrict"), {
-            required: true,
-            maxLength: 100,
-          })}
-          {text("province", mustFill("propProvince"), {
-            required: true,
-            maxLength: 100,
-          })}
+          <FormField
+            label={mustFill("propProvince")}
+            error={errors.province ? t("fieldRequired") : undefined}
+          >
+            {(controlProps) => (
+              <Select
+                {...controlProps}
+                value={currentProvince}
+                onChange={(e) => {
+                  setValue("province", e.target.value, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                  setValue("district", "", { shouldDirty: true });
+                  setValue("commune", "", { shouldDirty: true });
+                }}
+              >
+                {provinceChoices.map(([value, label]) => (
+                  <option key={value || "_empty"} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField
+            label={mustFill("propDistrict")}
+            error={errors.district ? t("fieldRequired") : undefined}
+          >
+            {(controlProps) => (
+              <Select
+                {...controlProps}
+                value={currentDistrict}
+                disabled={!currentProvince}
+                onChange={(e) => {
+                  setValue("district", e.target.value, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                  setValue("commune", "", { shouldDirty: true });
+                }}
+              >
+                {districtChoices.map(([value, label]) => (
+                  <option key={value || "_empty"} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          {matchedDistrict && communeOptions.length === 0 ? (
+            text("commune", t("propCommune"), { maxLength: 100 })
+          ) : (
+            <FormField label={t("propCommune")}>
+              {(controlProps) => (
+                <Select
+                  {...controlProps}
+                  value={currentCommune}
+                  disabled={!currentDistrict}
+                  onChange={(e) =>
+                    setValue("commune", e.target.value, { shouldDirty: true })
+                  }
+                >
+                  {communeChoices.map(([value, label]) => (
+                    <option key={value || "_empty"} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+          )}
           {text("country", mustFill("propCountry"), {
             required: true,
             maxLength: 100,
@@ -384,6 +503,28 @@ export function PropertyForm({
             type: "email",
             maxLength: 150,
           })}
+          {choice("ownerSex", t("propOwnerSex"), [
+            ["", t("regGenderSelect")],
+            ...genders.map((g) => [g, t("regGender_" + g)] as [string, string]),
+          ])}
+          {text("ownerYear", t("propOwnerYear"), {
+            inputMode: "numeric",
+            maxLength: 4,
+          })}
+          {text("ownerNationalId", t("propOwnerNationalId"), {
+            maxLength: 60,
+          })}
+          <div className="sm:col-span-2 lg:col-span-3">
+            <span className="mb-1.5 block text-sm font-medium">
+              {t("propOwnerAddress")}
+            </span>
+            <CambodiaAddressInput
+              value={ownerAddress}
+              onChange={(value) =>
+                setValue("ownerAddress", value, { shouldDirty: true })
+              }
+            />
+          </div>
         </div>
         {canBill && (
           <div className={grid + " border-t border-base-300 pt-4"}>
@@ -433,7 +574,6 @@ export function PropertyForm({
               className: "uppercase",
               hint: property ? undefined : t("propCodeHint"),
             })}
-            {text("commune", t("propCommune"), { maxLength: 100 })}
             {text("postalCode", t("propPostalCode"), { maxLength: 20 })}
             {text("latitude", t("propLatitude"), {
               inputMode: "text",

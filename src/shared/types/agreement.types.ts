@@ -22,6 +22,8 @@ export const agreementFieldKeys = [
   "due_day",
   "late_fee",
   "cutoff_day",
+  "electricity_rate",
+  "water_rate",
   "room",
   "property_address",
   "tenant_name",
@@ -75,6 +77,8 @@ export type AgreementSnapshot = {
   openingParagraph: string;
   clauses: AgreementClause[];
   signatureLine: string;
+  // User-entered overrides for clause placeholders on this specific contract.
+  customValues?: Partial<Record<AgreementFieldKey, string>>;
   // Frozen once signed so later edits to the tenant profile never alter it.
   frozenValues?: Partial<Record<AgreementFieldKey, string>>;
 };
@@ -122,6 +126,8 @@ export type ContractAgreementView = {
   endDate: string | null;
   room: string;
   propertyAddress: string;
+  electricityRate: string;
+  waterRate: string;
   tenant: AgreementTenantProfile | null;
   updatedAt: string;
 };

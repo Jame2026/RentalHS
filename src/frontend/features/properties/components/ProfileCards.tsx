@@ -48,6 +48,18 @@ export function ProfileCards({ property }: { property: PropertyDetail }) {
           [t("propOwnerName"), profile.ownerName || "—"],
           [t("propOwnerPhone"), phone(profile.ownerPhone)],
           [t("propOwnerEmail"), profile.ownerEmail || "—"],
+          ...(profile.ownerSex
+            ? ([[t("propOwnerSex"), t("regGender_" + profile.ownerSex)]] as Fact[])
+            : []),
+          ...(profile.ownerYear
+            ? ([[t("propOwnerYear"), profile.ownerYear]] as Fact[])
+            : []),
+          ...(profile.ownerNationalId
+            ? ([[t("propOwnerNationalId"), profile.ownerNationalId]] as Fact[])
+            : []),
+          ...(profile.ownerAddress
+            ? ([[t("propOwnerAddress"), profile.ownerAddress]] as Fact[])
+            : []),
         ] as Fact[])
       : []),
     [t("propManagerName"), profile.managerName || "—"],

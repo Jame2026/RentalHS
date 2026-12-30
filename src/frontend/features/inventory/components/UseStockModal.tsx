@@ -10,6 +10,7 @@ import { fromKhmerNumber } from "@/shared/utils/khmer-number";
 import { compareQuantity, formatStock } from "@/shared/utils/stock";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -142,13 +143,11 @@ export function UseStockModal({
 
           <FormField label={t("invFieldDate")}>
             {(props) => (
-              <Input
-                {...props}
-                type="date"
-                max={localDate()}
-                required
+              <DateSelect
+                id={props.id}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={setDate}
+                maxYear={Number(localDate().slice(0, 4))}
               />
             )}
           </FormField>

@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   cambodiaProvinces,
@@ -25,8 +25,6 @@ export function CambodiaAddressInput({
   const t = useTranslations();
   const locale = useLocale();
   const lang = locale === "km" ? "km" : "en";
-  const districtListId = useId();
-  const villageListId = useId();
   const [parts, setParts] = useState<StructuredCambodiaAddress>({
     houseNo: "",
     street: "",
@@ -100,37 +98,51 @@ export function CambodiaAddressInput({
       </label>
       <label className="grid gap-1 text-xs">
         <span className="text-secondary-text">{t("addrDistrict")}</span>
-        <Input
-          list={districtListId}
+        <Select
           value={parts.district}
-          disabled={disabled}
-          placeholder={t("addrSelectDistrict")}
+          disabled={disabled || !selectedProvince}
           className={cls(!!parts.district.trim())}
           onChange={(e) => update({ district: e.target.value, village: "" })}
-        />
-        <datalist id={districtListId}>
+        >
+          <option value="">{t("addrSelectDistrict")}</option>
           {districts.map((district) => {
             const label = lang === "km" ? district.km : district.en;
-            return <option key={district.en} value={label} />;
+            return (
+              <option key={district.en} value={label}>
+                {label}
+              </option>
+            );
           })}
-        </datalist>
+        </Select>
       </label>
       <label className="grid gap-1 text-xs sm:col-span-2">
         <span className="text-secondary-text">{t("addrVillage")}</span>
-        <Input
-          list={villageListId}
-          value={parts.village}
-          disabled={disabled}
-          placeholder={t("addrSelectVillage")}
-          className={cls(!!parts.village.trim())}
-          onChange={(e) => update({ village: e.target.value })}
-        />
-        <datalist id={villageListId}>
-          {villages.map((village) => {
-            const label = lang === "km" ? village.km : village.en;
-            return <option key={village.en} value={label} />;
-          })}
-        </datalist>
+        {selectedDistrict && villages.length === 0 ? (
+          <Input
+            value={parts.village}
+            disabled={disabled}
+            placeholder={t("addrSelectVillage")}
+            className={cls(!!parts.village.trim())}
+            onChange={(e) => update({ village: e.target.value })}
+          />
+        ) : (
+          <Select
+            value={parts.village}
+            disabled={disabled || !selectedDistrict}
+            className={cls(!!parts.village.trim())}
+            onChange={(e) => update({ village: e.target.value })}
+          >
+            <option value="">{t("addrSelectVillage")}</option>
+            {villages.map((village) => {
+              const label = lang === "km" ? village.km : village.en;
+              return (
+                <option key={village.en} value={label}>
+                  {label}
+                </option>
+              );
+            })}
+          </Select>
+        )}
       </label>
       {value && (
         <p className="text-[11px] text-secondary-text sm:col-span-2 khmer-safe">

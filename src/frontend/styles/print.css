@@ -1,6 +1,6 @@
 @page {
   size: A4;
-  margin: 16mm;
+  margin: 0;
 }
 
 @media print {
@@ -28,7 +28,7 @@
   .print-agreement-root article {
     border: none !important;
     box-shadow: none !important;
-    padding: 0 !important;
+    padding: 16mm !important;
     margin: 0 !important;
     max-width: none !important;
   }

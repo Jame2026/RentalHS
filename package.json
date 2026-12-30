@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-khmer": "6.0.0",
+    "@fontsource-variable/noto-serif-khmer": "^6.0.0",
     "@heroicons/react": "2.2.0",
     "@hookform/resolvers": "7.0.22",
     "@prisma/client": "6.19.3",

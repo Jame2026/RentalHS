@@ -10,6 +10,7 @@ import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
 import {
   createContractAgreement,
+  deleteContractAgreement,
   getAgreementTemplates,
   getContractAgreement,
   openSignedAgreementFile,
@@ -107,6 +108,12 @@ export function readSignedAgreementFile(request: Request, context: Context) {
       },
     });
   });
+}
+
+export function removeContractAgreement(_request: Request, context: Context) {
+  return handleRequest(async () =>
+    json(await deleteContractAgreement(await readId(context))),
+  );
 }
 
 export function postRefreshContractAgreement(

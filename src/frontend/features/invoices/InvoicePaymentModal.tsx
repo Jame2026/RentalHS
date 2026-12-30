@@ -13,6 +13,7 @@ import { formatLedgerMoney } from "@/shared/utils/ledger-text";
 import { otherMinor } from "@/shared/utils/localized";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -204,13 +205,11 @@ export function InvoicePaymentModal({
         ))}
         <FormField label={t("invcPayDate")}>
           {(control) => (
-            <Input
-              {...control}
-              type="date"
-              required
-              max={localDate()}
+            <DateSelect
+              id={control.id}
               value={date}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={setDate}
+              maxYear={Number(localDate().slice(0, 4))}
             />
           )}
         </FormField>

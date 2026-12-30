@@ -229,3 +229,97 @@ describe("invoicePdf", () => {
     expect(browser.close).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("traditional invoiceHtml", () => {
+  it("renders the traditional Cambodian double-border invoice with meter readings, mixed currency and fonts", async () => {
+    const html = await invoiceHtml(
+      {
+        ...invoice,
+        language: "both",
+        exchangeRate: "4000",
+        contractNumber: "RC-2026-0001",
+        floor: "2",
+        tenantPhone: "012 345 678",
+        advanceMinor: "1000",
+        paidMinor: "3000",
+        totalMinor: "10500",
+        dueMinor: "7500",
+        notes: "Please pay before the 10th.",
+        template: {
+          id: "trad-1",
+          name: "Traditional Monthly",
+          purpose: "monthly",
+          isDefault: true,
+          layout: "traditional",
+          language: "both",
+          business: "SUMMIT RENTALS",
+          businessKm: "",
+          address: "Phnom Penh",
+          contact: "012 000 000",
+          title: "",
+          titleKm: "",
+          logo: "",
+          payment: "custom",
+          bankName: "ABA",
+          accountName: "Summit",
+          accountNumber: "000 111 222",
+          qr: "",
+          paymentNote: "Scan to pay",
+          notes: "Please pay before the 10th.",
+          thanks: "",
+          thanksKm: "",
+          showConversion: true,
+          showReadings: true,
+          showSignatures: true,
+          showThanks: true,
+          showContact: true,
+        },
+        lines: [
+          rent,
+          {
+            ...rent,
+            id: "elec",
+            kind: "electricity",
+            description: "Electricity",
+            unit: "kWh",
+            quantity: "66",
+            unitPrice: "550",
+            sourceCurrency: "KHR",
+            sourceMinor: "36300",
+            amountMinor: "908",
+            readings: [{ previous: "100", current: "166" }],
+          },
+          {
+            ...rent,
+            id: "disc",
+            kind: "discount",
+            description: "Discount",
+            unit: "",
+            unitPrice: "500",
+            sourceCurrency: "USD",
+            sourceMinor: "500",
+            amountMinor: "-500",
+          },
+        ],
+      },
+      { title: "Payment details", lines: ["ABA — 000 111 222"], image: null },
+    );
+    expect(html).toContain('class="traditional"');
+    expect(html).toContain("font-family:'Noto Serif Khmer'");
+    expect(html).toContain("font-family:'Noto Sans Khmer'");
+    expect(html).toContain("--ink:#543D29");
+    expect(html).toContain("--beige:#F8F4EC");
+    expect(html).toContain("--line:#C8B797");
+    expect(html).toContain("វិក្កយបត្រថ្លៃជួលផ្ទះ");
+    expect(html).toContain("MONTHLY RENTAL INVOICE");
+    expect(html).toContain("RC-2026-0001");
+    expect(html).toContain("012 345 678");
+    expect(html).toContain("<div>100</div>");
+    expect(html).toContain("<div>166</div>");
+    expect(html).toContain("$75.00");
+    expect(html).toContain("300,000៛");
+    expect(html).toContain("1 USD = 4,000 KHR");
+    expect(html).toContain("Official stamp");
+    expect(html).toContain("ត្រាផ្លូវការ");
+  });
+});

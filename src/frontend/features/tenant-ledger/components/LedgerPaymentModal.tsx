@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { currencies } from "@/shared/constants/currencies";
 import { ledgerPaymentMethods } from "@/shared/schemas/tenant-ledger.schema";
 import { localDate } from "@/shared/utils/date";
 import { Modal } from "@/frontend/components/ui/Modal";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -207,13 +208,19 @@ export function LedgerPaymentModal({
               label={t("ledgerPayDate")}
               error={errors.date && t("fieldDate")}
             >
-              {(control) => (
-                <Input
-                  required
-                  type="date"
-                  max={localDate()}
-                  {...control}
-                  {...register("date", { required: true })}
+              {(fieldProps) => (
+                <Controller
+                  control={control}
+                  name="date"
+                  rules={{ required: true }}
+                  render={({ field: { value, onChange } }) => (
+                    <DateSelect
+                      id={fieldProps.id}
+                      value={value}
+                      onChange={onChange}
+                      maxYear={Number(localDate().slice(0, 4))}
+                    />
+                  )}
                 />
               )}
             </FormField>

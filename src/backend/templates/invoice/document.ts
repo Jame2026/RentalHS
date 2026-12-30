@@ -1,9 +1,6 @@
 import { chromium } from "playwright";
-import {
-  invoiceTitles,
-  type InvoiceTemplate,
-} from "@/shared/schemas/invoice-settings";
-import type { InvoiceDetail, InvoiceLine } from "@/shared/types/invoice.types";
+import { invoiceTitles } from "@/shared/schemas/invoice-settings";
+import type { InvoiceLine } from "@/shared/types/invoice.types";
 import {
   formatLedgerDate,
   formatLedgerMoney,
@@ -11,42 +8,27 @@ import {
 } from "@/shared/utils/ledger-text";
 import { otherMinor } from "@/shared/utils/localized";
 import { getTranslations } from "../../lib/translations";
-import {
-  formatDecimal,
-  subtract,
-} from "../../modules/billing/billing.calculator";
 import { escapeHtml as e } from "../../modules/tenant-ledger/tenant-ledger.export";
+import { classicBlueHtml } from "./classic-blue";
+import { traditionalHtml } from "./traditional";
 import { invoiceStyles } from "./document.styles";
 import type { PaymentBlock } from "./render";
-
-type DocumentInvoice = Omit<InvoiceDetail, "state"> & {
-  state: InvoiceDetail["state"] | "draft" | "template";
-  template?: InvoiceTemplate;
-  contractNumber?: string;
-  floor?: string;
-  tenantPhone?: string;
-  contact?: string;
-  logo?: string;
-  notes?: string;
-  advanceMinor?: string;
-};
-
-function plain(value: string, minimumDigits = 0) {
-  const [whole, fraction = ""] = value.split(".");
-  const rest = fraction.replace(/0+$/, "").padEnd(minimumDigits, "0");
-  return BigInt(whole).toLocaleString("en-US") + (rest ? "." + rest : "");
-}
-
-function image(src: string | null | undefined, alt: string) {
-  return src && /^data:image\/[\w.+-]+[;,]/i.test(src)
-    ? `<img src="${e(src)}" alt="${e(alt)}">`
-    : "";
-}
+import {
+  bilingual,
+  image,
+  lineText,
+  plain,
+  type DocumentInvoice,
+} from "./shared";
 
 export async function invoiceHtml(
   invoice: DocumentInvoice,
   payment: PaymentBlock | null,
 ) {
+  if (invoice.template?.layout === "classic-blue")
+    return classicBlueHtml(invoice, payment);
+  if (invoice.template?.layout === "traditional")
+    return traditionalHtml(invoice, payment);
   const [en, km, styles] = await Promise.all([
     getTranslations({ locale: "en" }),
     getTranslations({ locale: "km" }),
@@ -63,11 +45,7 @@ export async function invoiceHtml(
     showContact = true,
   } = template ?? {};
   const [title, titleKm] = invoiceTitles[purpose];
-  const pair = (a: string, b: string) => {
-    if (language === "en" || !b || a === b) return a;
-    if (language === "km" || !a) return b;
-    return `${a} / ${b}`;
-  };
+  const pair = bilingual(language);
   const t = (key: string) => pair(en(key), km(key));
   const stacked = (english: string, khmer: string) =>
     language === "both"
@@ -102,41 +80,11 @@ export async function invoiceHtml(
       ![line.kind, en(key), km(key)].some(
         (name) => name.toLowerCase() === line.description.toLowerCase(),
       );
-    const count = plain(line.quantity);
-    const unit = line.unit === "m3" ? "m³" : line.unit;
-    let quantity = `${count} ${unit}`.trim();
-    if (unit === "person" || unit === "room") {
-      quantity = pair(
-        en("usage_" + unit, { count }),
-        km("usage_" + unit, { count }),
-      );
-    } else if (
-      unit === "month" ||
-      (!unit && ["rent", "fee"].includes(line.kind))
-    ) {
-      quantity = pair(
-        `${count} month${count === "1" ? "" : "s"}`,
-        `${count} ខែ`,
-      );
-    }
-    const readings = showReadings
-      ? line.readings
-          .map(({ previous, current }) => {
-            const usage = formatDecimal(subtract(current, previous));
-            return `<small>${e(`${plain(previous)} → ${plain(current)} = ${plain(usage)} ${unit}`)}</small>`;
-          })
-          .join("")
+    const { quantity, readings, rate, amount } = lineText(line, pair, en, km);
+    const usage = showReadings
+      ? readings.map((text) => `<small>${e(text)}</small>`).join("")
       : "";
-    const rate =
-      line.sourceCurrency === "KHR"
-        ? `${plain(line.unitPrice)}៛`
-        : `$${plain(line.unitPrice, 2)}`;
-    const source = BigInt(line.sourceMinor);
-    const amount = formatLedgerMoney(
-      BigInt(line.amountMinor) < 0n && source > 0n ? -source : source,
-      line.sourceCurrency,
-    );
-    return `<tr><td><b>${stacked(en(key), km(key))}</b>${named ? `<small>${e(line.description)}</small>` : ""}${readings}</td>
+    return `<tr><td><b>${stacked(en(key), km(key))}</b>${named ? `<small>${e(line.description)}</small>` : ""}${usage}</td>
       <td>${e(quantity)}</td><td>${e(rate)}</td><td><b>${e(amount)}</b>${showConversion && line.sourceCurrency !== currency ? `<small>${e(money(line.amountMinor))}</small>` : ""}</td></tr>`;
   }
 

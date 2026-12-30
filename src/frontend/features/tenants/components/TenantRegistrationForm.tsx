@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { currencies } from "@/shared/constants/currencies";
@@ -23,6 +23,7 @@ import { formatDayMonthYear, localDate } from "@/shared/utils/date";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -354,11 +355,16 @@ export function TenantRegistrationForm({
                   }
                 >
                   {(field) => (
-                    <Input
-                      required
-                      type="date"
-                      {...field}
-                      {...register("startDate")}
+                    <Controller
+                      control={control}
+                      name="startDate"
+                      render={({ field: { value, onChange } }) => (
+                        <DateSelect
+                          id={field.id}
+                          value={value}
+                          onChange={onChange}
+                        />
+                      )}
                     />
                   )}
                 </FormField>
@@ -368,7 +374,18 @@ export function TenantRegistrationForm({
                   error={errors.endDate && t("fieldEndDate")}
                 >
                   {(field) => (
-                    <Input type="date" {...field} {...register("endDate")} />
+                    <Controller
+                      control={control}
+                      name="endDate"
+                      render={({ field: { value, onChange } }) => (
+                        <DateSelect
+                          id={field.id}
+                          value={value}
+                          onChange={onChange}
+                          maxYear={new Date().getFullYear() + 15}
+                        />
+                      )}
+                    />
                   )}
                 </FormField>
                 <FormField

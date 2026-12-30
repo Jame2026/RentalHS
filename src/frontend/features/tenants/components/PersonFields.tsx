@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
+  Controller,
   useFormState,
   type Control,
   type FieldValues,
@@ -9,6 +10,7 @@ import {
 } from "react-hook-form";
 import { documentLanguages, genders } from "@/shared/schemas/tenant-registration.schema";
 import { localDate } from "@/shared/utils/date";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -131,11 +133,19 @@ export function PersonFields<T extends PersonForm, Output>({
             error={!!errors.birthDate && t("fieldBirthDate")}
           >
             {(props) => (
-              <Input
-                type="date"
-                max={localDate()}
-                {...props}
-                {...field("birthDate")}
+              <Controller
+                control={control}
+                name={"birthDate" as Path<T>}
+                render={({ field: { value, onChange } }) => (
+                  <DateSelect
+                    id={props.id}
+                    value={typeof value === "string" ? value : ""}
+                    onChange={onChange}
+                    minYear={1900}
+                    maxYear={Number(localDate().slice(0, 4))}
+                    yearOrder="desc"
+                  />
+                )}
               />
             )}
           </FormField>

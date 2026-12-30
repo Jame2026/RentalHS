@@ -71,7 +71,7 @@ export const defaultClausesKm = [
   {
     id: "clause-8",
     title: "ប្រការ ៨",
-    text: "ការប្រើប្រាស់៖\nក- តម្លៃភ្លើង ........................... ក្នុងមួយ KHW\nខ- តម្លៃទឹក ........................... ក្នុងមួយម៉ែត្រគីប",
+    text: "ការប្រើប្រាស់៖\nក- តម្លៃភ្លើង {electricity_rate} ក្នុងមួយ KHW\nខ- តម្លៃទឹក {water_rate} ក្នុងមួយម៉ែត្រគីប",
     enabled: true,
   },
 ];
@@ -122,7 +122,7 @@ export const defaultClausesEn = [
   {
     id: "clause-8",
     title: "Clause 8",
-    text: "Utilities:\na- Electricity: ........................... per kWh\nb- Water: ........................... per cubic meter",
+    text: "Utilities:\na- Electricity: {electricity_rate} per kWh\nb- Water: {water_rate} per cubic meter",
     enabled: true,
   },
 ];
@@ -218,6 +218,8 @@ export type AgreementValueInput = {
   dueDay?: number | null;
   lateFeePerDay?: number | string | null;
   cutoffDay?: number | null;
+  electricityRate?: string | number | null;
+  waterRate?: string | number | null;
   room?: string | null;
   propertyAddress?: string | null;
   tenant?: {
@@ -275,6 +277,16 @@ export function buildAgreementFieldValues(
     due_day: formatAgreementNumber(input.dueDay, language),
     late_fee: formatAgreementNumber(input.lateFeePerDay, language),
     cutoff_day: formatAgreementNumber(input.cutoffDay, language),
+    electricity_rate: textOf(
+      input.electricityRate !== null && input.electricityRate !== undefined
+        ? String(input.electricityRate)
+        : "",
+    ),
+    water_rate: textOf(
+      input.waterRate !== null && input.waterRate !== undefined
+        ? String(input.waterRate)
+        : "",
+    ),
     // Room codes such as CR-001 stay unchanged.
     room: textOf(input.room),
     property_address: textOf(input.propertyAddress),
@@ -385,4 +397,67 @@ export function calculateAgreementStatus(
   if (input.printedAt) return "waiting_for_thumbprints";
   if (input.missingFields.length > 0) return "details_missing";
   return "ready_to_print";
+}
+
+const blankDotPattern = /\.{3,}|…+/g;
+
+export type AgreementClauseBlank = {
+  key: string;
+  clauseId: string;
+  clauseNumber: number;
+  blankIndex: number;
+  before: string;
+  after: string;
+};
+
+export function clauseBlankKey(clauseId: string, index: number) {
+  return `blank:${clauseId}:${index}`;
+}
+
+export function findClauseBlanks(
+  clauses: readonly { id: string; text: string; enabled: boolean }[],
+): AgreementClauseBlank[] {
+  const blanks: AgreementClauseBlank[] = [];
+  let clauseNumber = 0;
+  for (const clause of clauses) {
+    if (!clause.enabled) continue;
+    clauseNumber += 1;
+    let index = 0;
+    for (const match of clause.text.matchAll(blankDotPattern)) {
+      const start = match.index ?? 0;
+      const end = start + match[0].length;
+      const before = clause.text
+        .slice(Math.max(0, start - 26), start)
+        .replace(/\s+/g, " ")
+        .trim();
+      const after = clause.text
+        .slice(end, end + 18)
+        .replace(/\s+/g, " ")
+        .trim();
+      blanks.push({
+        key: clauseBlankKey(clause.id, index),
+        clauseId: clause.id,
+        clauseNumber,
+        blankIndex: index,
+        before,
+        after,
+      });
+      index += 1;
+    }
+  }
+  return blanks;
+}
+
+export function fillClauseBlanks(
+  text: string,
+  clauseId: string,
+  customValues: Readonly<Record<string, string>> | undefined,
+): string {
+  if (!customValues) return text;
+  let index = 0;
+  return text.replace(blankDotPattern, (dots) => {
+    const value = (customValues[clauseBlankKey(clauseId, index)] ?? "").trim();
+    index += 1;
+    return value || dots;
+  });
 }

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import {
   termAmounts,
   type ContractActionResult,
@@ -14,6 +14,7 @@ import { addDays } from "@/shared/utils/contract";
 import { localDate } from "@/shared/utils/date";
 import { fromKhmerNumber } from "@/shared/utils/khmer-number";
 import { formatLedgerDate } from "@/shared/utils/ledger-text";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -186,14 +187,18 @@ export function ContractTermsModal({
               }
             >
               {(field) => (
-                <Input
-                  required
-                  type="date"
-                  min={earliest}
-                  {...field}
-                  {...register("startDate", {
-                    validate: (value) => value >= earliest,
-                  })}
+                <Controller
+                  control={control}
+                  name="startDate"
+                  rules={{ validate: (value) => !!value && value >= earliest }}
+                  render={({ field: { value, onChange } }) => (
+                    <DateSelect
+                      id={field.id}
+                      value={value}
+                      onChange={onChange}
+                      minYear={Math.max(1990, Number(earliest.slice(0, 4)) - 1)}
+                    />
+                  )}
                 />
               )}
             </FormField>
@@ -203,12 +208,21 @@ export function ContractTermsModal({
             error={errors.endDate && t("conEndError")}
           >
             {(field) => (
-              <Input
-                type="date"
-                {...field}
-                {...register("endDate", {
+              <Controller
+                control={control}
+                name="endDate"
+                rules={{
                   validate: (value, form) => !value || value >= form.startDate,
-                })}
+                }}
+                render={({ field: { value, onChange } }) => (
+                  <DateSelect
+                    id={field.id}
+                    value={value}
+                    onChange={onChange}
+                    minYear={Math.max(1990, Number(earliest.slice(0, 4)) - 1)}
+                    maxYear={new Date().getFullYear() + 15}
+                  />
+                )}
               />
             )}
           </FormField>

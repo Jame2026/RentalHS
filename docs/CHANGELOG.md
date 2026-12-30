@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **G13 · Classic Blue** is a new A4 invoice layout in Settings → Invoice Settings, with Khmer-first headings, a numbered item table and three signature lines. Drafts show a zero advance because they have no applied advance yet.
+
 - **G13 · Settings → Invoice Settings** lets billing administrators manage property-specific bilingual templates, logo, bank details and KHQR. Preview blank A4 templates before saving. Monthly and checkout downloads use their current defaults; deposit, utility and custom templates are for printing and download only. No ledger or invoice amounts are changed.
 
 - **G13 · Monthly invoices** now share an A4 preview and download for unbilled calculations and issued invoices. The document shows original currencies, meter usage, applied advances and the remaining balance at the invoice rate. To include a property logo, upload `invoice-logo.png` to that property’s gallery. Bank and KHQR details come from property settings.

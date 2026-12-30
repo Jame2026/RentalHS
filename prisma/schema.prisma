@@ -469,6 +469,10 @@ model Property {
   ownerName        String? @map("owner_name")
   ownerPhone       String? @map("owner_phone")
   ownerEmail       String? @map("owner_email")
+  ownerSex         Gender? @map("owner_sex")
+  ownerYear        Int?    @map("owner_year") @db.SmallInt
+  ownerNationalId  String? @map("owner_national_id")
+  ownerAddress     String? @map("owner_address")
   managerName      String? @map("manager_name")
   managerPhone     String? @map("manager_phone")
   managerEmail     String? @map("manager_email")

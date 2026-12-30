@@ -15,6 +15,7 @@ import { formatLedgerDate } from "@/shared/utils/ledger-text";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
 import { FileUpload } from "@/frontend/components/ui/FileUpload";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -216,11 +217,11 @@ export function FilesCard({
             {kind === "legal" && (
               <FormField label={t("propFileExpiry")}>
                 {(field) => (
-                  <Input
-                    type="date"
-                    {...field}
+                  <DateSelect
+                    id={field.id}
                     value={expiresOn}
-                    onChange={(event) => setExpiresOn(event.target.value)}
+                    onChange={setExpiresOn}
+                    maxYear={new Date().getFullYear() + 20}
                   />
                 )}
               </FormField>

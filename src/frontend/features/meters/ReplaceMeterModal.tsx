@@ -9,6 +9,7 @@ import type { MeterReadingRow } from "@/shared/types/meter-reading.types";
 import { localDate } from "@/shared/utils/date";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -92,14 +93,12 @@ export function ReplaceMeterModal({
           </FormField>
           <FormField label={t("mtrDate")}>
             {(control) => (
-              <Input
-                {...control}
-                type="date"
+              <DateSelect
+                id={control.id}
                 name="date"
-                required
-                min={period + "-01"}
-                max={today}
                 defaultValue={today.startsWith(period) ? today : ""}
+                minYear={Math.max(1990, Number(period.slice(0, 4)) - 1)}
+                maxYear={Number(today.slice(0, 4))}
               />
             )}
           </FormField>

@@ -194,6 +194,9 @@ importers:
       '@fontsource-variable/noto-sans-khmer':
         specifier: 6.0.0
         version: 6.0.0
+      '@fontsource-variable/noto-serif-khmer':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@heroicons/react':
         specifier: 2.2.0
         version: 2.2.0(react@19.3.1)
@@ -623,6 +626,9 @@ packages:
 
   '@fontsource-variable/noto-sans-khmer@6.0.0':
     resolution: {integrity: sha512-tBxMP/8peRFtjZqazUsP8G/NK0eVaqELndz+LJKSytGjZfHpVDUSLRHvY4QURZrprGYGKlTsPFXfiZvkXmoS1Q==}
+
+  '@fontsource-variable/noto-serif-khmer@6.0.0':
+    resolution: {integrity: sha512-Ls4itOc8hyTvEPjXJjYwC/e6RI1JPIzW4fLU53ftcAFZ2L958+TeSmRng9dHf3jcSlnBJ7nCjbvBFqaiXvVE3Q==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -4290,6 +4296,8 @@ snapshots:
       lodash.uniq: 4.5.0
 
   '@fontsource-variable/noto-sans-khmer@6.0.0': {}
+
+  '@fontsource-variable/noto-serif-khmer@6.0.0': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
 

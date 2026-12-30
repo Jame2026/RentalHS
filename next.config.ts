@@ -19,7 +19,10 @@ export default createNextIntlPlugin()({
   // exceljs loads unzipper, whose optional S3 support requires a package we do not install.
   serverExternalPackages: ["exceljs", "playwright", "playwright-core"],
   outputFileTracingIncludes: {
-    "/*": ["./src/frontend/fonts/aptos/*.woff2"],
+    "/*": [
+      "./src/frontend/fonts/aptos/*.woff2",
+      "./src/frontend/fonts/khmer-os/*.ttf",
+    ],
   },
   async headers() {
     return [

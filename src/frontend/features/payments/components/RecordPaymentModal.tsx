@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { currencies } from "@/shared/constants/currencies";
@@ -11,6 +11,7 @@ import {
 } from "@/shared/schemas/payment.schema";
 import { localDate } from "@/shared/utils/date";
 import { Modal } from "@/frontend/components/ui/Modal";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Button } from "@/frontend/components/ui/Button";
 import { Input } from "@/frontend/components/ui/Input";
@@ -30,6 +31,7 @@ export function RecordPaymentModal({ onClose }: { onClose: () => void }) {
   const [pending, setPending] = useState(false);
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<PaymentEntry>({
@@ -102,8 +104,19 @@ export function RecordPaymentModal({ onClose }: { onClose: () => void }) {
             )}
           </FormField>
           <FormField label={t("colDate")} error={errors.date && t("fieldDate")}>
-            {(control) => (
-              <Input required type="date" {...control} {...register("date")} />
+            {(fieldProps) => (
+              <Controller
+                control={control}
+                name="date"
+                render={({ field: { value, onChange } }) => (
+                  <DateSelect
+                    id={fieldProps.id}
+                    value={value}
+                    onChange={onChange}
+                    maxYear={new Date().getFullYear()}
+                  />
+                )}
+              />
             )}
           </FormField>
         </div>

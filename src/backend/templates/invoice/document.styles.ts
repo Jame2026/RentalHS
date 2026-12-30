@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 // The PDF page runs outside Next.js and must not depend on network fonts.
-export async function invoiceStyles() {
+export async function invoiceFonts() {
   const [inter, khmer] = await Promise.all([
     readFile("src/frontend/fonts/inter/Inter-Latin.woff2", "base64"),
     readFile(
@@ -11,7 +11,11 @@ export async function invoiceStyles() {
   ]);
   return `
 @font-face{font-family:Inter;font-weight:100 900;src:url(data:font/woff2;base64,${inter})}
-@font-face{font-family:'Noto Sans Khmer';font-weight:100 900;src:url(data:font/woff2;base64,${khmer})}
+@font-face{font-family:'Noto Sans Khmer';font-weight:100 900;src:url(data:font/woff2;base64,${khmer})}`;
+}
+
+export async function invoiceStyles() {
+  return `${await invoiceFonts()}
 @page{size:A4;margin:12mm 16mm}
 @media screen{
   html body{width:210mm;min-height:297mm;margin:0 auto;padding:12mm 16mm}

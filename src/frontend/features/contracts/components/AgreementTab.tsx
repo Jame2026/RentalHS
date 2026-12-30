@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type {
+  AgreementFieldKey,
   AgreementGender,
   ContractAgreementView,
 } from "@/shared/types/agreement.types";
@@ -12,7 +13,9 @@ import {
   defaultOpeningParagraphKm,
   defaultSignatureLineEn,
   defaultSignatureLineKm,
+  findClauseBlanks,
   findMissingAgreementFields,
+  renderAgreementParts,
   type AgreementLanguage,
 } from "@/shared/utils/agreement-template";
 import { Alert } from "@/frontend/components/ui/Alert";
@@ -70,6 +73,17 @@ function monthsBetween(startDate: string, endDate: string | null) {
 const emptyInputClass =
   "border-amber-400 bg-amber-50/40 focus:border-amber-500 dark:border-amber-500/70 dark:bg-amber-500/10";
 
+const editableClauseFieldKeys: AgreementFieldKey[] = [
+  "rent",
+  "deposit",
+  "electricity_rate",
+  "water_rate",
+  "due_day",
+  "late_fee",
+  "cutoff_day",
+  "sign_date",
+];
+
 export function AgreementTab({
   contractId,
   canManage,
@@ -95,6 +109,10 @@ export function AgreementTab({
   const [creating, setCreating] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [confirmRefresh, setConfirmRefresh] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const [tenantForm, setTenantForm] = useState<TenantForm>({
     sex: "",
     year: "",
@@ -107,6 +125,8 @@ export function AgreementTab({
   const [savedTenantJson, setSavedTenantJson] = useState("");
   const [minStayInput, setMinStayInput] = useState("6");
   const [savedMinStay, setSavedMinStay] = useState(6);
+  const [customValues, setCustomValues] = useState<Record<string, string>>({});
+  const [savedCustomJson, setSavedCustomJson] = useState("{}");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -125,6 +145,9 @@ export function AgreementTab({
           setSavedTenantJson(JSON.stringify(form));
           setMinStayInput(String(data.minStayMonths));
           setSavedMinStay(data.minStayMonths);
+          const custom = data.snapshot.customValues ?? {};
+          setCustomValues(custom);
+          setSavedCustomJson(JSON.stringify(custom));
         }
       })
       .catch(() => {
@@ -208,9 +231,37 @@ export function AgreementTab({
     return () => window.clearTimeout(timer);
   }, [agreement, editable, minStayInput, savedMinStay, contractId, onRecordLoaded, t]);
 
-  const liveValues = useMemo(() => {
+  // Autosave user-entered clause field overrides.
+  const customJson = JSON.stringify(customValues);
+  useEffect(() => {
+    if (!agreement || !editable || customJson === savedCustomJson) return;
+    const timer = window.setTimeout(async () => {
+      try {
+        const updated = await agreementsApi.updateRecord(contractId, {
+          customValues,
+        });
+        setAgreement(updated);
+        onRecordLoaded?.(updated);
+        setSavedCustomJson(customJson);
+      } catch {
+        setError(t("cagSaveError"));
+      }
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [
+    agreement,
+    editable,
+    customJson,
+    savedCustomJson,
+    customValues,
+    contractId,
+    onRecordLoaded,
+    t,
+  ]);
+
+  const baseLiveValues = useMemo<Partial<Record<AgreementFieldKey, string>>>(() => {
     if (!agreement) return {};
-    const live = buildAgreementFieldValues(
+    return buildAgreementFieldValues(
       {
         rent: agreement.rent,
         deposit: agreement.deposit,
@@ -219,6 +270,8 @@ export function AgreementTab({
         dueDay: agreement.snapshot.rules.dueDay,
         lateFeePerDay: agreement.snapshot.rules.lateFeePerDay,
         cutoffDay: agreement.snapshot.rules.cutoffDay,
+        electricityRate: agreement.electricityRate,
+        waterRate: agreement.waterRate,
         room: agreement.room,
         propertyAddress: agreement.propertyAddress,
         tenant: agreement.tenant
@@ -244,10 +297,42 @@ export function AgreementTab({
       },
       language,
     );
-    return agreement.snapshot.frozenValues
-      ? { ...live, ...agreement.snapshot.frozenValues }
-      : live;
   }, [agreement, tenantForm, minStayInput, language]);
+
+  const liveValues = useMemo(() => {
+    if (!agreement) return {};
+    const merged = { ...baseLiveValues, ...customValues };
+    return agreement.snapshot.frozenValues
+      ? { ...merged, ...agreement.snapshot.frozenValues }
+      : merged;
+  }, [agreement, baseLiveValues, customValues]);
+
+  const usedClauseFields = useMemo(() => {
+    if (!agreement) return [] as AgreementFieldKey[];
+    const used = new Set<AgreementFieldKey>();
+    const texts = [
+      ...agreement.snapshot.clauses
+        .filter((c) => c.enabled)
+        .map((c) => `${c.title}\n${c.text}`),
+      agreement.snapshot.signatureLine,
+    ];
+    for (const text of texts) {
+      for (const part of renderAgreementParts(text, baseLiveValues)) {
+        if (
+          part.type === "field" &&
+          editableClauseFieldKeys.includes(part.key)
+        ) {
+          used.add(part.key);
+        }
+      }
+    }
+    return editableClauseFieldKeys.filter((k) => used.has(k));
+  }, [agreement, baseLiveValues]);
+
+  const clauseBlanks = useMemo(() => {
+    if (!agreement) return [];
+    return findClauseBlanks(agreement.snapshot.clauses);
+  }, [agreement]);
 
   const missingFields = useMemo(() => {
     if (!agreement) return [];
@@ -296,6 +381,85 @@ export function AgreementTab({
       onStatusChange?.();
     } catch {
       setError(t("cagSaveError"));
+    }
+  }
+
+  async function handleSaveAll() {
+    if (!agreement || !editable || saving) return;
+    setSaving(true);
+    setError("");
+    setJustSaved(false);
+    try {
+      let latest = agreement;
+      if (tenantJson !== savedTenantJson) {
+        const yearNum = tenantForm.year.trim()
+          ? Number(tenantForm.year.trim())
+          : null;
+        if (
+          yearNum === null ||
+          (Number.isInteger(yearNum) && yearNum >= 1900 && yearNum <= 2100)
+        ) {
+          latest = await agreementsApi.updateTenant(contractId, {
+            sex: tenantForm.sex,
+            year: yearNum,
+            occupation: tenantForm.occupation,
+            nationalId: tenantForm.nationalId,
+            homeAddress: tenantForm.homeAddress,
+            ethnicity: tenantForm.ethnicity,
+            phone: tenantForm.phone,
+          });
+          setSavedTenantJson(tenantJson);
+        }
+      }
+      const nextMinStay = Number(minStayInput);
+      const patch: {
+        minStayMonths?: number;
+        customValues?: Record<string, string>;
+      } = {};
+      if (
+        Number.isInteger(nextMinStay) &&
+        nextMinStay >= 1 &&
+        nextMinStay <= 120 &&
+        nextMinStay !== savedMinStay
+      ) {
+        patch.minStayMonths = nextMinStay;
+      }
+      if (customJson !== savedCustomJson) {
+        patch.customValues = customValues;
+      }
+      if (Object.keys(patch).length > 0) {
+        latest = await agreementsApi.updateRecord(contractId, patch);
+        if (patch.minStayMonths !== undefined) {
+          setSavedMinStay(patch.minStayMonths);
+        }
+        if (patch.customValues !== undefined) {
+          setSavedCustomJson(customJson);
+        }
+      }
+      setAgreement(latest);
+      onRecordLoaded?.(latest);
+      setJustSaved(true);
+      window.setTimeout(() => setJustSaved(false), 2500);
+    } catch {
+      setError(t("cagSaveError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    setError("");
+    try {
+      await agreementsApi.removeRecord(contractId);
+      setConfirmDelete(false);
+      setAgreement(null);
+      onRecordLoaded?.(null);
+      onStatusChange?.();
+    } catch {
+      setError(t("cagDeleteError"));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -415,6 +579,7 @@ export function AgreementTab({
         <AgreementPreview
           snapshot={{
             ...agreement.snapshot,
+            customValues,
             openingParagraph:
               !agreement.snapshot.openingParagraph.trim() ||
               (language === "en" &&
@@ -613,6 +778,85 @@ export function AgreementTab({
           )}
         </section>
 
+        {/* Clause values card (dynamic from property billing settings & blank dots) */}
+        {(usedClauseFields.length > 0 || clauseBlanks.length > 0) && (
+          <section className="panel grid gap-3 p-5">
+            <div>
+              <h2 className="text-base font-semibold khmer-safe">
+                {t("cagClauseValuesTitle")}
+              </h2>
+              <p className="text-xs text-secondary-text khmer-safe">
+                {t("cagClauseValuesHint")}
+              </p>
+            </div>
+            {usedClauseFields.map((key) => {
+              const value =
+                customValues[key] !== undefined
+                  ? customValues[key]
+                  : (baseLiveValues[key] ?? "");
+              return (
+                <label key={key} className="grid gap-1 text-sm">
+                  <span className="text-secondary-text">
+                    {t("cagField_" + key)}
+                  </span>
+                  <Input
+                    value={value}
+                    disabled={!editable}
+                    className={!value.trim() && editable ? emptyInputClass : ""}
+                    onChange={(e) =>
+                      setCustomValues((prev) => ({
+                        ...prev,
+                        [key]: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              );
+            })}
+            {clauseBlanks.map((blank) => {
+              const value = customValues[blank.key] ?? "";
+              const context = `${blank.before ? `…${blank.before} ` : ""}______${blank.after ? ` ${blank.after}…` : ""}`;
+              return (
+                <label key={blank.key} className="grid gap-1 text-sm">
+                  <span className="text-xs text-secondary-text khmer-safe">
+                    {language === "en"
+                      ? `Clause ${blank.clauseNumber}`
+                      : `ប្រការ ${blank.clauseNumber}`}{" "}
+                    · {context}
+                  </span>
+                  <Input
+                    value={value}
+                    disabled={!editable}
+                    className={!value.trim() && editable ? emptyInputClass : ""}
+                    onChange={(e) =>
+                      setCustomValues((prev) => ({
+                        ...prev,
+                        [blank.key]: e.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              );
+            })}
+            {editable && (
+              <div className="flex items-center justify-end gap-2 pt-1">
+                {justSaved && (
+                  <span className="text-xs font-medium text-success">
+                    {t("cagSaved")}
+                  </span>
+                )}
+                <Button
+                  className="btn-primary btn-sm"
+                  disabled={saving}
+                  onClick={handleSaveAll}
+                >
+                  {saving ? t("cagSaving") : t("cagSave")}
+                </Button>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Signed copy card */}
         <section className="panel grid gap-3 p-5">
           <div>
@@ -692,8 +936,43 @@ export function AgreementTab({
               })}
             </Button>
           )}
+          {editable && (
+            <Button
+              className="btn-sm btn-ghost text-error"
+              onClick={() => setConfirmDelete(true)}
+            >
+              {t("cagDelete")}
+            </Button>
+          )}
         </section>
       </aside>
+
+      {confirmDelete && (
+        <Modal
+          title={t("cagDeleteTitle")}
+          onClose={() => setConfirmDelete(false)}
+        >
+          <p className="text-sm text-secondary-text khmer-safe">
+            {t("cagDeleteMessage")}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              className="border-base-300 bg-base-100"
+              disabled={deleting}
+              onClick={() => setConfirmDelete(false)}
+            >
+              {t("agtCancel")}
+            </Button>
+            <Button
+              className="btn-error"
+              disabled={deleting}
+              onClick={handleDelete}
+            >
+              {t("cagDelete")}
+            </Button>
+          </div>
+        </Modal>
+      )}
 
       {confirmRefresh && (
         <Modal

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { editOccupantSchema } from "@/shared/schemas/contract.schema";
 import type {
   ContractActionResult,
@@ -11,6 +11,7 @@ import type {
 } from "@/shared/types/contract.types";
 import { localDate } from "@/shared/utils/date";
 import { fromKhmerNumber } from "@/shared/utils/khmer-number";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -46,6 +47,7 @@ export function OccupantModal({
   const today = localDate();
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<Form>({
@@ -145,11 +147,19 @@ export function OccupantModal({
           )}
           <FormField label={t("conBirthDate")}>
             {(field) => (
-              <Input
-                type="date"
-                max={today}
-                {...field}
-                {...register("birthDate")}
+              <Controller
+                control={control}
+                name="birthDate"
+                render={({ field: { value, onChange } }) => (
+                  <DateSelect
+                    id={field.id}
+                    value={value}
+                    onChange={onChange}
+                    minYear={1900}
+                    maxYear={Number(today.slice(0, 4))}
+                    yearOrder="desc"
+                  />
+                )}
               />
             )}
           </FormField>
@@ -175,17 +185,25 @@ export function OccupantModal({
             error={errors.stayFrom && t("conDateInvalid")}
           >
             {(field) => (
-              <Input
-                required
-                type="date"
-                min={contract.startDate}
-                max={occupant?.movedOutOn ?? undefined}
-                {...field}
-                {...register("stayFrom", {
+              <Controller
+                control={control}
+                name="stayFrom"
+                rules={{
                   validate: (value) =>
+                    !!value &&
                     value >= contract.startDate &&
                     (!occupant?.movedOutOn || value <= occupant.movedOutOn),
-                })}
+                }}
+                render={({ field: { value, onChange } }) => (
+                  <DateSelect
+                    id={field.id}
+                    value={value}
+                    onChange={onChange}
+                    minYear={Math.max(1990, Number(contract.startDate.slice(0, 4)) - 1)}
+                    maxYear={Number(today.slice(0, 4)) + 5}
+                    yearOrder="desc"
+                  />
+                )}
               />
             )}
           </FormField>
@@ -235,14 +253,13 @@ export function MoveOutModal({
           error={invalid && t("conDateInvalid")}
         >
           {(field) => (
-            <Input
-              required
-              type="date"
-              min={occupant.stayFrom}
-              max={today}
+            <DateSelect
+              id={field.id}
               value={date}
-              onChange={(event) => setDate(event.target.value)}
-              {...field}
+              onChange={setDate}
+              minYear={Math.max(1990, Number(occupant.stayFrom.slice(0, 4)) - 1)}
+              maxYear={Number(today.slice(0, 4))}
+              yearOrder="desc"
             />
           )}
         </FormField>

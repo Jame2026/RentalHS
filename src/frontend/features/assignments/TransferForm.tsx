@@ -8,6 +8,7 @@ import type { PaymentMethod } from "./form";
 import { formatDay } from "@/shared/utils/date";
 import { formatLedgerMoney } from "@/shared/utils/ledger-text";
 import { Alert } from "@/frontend/components/ui/Alert";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -182,14 +183,12 @@ export function TransferForm({
         }
       >
         {(field) => (
-          <Input
-            required
-            type="date"
-            min={contract.startDate}
-            max={today}
+          <DateSelect
+            id={field.id}
             value={date}
-            onChange={(event) => setDate(event.target.value)}
-            {...field}
+            onChange={setDate}
+            minYear={Math.max(1990, Number(contract.startDate.slice(0, 4)) - 1)}
+            maxYear={Number(today.slice(0, 4))}
           />
         )}
       </FormField>

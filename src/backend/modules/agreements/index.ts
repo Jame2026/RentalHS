@@ -11,4 +11,5 @@ export {
   readContractAgreementDoc,
   readContractAgreementPdf,
   readSignedAgreementFile,
+  removeContractAgreement,
 } from "./agreement.controller";

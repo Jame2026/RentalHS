@@ -162,6 +162,11 @@ export async function findScopedContractWithAgreement(
       startDate: true,
       rent: true,
       currency: true,
+      dueDay: true,
+      electricityRate: true,
+      waterRate: true,
+      electricityRateCurrency: true,
+      waterRateCurrency: true,
       room: {
         select: {
           unit: true,
@@ -170,12 +175,28 @@ export async function findScopedContractWithAgreement(
               property: {
                 select: {
                   organizationId: true,
+                  currency: true,
+                  dueDay: true,
                   address: true,
                   commune: true,
                   district: true,
                   province: true,
                   postalCode: true,
                   country: true,
+                  ownerName: true,
+                  ownerSex: true,
+                  ownerYear: true,
+                  ownerNationalId: true,
+                  ownerPhone: true,
+                  ownerAddress: true,
+                  rates: {
+                    orderBy: { effectiveFrom: "desc" },
+                    select: {
+                      utility: true,
+                      unitPrice: true,
+                      currency: true,
+                    },
+                  },
                 },
               },
             },
@@ -238,12 +259,73 @@ export async function snapshotAgreementForNewContract(
   });
 }
 
+export function propertyLandlord(property: {
+  ownerName: string | null;
+  ownerSex: ScopedContract["room"]["floor"]["property"]["ownerSex"];
+  ownerYear: number | null;
+  ownerNationalId: string | null;
+  ownerPhone: string | null;
+  ownerAddress: string | null;
+}): AgreementSnapshot["landlord"] {
+  return {
+    name: property.ownerName ?? "",
+    sex: property.ownerSex ?? "",
+    year: property.ownerYear ?? null,
+    id: property.ownerNationalId ?? "",
+    phone: property.ownerPhone ?? "",
+    address: property.ownerAddress ?? "",
+  };
+}
+
+function formatUtilityRate(
+  value: Prisma.Decimal | null | undefined,
+  currency: "USD" | "KHR",
+): string {
+  if (!value) return "";
+  const plain = value
+    .toString()
+    .replace(/(\.\d*?[1-9])0+$/, "$1")
+    .replace(/\.0+$/, "");
+  return currency === "KHR" ? `${plain}៛` : `$${plain}`;
+}
+
+export function contractUtilityRates(contract: ScopedContract) {
+  const property = contract.room.floor.property;
+  const fallbackElectric = property.rates.find(
+    (r) => r.utility === "electricity",
+  );
+  const fallbackWater = property.rates.find((r) => r.utility === "water");
+  const electricityRate = contract.electricityRate
+    ? formatUtilityRate(
+        contract.electricityRate,
+        contract.electricityRateCurrency ?? contract.currency,
+      )
+    : formatUtilityRate(
+        fallbackElectric?.unitPrice,
+        fallbackElectric?.currency ?? property.currency,
+      );
+  const waterRate = contract.waterRate
+    ? formatUtilityRate(
+        contract.waterRate,
+        contract.waterRateCurrency ?? contract.currency,
+      )
+    : formatUtilityRate(
+        fallbackWater?.unitPrice,
+        fallbackWater?.currency ?? property.currency,
+      );
+  return { electricityRate, waterRate };
+}
+
 export function buildValuesForContractAgreement(contract: ScopedContract) {
   const row = contract.agreement!;
   const parsed = agreementSnapshotSchema.parse(row.snapshot);
+  const custom = parsed.customValues as
+    | Partial<Record<AgreementFieldKey, string>>
+    | undefined;
   const frozen = parsed.frozenValues as
     | Partial<Record<AgreementFieldKey, string>>
     | undefined;
+  const { electricityRate, waterRate } = contractUtilityRates(contract);
   const tenant = contract.tenants[0]?.tenant;
   const deposit = contract.deposits[0];
   const depositFormatted = deposit
@@ -260,9 +342,12 @@ export function buildValuesForContractAgreement(contract: ScopedContract) {
     deposit: depositFormatted,
     startDate: contract.startDate,
     minStayMonths: row.minStayMonths,
-    dueDay: parsed.rules.dueDay,
+    dueDay:
+      contract.dueDay ?? contract.room.floor.property.dueDay ?? parsed.rules.dueDay,
     lateFeePerDay: parsed.rules.lateFeePerDay,
     cutoffDay: parsed.rules.cutoffDay,
+    electricityRate,
+    waterRate,
     room: contract.room.unit,
     propertyAddress: fullAddress(contract.room.floor.property),
     tenant: tenant
@@ -278,17 +363,21 @@ export function buildValuesForContractAgreement(contract: ScopedContract) {
           phone: tenant.phone,
         }
       : undefined,
-    landlord: parsed.landlord,
+    landlord: propertyLandlord(contract.room.floor.property),
     signDate: row.signedAt,
   });
+  const merged = custom ? { ...live, ...custom } : live;
   return {
     parsed: {
       ...parsed,
+      customValues: custom,
       frozenValues: frozen,
     },
-    values: frozen ? { ...live, ...frozen } : live,
+    values: frozen ? { ...merged, ...frozen } : merged,
     rentFormatted,
     depositFormatted,
+    electricityRate,
+    waterRate,
     tenant,
   };
 }
@@ -299,8 +388,15 @@ export function toContractAgreementView(
 ): ContractAgreementView | null {
   const row = contract.agreement;
   if (!row) return null;
-  const { parsed, values, rentFormatted, depositFormatted, tenant } =
-    buildValuesForContractAgreement(contract);
+  const {
+    parsed,
+    values,
+    rentFormatted,
+    depositFormatted,
+    electricityRate,
+    waterRate,
+    tenant,
+  } = buildValuesForContractAgreement(contract);
   const missingFields = findMissingAgreementFields(parsed, values);
   return {
     id: row.id,
@@ -308,7 +404,10 @@ export function toContractAgreementView(
     templateId: row.templateId,
     templateVersion: row.templateVersion,
     latestTemplateVersion,
-    snapshot: parsed,
+    snapshot: {
+      ...parsed,
+      landlord: propertyLandlord(contract.room.floor.property),
+    },
     minStayMonths: row.minStayMonths,
     printedAt: row.printedAt?.toISOString() ?? null,
     signedAt: row.signedAt?.toISOString() ?? null,
@@ -326,6 +425,8 @@ export function toContractAgreementView(
     endDate: contract.endDate ? contract.endDate.toISOString().slice(0, 10) : null,
     room: contract.room.unit,
     propertyAddress: fullAddress(contract.room.floor.property),
+    electricityRate,
+    waterRate,
     tenant: tenant
       ? {
           id: tenant.id,

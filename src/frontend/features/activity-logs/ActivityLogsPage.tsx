@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { Badge, pill, type BadgeTone } from "@/frontend/components/ui/Badge";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
 import { Select } from "@/frontend/components/ui/Select";
@@ -650,10 +651,10 @@ export default function ActivityLogsPage({
           {(["from", "to"] as const).map((key) => (
             <label key={key} className={styles.date}>
               {key === "from" ? t("From", "ពី") : t("To", "ដល់")}
-              <Input
-                type="date"
+              <DateSelect
                 name={key}
                 defaultValue={query.get(key) ?? ""}
+                maxYear={new Date().getFullYear()}
               />
             </label>
           ))}

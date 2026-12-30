@@ -62,7 +62,27 @@ export function ContractPage({
   }
 
   async function handlePrintAgreement() {
-    window.print();
+    // Open the clean server-generated A4 PDF directly so browser print
+    // headers/footers (date, title, URL) never appear on the printed document.
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    try {
+      const response = await fetch(
+        agreementsApi.pdfUrl(contract.id, agreementLanguage),
+      );
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (tab) {
+        tab.location.replace(url);
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      tab?.close();
+      window.print();
+    }
     if (
       can.manage &&
       agreementRecord &&
@@ -142,7 +162,7 @@ export function ContractPage({
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5" aria-busy={pending}>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 print:hidden">
         <div className="min-w-0">
           <Link
             className="link inline-flex min-h-9 items-center gap-1 text-sm text-secondary-text no-underline hover:underline khmer-safe"

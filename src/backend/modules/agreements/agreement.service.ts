@@ -11,6 +11,7 @@ import type {
 import { maxDocumentBytes } from "../../../shared/schemas/contract.schema.ts";
 import {
   buildAgreementFieldValues,
+  fillClauseBlanks,
   findUnknownAgreementFields,
   renderAgreementParts,
   type AgreementLanguage,
@@ -36,11 +37,13 @@ import {
 } from "./agreement.policy.ts";
 import {
   buildValuesForContractAgreement,
+  contractUtilityRates,
   createPublishedVersion,
   findDraftTemplate,
   findScopedContractWithAgreement,
   latestPublishedTemplate,
   listPublishedTemplates,
+  propertyLandlord,
   templateToSnapshot,
   toContractAgreementView,
   toTemplateView,
@@ -180,6 +183,23 @@ export async function createContractAgreement(
   });
 }
 
+export async function deleteContractAgreement(contractId: string) {
+  const { propertyIds } = await requireBillingScope("contracts:manage");
+  return prisma.$transaction(async (tx) => {
+    const contract = await findScopedContractWithAgreement(
+      tx,
+      propertyIds,
+      contractId,
+    );
+    if (!contract?.agreement) throw new AppError("NOT_FOUND");
+    if (isSignedLocked(contract.agreement)) throw new AppError("CONFLICT");
+    await tx.contractAgreement.delete({
+      where: { id: contract.agreement.id },
+    });
+    return { deleted: true };
+  });
+}
+
 export async function refreshContractAgreement(contractId: string) {
   const { propertyIds } = await requireBillingScope("contracts:manage");
   return prisma.$transaction(async (tx) => {
@@ -233,12 +253,21 @@ export async function updateContractAgreement(
         : contract.agreement.signedAt;
     const shouldFreeze =
       nextSignedAt !== null && contract.agreement.signedFilePaths.length > 0;
-    let frozenSnapshot: Prisma.InputJsonValue | undefined;
-    if (shouldFreeze) {
+    let nextSnapshot: Prisma.InputJsonValue | undefined;
+    if (shouldFreeze || input.customValues !== undefined) {
       const { parsed, values } = buildValuesForContractAgreement(contract);
-      frozenSnapshot = {
+      const mergedCustom =
+        input.customValues !== undefined
+          ? { ...(parsed.customValues ?? {}), ...input.customValues }
+          : parsed.customValues;
+      const mergedValues =
+        input.customValues !== undefined
+          ? { ...values, ...input.customValues }
+          : values;
+      nextSnapshot = {
         ...parsed,
-        frozenValues: values,
+        ...(mergedCustom ? { customValues: mergedCustom } : {}),
+        ...(shouldFreeze ? { frozenValues: mergedValues } : {}),
       } as unknown as Prisma.InputJsonValue;
     }
     await tx.contractAgreement.update({
@@ -251,7 +280,7 @@ export async function updateContractAgreement(
           ? { printedAt: input.printedAt ? new Date(input.printedAt) : null }
           : {}),
         ...(input.signedAt !== undefined ? { signedAt: nextSignedAt } : {}),
-        ...(frozenSnapshot ? { snapshot: frozenSnapshot } : {}),
+        ...(nextSnapshot ? { snapshot: nextSnapshot } : {}),
       },
     });
     const refreshed = await findScopedContractWithAgreement(
@@ -408,6 +437,7 @@ async function buildContractAgreementHtml(
       ? String(Number(minorOf(deposit.amount, deposit.currency)) / 100)
       : minorOf(deposit.amount, deposit.currency).toString()
     : "";
+  const { electricityRate, waterRate } = contractUtilityRates(contract);
   const values = isEn
     ? {
         ...buildAgreementFieldValues(
@@ -416,9 +446,14 @@ async function buildContractAgreementHtml(
             deposit: depositFormatted,
             startDate: contract.startDate,
             minStayMonths: contract.agreement.minStayMonths,
-            dueDay: parsed.rules.dueDay,
+            dueDay:
+              contract.dueDay ??
+              contract.room.floor.property.dueDay ??
+              parsed.rules.dueDay,
             lateFeePerDay: parsed.rules.lateFeePerDay,
             cutoffDay: parsed.rules.cutoffDay,
+            electricityRate,
+            waterRate,
             room: contract.room.unit,
             propertyAddress: fullAddress(contract.room.floor.property),
             tenant: tenant
@@ -434,11 +469,12 @@ async function buildContractAgreementHtml(
                   phone: tenant.phone,
                 }
               : undefined,
-            landlord: parsed.landlord,
+            landlord: propertyLandlord(contract.room.floor.property),
             signDate: contract.agreement.signedAt,
           },
           "en",
         ),
+        ...(parsed.customValues ?? {}),
         ...(parsed.frozenValues ?? {}),
       }
     : kmValues;
@@ -454,7 +490,7 @@ async function buildContractAgreementHtml(
   const clausesHtml = enabledClauses
     .map(
       (clause, index) =>
-        `<li><span class="num">${isEn ? `Clause ${index + 1} :` : `ប្រការ ${toKhmerNumber(index + 1)} ៖`}</span><span class="txt">${renderText(clause.text)}</span></li>`,
+        `<li><span class="num">${isEn ? `Clause ${index + 1} :` : `ប្រការ ${toKhmerNumber(index + 1)} ៖`}</span><span class="txt">${renderText(fillClauseBlanks(clause.text, clause.id, parsed.customValues))}</span></li>`,
     )
     .join("");
   const landlordName = values.a_name ? e(values.a_name) : "........................";
@@ -499,7 +535,7 @@ footer{margin-top:28px;break-inside:avoid;page-break-inside:avoid}
 .copies{margin:0 0 18px;font-size:13px;line-height:1.9}
 .copies p{margin:0}
 .date{text-align:right;margin:0 0 14px}
-.signs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;text-align:center}
+.signs{width:100%;table-layout:fixed;border-collapse:collapse;text-align:center}
 .space{height:76px}
 </style></head><body>
 <header>

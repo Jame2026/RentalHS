@@ -30,6 +30,7 @@ export const agreementSnapshotSchema = z.strictObject({
   openingParagraph: z.string().max(10_000).default(""),
   clauses: z.array(agreementClauseSchema).max(50).default([]),
   signatureLine: z.string().max(2_000).default(""),
+  customValues: z.record(z.string(), z.string()).optional(),
   frozenValues: z.record(z.string(), z.string()).optional(),
 });
 
@@ -47,6 +48,7 @@ export const updateContractAgreementSchema = z.strictObject({
   minStayMonths: z.number().int().min(1).max(120).optional(),
   printedAt: z.iso.datetime().nullable().optional(),
   signedAt: z.iso.datetime().nullable().optional(),
+  customValues: z.record(z.string(), z.string()).optional(),
 });
 export type UpdateContractAgreementInput = z.infer<
   typeof updateContractAgreementSchema

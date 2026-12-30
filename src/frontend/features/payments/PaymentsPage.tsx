@@ -8,6 +8,7 @@ import { Alert } from "@/frontend/components/ui/Alert";
 import { Badge } from "@/frontend/components/ui/Badge";
 import { Button } from "@/frontend/components/ui/Button";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { Input } from "@/frontend/components/ui/Input";
 import type {
   PaymentDetail,
@@ -286,19 +287,15 @@ export default function PaymentsPage({
               <option value="paid">{t("paymentsStatusPaid")}</option>
               <option value="voided">{t("paymentsStatusVoided")}</option>
             </select>
-            <input
-              type="date"
-              className="input input-bordered input-sm"
+            <DateSelect
               value={from}
-              onChange={(e) => updateParams({ from: e.target.value })}
-              aria-label={t("paymentsFromDate")}
+              onChange={(value) => updateParams({ from: value })}
+              maxYear={new Date().getFullYear()}
             />
-            <input
-              type="date"
-              className="input input-bordered input-sm"
+            <DateSelect
               value={to}
-              onChange={(e) => updateParams({ to: e.target.value })}
-              aria-label={t("paymentsToDate")}
+              onChange={(value) => updateParams({ to: value })}
+              maxYear={new Date().getFullYear()}
             />
             {hasFilters ? (
               <Button

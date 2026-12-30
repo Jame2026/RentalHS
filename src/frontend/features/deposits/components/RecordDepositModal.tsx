@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { ledgerPaymentMethods } from "@/shared/schemas/tenant-ledger.schema";
 import type {
   DepositActionResult,
@@ -11,6 +11,7 @@ import type {
 import { localDate } from "@/shared/utils/date";
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -153,14 +154,20 @@ function RecordForm({
           error={errors.date && t("fieldDate")}
         >
           {(field) => (
-            <Input
-              required
-              type="date"
-              max={localDate()}
-              {...field}
-              {...register("date", {
+            <Controller
+              control={control}
+              name="date"
+              rules={{
                 validate: (value) => !!value && value <= localDate(),
-              })}
+              }}
+              render={({ field: { value, onChange } }) => (
+                <DateSelect
+                  id={field.id}
+                  value={value}
+                  onChange={onChange}
+                  maxYear={Number(localDate().slice(0, 4))}
+                />
+              )}
             />
           )}
         </FormField>

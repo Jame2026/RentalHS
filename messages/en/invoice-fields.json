@@ -3,6 +3,8 @@
   "ifName": "Template name (required)",
   "ifLayout": "Layout",
   "ifClassic": "Classic",
+  "ifClassicBlue": "Classic Blue",
+  "ifTraditional": "Traditional Khmer",
   "ifCompact": "Compact",
   "ifMinimal": "Minimal",
   "ifLanguage": "Invoice language",

@@ -251,9 +251,10 @@ function summarizeUseLabels(allocations: PaymentWithDetails["allocations"]): {
     if (!uses.includes(alloc.useType)) uses.push(alloc.useType);
     if (alloc.useType === "invoice") {
       summary.push(
-        alloc.invoice?.period
-          ? `${dayOf(alloc.invoice.period).slice(0, 7)} invoice`
-          : alloc.invoice?.number ?? "Invoice",
+        alloc.invoice?.number ??
+          (alloc.invoice?.period
+            ? `${dayOf(alloc.invoice.period).slice(0, 7)} invoice`
+            : "Invoice"),
       );
     } else if (alloc.useType === "security_deposit") {
       summary.push("Security deposit");

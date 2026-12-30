@@ -16,6 +16,7 @@ import type {
 import { localName } from "@/shared/utils/localized";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { EmptyState } from "@/frontend/components/ui/EmptyState";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
 import { NotificationChannelIcon } from "./NotificationChannelIcon";
@@ -275,25 +276,19 @@ export function NotificationLogsPage({
                 </option>
               ))}
             </Select>
-            <Input
-              type="date"
+            <DateSelect
               name="from"
               value={query.from ?? ""}
-              onChange={(e) =>
-                updateParams({ from: e.target.value || undefined })
+              onChange={(value) =>
+                updateParams({ from: value || undefined })
               }
-              aria-label={t("notifDateFrom")}
-              title={t("notifDateFrom")}
-              className="w-full sm:w-[145px]"
+              maxYear={new Date().getFullYear()}
             />
-            <Input
-              type="date"
+            <DateSelect
               name="to"
               value={query.to ?? ""}
-              onChange={(e) => updateParams({ to: e.target.value || undefined })}
-              aria-label={t("notifDateTo")}
-              title={t("notifDateTo")}
-              className="w-full sm:w-[145px]"
+              onChange={(value) => updateParams({ to: value || undefined })}
+              maxYear={new Date().getFullYear()}
             />
             {hasFilters && (
               <button

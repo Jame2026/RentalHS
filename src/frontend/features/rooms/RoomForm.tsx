@@ -4,7 +4,7 @@ import { localDate } from "@/shared/utils/date";
 import { fromKhmerNumber } from "@/shared/utils/khmer-number";
 import { standardDeposit } from "@/shared/utils/deposit";
 import { useTranslations } from "next-intl";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { currencies } from "@/shared/constants/currencies";
@@ -24,6 +24,7 @@ import type {
 
 import { Alert } from "@/frontend/components/ui/Alert";
 import { Button } from "@/frontend/components/ui/Button";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
@@ -235,17 +236,31 @@ export function RoomForm({
           )
         }
       >
-        {(field) => (
-          <Input
-            {...field}
-            {...register(name)}
-            type={date ? "date" : "text"}
-            max={date ? localDate() : undefined}
-            maxLength={meter ? 50 : photo ? 500 : 14}
-            inputMode={photo ? "url" : meter || date ? "text" : "decimal"}
-            placeholder={placeholder}
-          />
-        )}
+        {(field) =>
+          date ? (
+            <Controller
+              control={control}
+              name={name}
+              render={({ field: { value, onChange } }) => (
+                <DateSelect
+                  id={field.id}
+                  value={typeof value === "string" ? value : ""}
+                  onChange={onChange}
+                  maxYear={Number(localDate().slice(0, 4))}
+                />
+              )}
+            />
+          ) : (
+            <Input
+              {...field}
+              {...register(name)}
+              type="text"
+              maxLength={meter ? 50 : photo ? 500 : 14}
+              inputMode={photo ? "url" : meter ? "text" : "decimal"}
+              placeholder={placeholder}
+            />
+          )
+        }
       </FormField>
     );
   };

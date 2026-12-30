@@ -103,6 +103,7 @@ import {
   readContractAgreementDoc,
   readContractAgreementPdf,
   readSignedAgreementFile,
+  removeContractAgreement,
 } from "../modules/agreements";
 import {
   getAssignmentHistory,
@@ -328,6 +329,10 @@ export function createApiRouter(): Router {
   router.patch(
     "/v1/contracts/:id/agreement-record",
     adapt(patchContractAgreement),
+  );
+  router.delete(
+    "/v1/contracts/:id/agreement-record",
+    adapt(removeContractAgreement),
   );
   router.post(
     "/v1/contracts/:id/agreement-record/files",

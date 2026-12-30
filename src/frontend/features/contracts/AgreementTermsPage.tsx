@@ -25,11 +25,7 @@ import { Button } from "@/frontend/components/ui/Button";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
 import { Select } from "@/frontend/components/ui/Select";
-import {
-  ArrowLeftIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
-} from "@/frontend/lib/icons";
+import { ArrowLeftIcon } from "@/frontend/lib/icons";
 import { agreementsApi } from "./api/agreements.api";
 import {
   AgreementPreview,
@@ -285,18 +281,6 @@ export function AgreementTermsPage({
       ...prev,
       clauses: prev.clauses.map((c) => (c.id === id ? { ...c, ...patch } : c)),
     }));
-  }
-
-  function moveClause(index: number, delta: -1 | 1) {
-    const target = index + delta;
-    if (target < 0 || target >= snapshot.clauses.length) return;
-    setNotice(null);
-    setSnapshot((prev) => {
-      const next = [...prev.clauses];
-      const [item] = next.splice(index, 1);
-      next.splice(target, 0, item);
-      return { ...prev, clauses: next };
-    });
   }
 
   function addClause() {
@@ -751,7 +735,7 @@ export function AgreementTermsPage({
             </div>
 
             <div className="divide-y divide-base-300 border-t border-base-300">
-              {snapshot.clauses.map((clause, index) => {
+              {snapshot.clauses.map((clause) => {
                 const isOpen = activeClauseId === clause.id;
                 const num = clauseNumbers.get(clause.id);
                 const unknownFields = validation.unknownByClause.get(clause.id);
@@ -776,40 +760,17 @@ export function AgreementTermsPage({
                         </span>
                       </button>
                       {canEdit && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs btn-square"
-                            aria-label={t("agtMoveUp")}
-                            disabled={index === 0}
-                            onClick={() => moveClause(index, -1)}
-                          >
-                            <ChevronUpIcon aria-hidden="true" className="size-4" />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-xs btn-square"
-                            aria-label={t("agtMoveDown")}
-                            disabled={index === snapshot.clauses.length - 1}
-                            onClick={() => moveClause(index, 1)}
-                          >
-                            <ChevronDownIcon
-                              aria-hidden="true"
-                              className="size-4"
-                            />
-                          </button>
-                          <input
-                            type="checkbox"
-                            className="toggle toggle-primary toggle-sm"
-                            aria-label={t("agtToggleClause")}
-                            checked={clause.enabled}
-                            onChange={(e) =>
-                              updateClause(clause.id, {
-                                enabled: e.target.checked,
-                              })
-                            }
-                          />
-                        </>
+                        <input
+                          type="checkbox"
+                          className="toggle toggle-primary toggle-sm"
+                          aria-label={t("agtToggleClause")}
+                          checked={clause.enabled}
+                          onChange={(e) =>
+                            updateClause(clause.id, {
+                              enabled: e.target.checked,
+                            })
+                          }
+                        />
                       )}
                     </div>
 

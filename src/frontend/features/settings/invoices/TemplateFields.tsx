@@ -153,6 +153,8 @@ type TextKey = Exclude<
 export function TemplateFields({ template, onChange }: Props) {
   const t = useTranslations();
   const [title, titleKm] = invoiceTitles[template.purpose];
+  const showEn = template.language !== "km";
+  const showKm = template.language !== "en";
   function update(patch: Partial<InvoiceTemplate>) {
     onChange({ ...template, ...patch });
   }
@@ -234,26 +236,54 @@ export function TemplateFields({ template, onChange }: Props) {
         <legend className="px-2 font-semibold">{t("ifBasics")}</legend>
         <div className={grid}>
           <div className="@md:col-span-2">{text("name", t("ifName"))}</div>
-          {select("layout", t("ifLayout"), {
-            classic: t("ifClassic"),
-            compact: t("ifCompact"),
-            minimal: t("ifMinimal"),
-          })}
-          {select("language", t("ifLanguage"), {
-            tenant: t("ifTenant"),
-            en: t("ifEnglish"),
-            km: t("ifKhmer"),
-            both: t("ifBoth"),
-          })}
+          <fieldset className="grid min-w-0 content-start gap-1.5 @md:col-span-2">
+            <legend className="font-medium">{t("ifLayout")}</legend>
+            <div className="flex flex-wrap gap-2" role="group">
+              {(
+                [
+                  ["classic", t("ifClassic")],
+                  ["classic-blue", t("ifClassicBlue")],
+                  ["traditional", t("ifTraditional")],
+                  ["compact", t("ifCompact")],
+                  ["minimal", t("ifMinimal")],
+                ] as const
+              ).map(([value, caption]) => {
+                const selected = template.layout === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={selected}
+                    className={`btn btn-sm ${
+                      selected
+                        ? "btn-primary"
+                        : "btn-outline border-base-300 font-normal"
+                    }`}
+                    onClick={() => update({ layout: value })}
+                  >
+                    {caption}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <div className="@md:col-span-2">
+            {select("language", t("ifLanguage"), {
+              tenant: t("ifTenant"),
+              en: t("ifEnglish"),
+              km: t("ifKhmer"),
+              both: t("ifBoth"),
+            })}
+          </div>
         </div>
       </fieldset>
       <fieldset className={section}>
         <legend className="px-2 font-semibold">{t("ifHeader")}</legend>
         <div className={grid}>
-          {text("title", t("ifTitle"), title)}
-          {text("titleKm", t("ifTitleKm"), titleKm)}
-          {text("business", t("ifBusiness"))}
-          {text("businessKm", t("ifBusinessKm"))}
+          {showEn && text("title", t("ifTitle"), title)}
+          {showKm && text("titleKm", t("ifTitleKm"), titleKm)}
+          {showEn && text("business", t("ifBusiness"))}
+          {showKm && text("businessKm", t("ifBusinessKm"))}
           {text("address", t("ifAddress"))}
           {text("contact", t("ifContact"))}
           <ImageField
@@ -303,8 +333,8 @@ export function TemplateFields({ template, onChange }: Props) {
           </div>
           {template.showThanks && (
             <>
-              {text("thanks", t("ifThanks"))}
-              {text("thanksKm", t("ifThanksKm"))}
+              {showEn && text("thanks", t("ifThanks"))}
+              {showKm && text("thanksKm", t("ifThanksKm"))}
             </>
           )}
         </div>

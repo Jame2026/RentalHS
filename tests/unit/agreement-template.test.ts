@@ -52,6 +52,8 @@ describe("buildAgreementFieldValues", () => {
       dueDay: 5,
       lateFeePerDay: 2,
       cutoffDay: 15,
+      electricityRate: "$0.25",
+      waterRate: "2000៛",
       room: "CR-001",
       propertyAddress: "ផ្លូវ ១២៣ ភ្នំពេញ",
       tenant: {

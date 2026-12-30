@@ -2,6 +2,7 @@
 import { Battambang, Moul } from "next/font/google";
 import type { AgreementSnapshot } from "@/shared/types/agreement.types";
 import {
+  fillClauseBlanks,
   renderAgreementParts,
   type AgreementFieldValues,
   type AgreementLanguage,
@@ -151,7 +152,19 @@ export function AgreementPreview({
                 : `ប្រការ ${toKhmerNumber(index + 1)} ៖`}
             </span>
             <span className="whitespace-pre-line text-justify">
-              <RenderedText text={clause.text} values={values} mode={mode} />
+              <RenderedText
+                text={
+                  mode === "blank"
+                    ? clause.text
+                    : fillClauseBlanks(
+                        clause.text,
+                        clause.id,
+                        snapshot.customValues,
+                      )
+                }
+                values={values}
+                mode={mode}
+              />
             </span>
           </li>
         ))}

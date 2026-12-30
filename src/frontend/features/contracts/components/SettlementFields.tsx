@@ -10,6 +10,7 @@ import {
   type DepositSplit,
 } from "@/shared/utils/deposit-split";
 import { formatLedgerMoney } from "@/shared/utils/ledger-text";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -133,14 +134,12 @@ export function SettlementFields({
         error={problem === "date" && t("depDateInvalid")}
       >
         {(field) => (
-          <Input
-            required
-            type="date"
-            min={receivedOn}
-            max={localDate()}
+          <DateSelect
+            id={field.id}
             value={form.date}
-            onChange={(event) => set({ date: event.target.value })}
-            {...field}
+            onChange={(value) => set({ date: value })}
+            minYear={Math.max(1990, Number(receivedOn.slice(0, 4)) - 1)}
+            maxYear={Number(localDate().slice(0, 4))}
           />
         )}
       </FormField>

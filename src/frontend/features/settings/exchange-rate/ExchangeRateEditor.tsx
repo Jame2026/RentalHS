@@ -9,6 +9,7 @@ import { localDate } from "@/shared/utils/date";
 import { formatLedgerDate } from "@/shared/utils/ledger-text";
 import { PageHeader } from "@/frontend/components/layouts/PageHeader";
 import { Alert } from "@/frontend/components/ui/Alert";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { BackLink } from "../../properties/components/BackLink";
@@ -88,14 +89,11 @@ export function ExchangeRateEditor({ initial }: { initial: ExchangeRateView }) {
           </FormField>
           <FormField label={t("fxFrom")}>
             {(control) => (
-              <Input
-                {...control}
-                type="date"
-                className="w-full"
-                required
+              <DateSelect
+                id={control.id}
                 value={from}
                 disabled={view.sample}
-                onChange={(event) => setFrom(event.target.value)}
+                onChange={setFrom}
               />
             )}
           </FormField>

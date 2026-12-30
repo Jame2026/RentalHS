@@ -47,6 +47,11 @@ function methodBadgeTone(
   }
 }
 
+function formatDmy(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
+}
+
 export type PaymentDeskProps = {
   locale: string;
   today: string;
@@ -487,7 +492,7 @@ export function PaymentDesk({
             {t("paymentsRecordPayment")}
           </h1>
           <p className="khmer-safe mt-0.5 text-sm text-base-content/65">
-            {t("paymentsToday")}: {today} ·{" "}
+            {t("paymentsToday")}: {formatDmy(today)} ·{" "}
             {exchangeRate
               ? t("paymentsExchangeRateLabel", { rate: exchangeRate })
               : t("paymentsNoRate")}
@@ -757,6 +762,12 @@ export function PaymentDesk({
                 <Alert tone="info">{t("paymentsSplitUpdated")}</Alert>
               ) : null}
 
+              {tenant && (tryParseUsdCents(tenant.advanceHeldUsd) ?? 0n) > 0n ? (
+                <Alert tone="info">
+                  {t("paymentsAdvanceBadge", { amount: tenant.advanceHeldUsd })}
+                </Alert>
+              ) : null}
+
               {tenant && tenant.openItems.length > 0 ? (
                 <div className="space-y-2">
                   {tenant.openItems.map((item) => {
@@ -919,7 +930,7 @@ export function PaymentDesk({
                         {row.receiptNo}
                       </button>
                       <p className="text-xs text-base-content/60 tabular-nums">
-                        {row.paidDate}
+                        {formatDmy(row.paidDate)}
                       </p>
                     </td>
                     <td>
@@ -935,15 +946,17 @@ export function PaymentDesk({
                       ) : null}
                     </td>
                     <td className="khmer-safe text-sm">
-                      {row.uses
-                        .map((u) =>
-                          u === "invoice"
-                            ? t("paymentsUseInvoice")
-                            : u === "security_deposit"
-                              ? t("paymentsUseDeposit")
-                              : t("paymentsUseAdvance"),
-                        )
-                        .join(", ")}
+                      {row.useSummary.length > 0
+                        ? row.useSummary.join(", ")
+                        : row.uses
+                            .map((u) =>
+                              u === "invoice"
+                                ? t("paymentsUseInvoice")
+                                : u === "security_deposit"
+                                  ? t("paymentsUseDeposit")
+                                  : t("paymentsUseAdvance"),
+                            )
+                            .join(", ")}
                     </td>
                     <td>
                       <Badge tone={methodBadgeTone(row.displayMethod)}>

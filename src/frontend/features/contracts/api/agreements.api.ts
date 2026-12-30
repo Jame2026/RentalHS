@@ -114,6 +114,11 @@ export const agreementsApi = {
   },
   fileUrl: (contractId: string, key: string) =>
     recordUrl(contractId, `/files?key=${encodeURIComponent(key)}`),
+  removeRecord: async (contractId: string): Promise<{ deleted: true }> => {
+    const response = await fetch(recordUrl(contractId), { method: "DELETE" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return (await response.json()) as { deleted: true };
+  },
   docUrl: (contractId: string, language: "km" | "en" = "km") =>
     recordUrl(contractId, `/doc?language=${language}`),
   pdfUrl: (contractId: string, language: "km" | "en" = "km") =>

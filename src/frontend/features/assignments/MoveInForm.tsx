@@ -11,6 +11,7 @@ import { formatDay } from "@/shared/utils/date";
 import { formatLedgerMoney } from "@/shared/utils/ledger-text";
 import { localName } from "@/shared/utils/localized";
 import { fromKhmerNumber } from "@/shared/utils/khmer-number";
+import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Select } from "@/frontend/components/ui/Select";
@@ -260,13 +261,11 @@ export function MoveInForm({
       )}
       <FormField label={t("conMoveIn")} error={dateWrong && t("asnDateFuture")}>
         {(field) => (
-          <Input
-            required
-            type="date"
-            max={today}
+          <DateSelect
+            id={field.id}
             value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
-            {...field}
+            onChange={setStartDate}
+            maxYear={Number(today.slice(0, 4))}
           />
         )}
       </FormField>

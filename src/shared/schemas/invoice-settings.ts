@@ -25,7 +25,7 @@ export const invoiceTemplateSchema = z.strictObject({
   name: z.string().trim().min(1).max(64),
   purpose: z.enum(purposes),
   isDefault: z.boolean(),
-  layout: z.enum(["classic", "compact", "minimal"]),
+  layout: z.enum(["classic", "classic-blue", "traditional", "compact", "minimal"]),
   language: z.enum(["tenant", "en", "km", "both"]),
   business: label,
   businessKm: label,
