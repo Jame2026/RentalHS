@@ -18,5 +18,8 @@
   "pending": "This section is not available yet.",
   "missing": "Page not found",
   "unexpected": "Something went wrong",
+  "activityReason_correction": "Correction",
+  "activityReason_duplicate": "Duplicate entry",
+  "activityReason_redacted": "Other reason (details redacted)",
   "retry": "Try again"
 }

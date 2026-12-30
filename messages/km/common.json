@@ -18,5 +18,8 @@
   "pending": "ផ្នែកនេះមិនទាន់អាចប្រើបានទេ។",
   "missing": "រកមិនឃើញទំព័រ",
   "unexpected": "មានបញ្ហាកើតឡើង",
+  "activityReason_correction": "ការកែតម្រូវ",
+  "activityReason_duplicate": "ការកត់ត្រាស្ទួន",
+  "activityReason_redacted": "មូលហេតុផ្សេងទៀត (ព័ត៌មានលម្អិតត្រូវបានលាក់)",
   "retry": "ព្យាយាមម្ដងទៀត"
 }

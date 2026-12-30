@@ -142,6 +142,14 @@ import {
   readReadings,
 } from "../modules/meters/meter.controller";
 import {
+  getNotificationLog,
+  getNotificationLogs,
+  getNotificationSettings,
+  postRetryFailed,
+  postSendAgain,
+  putNotificationSettings,
+} from "../modules/notifications";
+import {
   getExchangeRate,
   putExchangeRate,
 } from "../modules/exchange-rates/exchange-rate.controller";
@@ -332,6 +340,14 @@ export function createApiRouter(): Router {
   // v1: Expenses
   router.get("/v1/expenses", adapt(getExpenseList));
   router.get("/v1/expenses/:id/receipt", adapt(getReceipt));
+
+  // v1: Notification Logs & Settings
+  router.get("/v1/notification-logs", adapt(getNotificationLogs));
+  router.post("/v1/notification-logs/retry-failed", adapt(postRetryFailed));
+  router.get("/v1/notification-logs/:id", adapt(getNotificationLog));
+  router.post("/v1/notification-logs/:id/send-again", adapt(postSendAgain));
+  router.get("/v1/settings/notifications", adapt(getNotificationSettings));
+  router.put("/v1/settings/notifications", adapt(putNotificationSettings));
 
   // v1: Inventory
   router.get("/v1/inventory", adapt(getItems));

@@ -85,7 +85,6 @@ export const plannedSections: Record<string, string> = {
   maintenance: "maintenance",
   payments: "payments",
   utilities: "utilities",
-  notifications: "notificationLogs",
   "activity-logs": "activityLogs",
 };
 

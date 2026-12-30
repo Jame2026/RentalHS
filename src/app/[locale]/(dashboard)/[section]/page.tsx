@@ -13,6 +13,7 @@ import Inventory from "../inventory/screen";
 import Reports from "../reports/screen";
 import RoomAssignments from "../room-assignments/screen";
 import Users from "../users/screen";
+import Notifications from "../notifications/screen";
 import { notFound } from "next/navigation";
 import { SectionPlaceholder } from "@/frontend/components/common/SectionPlaceholder";
 import { plannedSections } from "@/frontend/lib/navigation";
@@ -57,6 +58,8 @@ export default async function Page({
       return <Reports />;
     case "users":
       return <Users searchParams={searchParams} />;
+    case "notifications":
+      return <Notifications searchParams={searchParams} />;
   }
   if (!Object.hasOwn(plannedSections, section)) notFound();
   return <SectionPlaceholder section={plannedSections[section]} />;

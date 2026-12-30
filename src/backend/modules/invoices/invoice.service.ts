@@ -13,6 +13,7 @@ import { handleRequest } from "../../errors/error-handler";
 import { requireAuth } from "../../guards/require-auth";
 import { readJson } from "../../lib/response";
 import { findInvoice, listInvoices, payInvoice } from "./invoice.repository";
+import { queuePaymentReceivedNotification } from "../notifications/notification.events";
 import { sampleInvoices, toInvoiceRow } from "./invoice.sample";
 
 type Context = { params: Promise<{ id: string }> };
@@ -91,14 +92,18 @@ export const postInvoicePayment = (request: Request, { params }: Context) =>
     const input = invoicePaymentSchema.safeParse(await readJson(request));
     if (!input.success || input.data.date > localDate())
       throw new AppError("INVALID_INPUT");
-    return json(
-      await payInvoice(
-        prisma,
-        actor.userId,
-        propertyIds,
-        (await params).id,
-        input.data,
-      ),
-      201,
+    const saved = await payInvoice(
+      prisma,
+      actor.userId,
+      propertyIds,
+      (await params).id,
+      input.data,
     );
+    // Post-commit notification hook: failures never cancel or undo the payment.
+    if (!saved.duplicate) {
+      for (const payment of saved.payments) {
+        await queuePaymentReceivedNotification(prisma, payment.paymentId);
+      }
+    }
+    return json(saved, 201);
   });

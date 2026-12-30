@@ -20,6 +20,8 @@ export const permissionCodes = [
   "inventory:manage",
   "inventory:adjust",
   "expenses:read",
+  "notifications:read",
+  "notifications:send",
 ] as const;
 export type Permission = (typeof permissionCodes)[number];
 
@@ -51,6 +53,8 @@ export const rolePermissions: Record<PropertyRole, readonly Permission[]> = {
     "inventory:manage",
     "inventory:adjust",
     "expenses:read",
+    "notifications:read",
+    "notifications:send",
   ],
   // Staff see and use stock, but not what it cost.
   staff: [
@@ -61,6 +65,7 @@ export const rolePermissions: Record<PropertyRole, readonly Permission[]> = {
     "readings:record",
     "inventory:read",
     "inventory:use",
+    "notifications:read",
   ],
 };
 

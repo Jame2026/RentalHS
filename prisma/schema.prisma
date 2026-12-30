@@ -185,6 +185,8 @@ model User {
   assetInspections  AssetInspection[]    @relation("AssetInspector")
   assetTransfers    AssetTransferLog[]   @relation("AssetMover")
   roomStatusChanges RoomStatusHistory[]
+  notificationAttempts NotificationAttempt[]
+  telegramLinkTokens   TelegramLinkToken[]
 
   @@map("users")
 }
@@ -504,6 +506,7 @@ model Property {
   updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at")
   inventory   InventoryItem[]
   assets      AssetItem[]
+  notificationLogs NotificationLog[]
 
   @@index([organizationId])
   @@index([ownerId])
@@ -614,6 +617,7 @@ model Room {
   stockUsed               StockMovement[]
   assets                  AssetItem[]
   assetInspections        AssetInspection[]
+  notificationLogs        NotificationLog[]
 
   @@unique([floorId, unit])
   @@index([roomTypeId])
@@ -658,6 +662,9 @@ model Tenant {
   // A JPG or PNG in private storage.
   photoKey              String?             @unique @map("photo_key")
   photoType             String?             @map("photo_type")
+  preferredChannel      NotificationChannel? @map("preferred_channel")
+  telegramChatId        String?             @map("telegram_chat_id")
+  telegramLinkedAt      DateTime?           @map("telegram_linked_at")
   documents             TenantDocument[]
   contracts             ContractTenant[]
   assignments           RoomAssignment[]
@@ -665,6 +672,8 @@ model Tenant {
   ledger                TenantLedgerEntry[]
   occupancy             ContractOccupant[]
   emails                EmailLog[]
+  notificationLogs      NotificationLog[]
+  telegramLinkTokens    TelegramLinkToken[]
   createdAt             DateTime            @default(now()) @map("created_at")
   updatedAt             DateTime            @default(now()) @updatedAt @map("updated_at")
 
@@ -728,6 +737,7 @@ model Contract {
   charges         TenantCharge[]
   ledger          TenantLedgerEntry[]
   assetInspections AssetInspection[]
+  notificationLogs NotificationLog[]
   createdAt       DateTime            @default(now()) @map("created_at")
   updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at")
 
@@ -1247,6 +1257,38 @@ model Setting {
   @@map("settings")
 }
 
+// Snapshot identifiers intentionally have no foreign keys: deleting a source
+// record must not change or remove its history.
+model ActivityLog {
+  id             String   @id @default(cuid())
+  createdAt      DateTime @default(now()) @map("created_at")
+  userId         String?  @map("user_id")
+  userName       String?  @map("user_name")
+  userRole       String?  @map("user_role")
+  action         String
+  section        String
+  isImportant    Boolean  @default(false) @map("is_important")
+  messageKey     String   @map("message_key")
+  messageValues  Json     @default("{}") @map("message_values")
+  recordType     String?  @map("record_type")
+  recordId       String?  @map("record_id")
+  propertyId     String?  @map("property_id")
+  organizationId String?  @map("organization_id")
+  changes        Json?
+  reason         String?
+  ipAddress      String?  @map("ip_address")
+  userAgent      String?  @map("user_agent")
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([section, createdAt])
+  @@index([propertyId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([isImportant, createdAt])
+  @@index([action, createdAt])
+  @@map("activity_logs")
+}
+
 model AuditLog {
   id        String   @id @default(cuid())
   userId    String?  @map("user_id")
@@ -1638,4 +1680,109 @@ model AssetTransferLog {
   @@index([assetItemId, movedAt])
   @@index([movedById])
   @@map("asset_transfer_logs")
+}
+
+// =============================================================================
+// Outbound Tenant Notification Logs & Queue
+// =============================================================================
+
+enum NotificationChannel {
+  email
+  telegram
+  sms
+}
+
+enum NotificationType {
+  invoice_issued
+  payment_reminder
+  overdue_notice
+  payment_received
+  contract_ending
+}
+
+enum NotificationLogStatus {
+  waiting
+  sent
+  failed
+}
+
+enum NotificationRelatedType {
+  invoice
+  payment
+  contract
+}
+
+model NotificationLog {
+  id             String                  @id @default(cuid())
+  propertyId     String                  @map("property_id")
+  property       Property                @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  tenantId       String                  @map("tenant_id")
+  tenant         Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  roomId         String?                 @map("room_id")
+  room           Room?                   @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  contractId     String?                 @map("contract_id")
+  contract       Contract?               @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  type           NotificationType
+  channel        NotificationChannel
+  contact        String
+  language       String
+  message        String
+  status         NotificationLogStatus   @default(waiting)
+  failureCode    String?                 @map("failure_code")
+  // Full provider error saved for owners/administrators only.
+  technicalError String?                 @map("technical_error")
+  relatedType    NotificationRelatedType? @map("related_type")
+  relatedId      String?                 @map("related_id")
+  eventKey       String                  @unique @map("event_key")
+  attemptCount   Int                     @default(0) @map("attempt_count")
+  nextAttemptAt  DateTime?               @map("next_attempt_at")
+  lockedAt       DateTime?               @map("locked_at")
+  lockedBy       String?                 @map("locked_by")
+  scheduledAt    DateTime?               @map("scheduled_at")
+  sentAt         DateTime?               @map("sent_at")
+  attempts       NotificationAttempt[]
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @default(now()) @updatedAt @map("updated_at")
+
+  @@index([propertyId, createdAt(sort: Desc)])
+  @@index([status, nextAttemptAt])
+  @@index([tenantId])
+  @@index([type, status, channel])
+  @@map("notification_logs")
+}
+
+model NotificationAttempt {
+  id                String                @id @default(cuid())
+  logId             String                @map("log_id")
+  log               NotificationLog       @relation(fields: [logId], references: [id], onDelete: Cascade)
+  attemptNo         Int                   @map("attempt_no")
+  channel           NotificationChannel
+  contact           String
+  status            NotificationLogStatus @default(waiting)
+  providerMessageId String?               @map("provider_message_id")
+  error             String?
+  attemptedById     String?               @map("attempted_by")
+  attemptedBy       User?                 @relation(fields: [attemptedById], references: [id], onDelete: SetNull)
+  attemptedAt       DateTime              @default(now()) @map("attempted_at")
+
+  @@unique([logId, attemptNo])
+  @@index([logId, attemptedAt])
+  @@index([attemptedById])
+  @@map("notification_attempts")
+}
+
+model TelegramLinkToken {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique @map("token_hash")
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdById String?   @map("created_by")
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId])
+  @@index([expiresAt])
+  @@map("telegram_link_tokens")
 }
