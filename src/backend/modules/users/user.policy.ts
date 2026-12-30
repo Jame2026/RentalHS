@@ -1,5 +1,5 @@
 import type { AdminType } from "@/shared/schemas/user-admin.schema";
-import { AppError } from "../../errors/app-error";
+import { AppError } from "../../errors/app-error.ts";
 
 // The signed-in administrator: their organization and highest role there.
 export type AdminActor = {

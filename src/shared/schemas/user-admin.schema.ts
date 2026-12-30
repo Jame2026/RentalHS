@@ -52,9 +52,12 @@ export const userInputSchema = z.strictObject({
 });
 export type UserInput = z.infer<typeof userInputSchema>;
 
+export const roleChangeReasons = ["correction", "duplicate"] as const;
+
 // An account without a role may be edited and stay without one.
 export const userUpdateSchema = userInputSchema.extend({
   role: z.enum(adminTypes).nullable(),
+  reason: z.enum(roleChangeReasons).optional(),
   removePhoto: z.boolean().optional(),
 });
 export type UserUpdate = z.infer<typeof userUpdateSchema>;

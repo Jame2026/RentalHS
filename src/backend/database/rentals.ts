@@ -3,6 +3,7 @@ import type { Rental } from "../../shared/schemas/room.schema.ts";
 import type { TenantUpdate } from "../modules/tenants/tenant.types.ts";
 import { localDate } from "../../shared/utils/date.ts";
 import { movesInOn, roomStatus } from "../../shared/utils/room.ts";
+import { logActivity } from "../modules/audit-logs/activity.service.ts";
 import { recordRoomStatus } from "./room-status.ts";
 import { minorOf } from "../modules/tenant-ledger/tenant-ledger.repository.ts";
 
@@ -170,6 +171,12 @@ export function createRentalStore(db: PrismaClient) {
           return 1;
         }
         if (active.tenants.length !== 1) return 0;
+        const tenantEvent = {
+          actorId: userId,
+          action: "tenant.update",
+          propertyId: room.floor.propertyId,
+          recordId: active.tenants[0].tenant.id,
+        };
         if (!data.tenant) {
           const endDate = today();
           if (endDate < active.startDate) return 0;
@@ -195,16 +202,28 @@ export function createRentalStore(db: PrismaClient) {
               },
             },
           });
+          await logActivity(tx, {
+            ...tenantEvent,
+            before: { roomId: room.id, contractId: active.id },
+            after: { roomId: null, contractId: null },
+          });
           await tx.contract.updateMany({
             where: { renewedFromId: active.id, status: "scheduled" },
             data: { status: "draft" },
           });
           return 1;
         }
+        if (data.tenant === where.tenant) return 1;
         const result = await tx.tenant.updateMany({
-          where: { id: active.tenants[0].tenant.id, name: where.tenant },
+          where: { id: tenantEvent.recordId, name: where.tenant },
           data: { name: data.tenant },
         });
+        if (result.count)
+          await logActivity(tx, {
+            ...tenantEvent,
+            before: { profile: false },
+            after: { profile: true },
+          });
         return result.count;
       });
     },

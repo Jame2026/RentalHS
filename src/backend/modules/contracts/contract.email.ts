@@ -3,7 +3,9 @@ import type { EmailAgreementInput } from "../../../shared/schemas/contract.schem
 import type { AgreementEmailResult } from "../../../shared/types/contract.types.ts";
 import { AppError } from "../../errors/app-error.ts";
 import {
+  activityRoom,
   audit,
+  contractActivity,
   inScope,
   isUniqueViolation,
   type ContractActor,
@@ -32,6 +34,9 @@ export async function emailAgreement(
   const contract = await db.contract.findFirst({
     where: { id, ...inScope(actor.propertyIds) },
     select: {
+      id: true,
+      number: true,
+      room: { select: activityRoom },
       tenants: {
         orderBy: [
           { isPrimary: "desc" },
@@ -44,7 +49,7 @@ export async function emailAgreement(
     },
   });
   const tenant = contract?.tenants[0]?.tenant;
-  if (!tenant) throw new AppError("NOT_FOUND");
+  if (!contract || !tenant) throw new AppError("NOT_FOUND");
   // The confirmed address must be the one on the tenant's record now.
   if (!tenant.email || tenant.email !== input.recipient)
     throw new AppError("CONFLICT");
@@ -81,13 +86,21 @@ export async function emailAgreement(
         ? value
         : "FAILED";
   }
-  await db.emailLog.update({
-    where: { id: input.requestKey },
-    data: { status, error: code },
-  });
-  await audit(db, actor.userId, "contract.email", id, {
-    emailId: input.requestKey,
-    status,
+  await db.$transaction(async (tx) => {
+    await tx.emailLog.update({
+      where: { id: input.requestKey },
+      data: { status, error: code },
+    });
+    await contractActivity(
+      tx,
+      actor.userId,
+      contract,
+      `contract.email.${status}`,
+    );
+    await audit(tx, actor.userId, "contract.email", id, {
+      emailId: input.requestKey,
+      status,
+    });
   });
   return answer(status);
 }

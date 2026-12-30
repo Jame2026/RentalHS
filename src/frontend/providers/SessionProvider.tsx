@@ -1,16 +1,18 @@
 "use client";
 import { createContext, type ReactNode } from "react";
 import type { Session } from "next-auth";
-export const SessionContext = createContext<{
+type SessionState = {
+  canViewActivityLogs: boolean;
   demo: boolean;
   session: Session | null;
-}>({ demo: false, session: null });
+};
+export const SessionContext = createContext<SessionState>({
+  demo: false, session: null, canViewActivityLogs: false,
+});
 export function SessionProvider({
   children,
   ...value
-}: {
-  demo: boolean;
-  session: Session | null;
+}: SessionState & {
   children: ReactNode;
 }) {
   return (

@@ -1,3 +1,4 @@
+import ActivityLogs from "../activity-logs/screen";
 import Dashboard from "../dashboard/screen";
 import Rooms from "../rooms/screen";
 import Tenants from "../tenants/screen";
@@ -56,6 +57,8 @@ export default async function Page({
       return <RoomAssignments searchParams={searchParams} />;
     case "reports":
       return <Reports />;
+    case "activity-logs":
+      return <ActivityLogs searchParams={searchParams} />;
     case "users":
       return <Users searchParams={searchParams} />;
     case "notifications":

@@ -9,6 +9,7 @@ import {
   type PenaltyRule,
 } from "../../../shared/schemas/billing.schema.ts";
 import {
+  auditActions,
   billableContractStatuses,
   defaultAutomation,
   settingKeys,
@@ -490,7 +491,8 @@ export async function loadAutomation(db: Db) {
 }
 
 export async function saveAutomation(db: Db, settings: AutomationSettings) {
-  await db.setting.upsert({
+  return db.setting.upsert({
+    select: { id: true },
     where: { key: settingKeys.automation },
     update: { value: settings },
     create: { key: settingKeys.automation, value: settings },
@@ -583,5 +585,23 @@ export async function loadHistory(db: Db, action: string, take = 20) {
     orderBy: { createdAt: "desc" },
     take,
     select: { id: true, createdAt: true, metadata: true },
+  });
+}
+
+export function loadGenerationBatch(db: Db, userId: string, recordId: string) {
+  return db.activityLog.findFirst({
+    where: { userId, recordId, recordType: "billing", action: auditActions.generate },
+    select: { messageValues: true },
+  });
+}
+
+export function loadGeneratedInvoices(db: Db, propertyIds: string[], ids: string[]) {
+  return db.invoice.findMany({
+    where: { id: { in: ids }, kind: "monthly", contract: inScope(propertyIds) },
+    select: {
+      id: true, contractId: true, number: true, period: true, currency: true,
+      totalMinor: true, snapshot: true,
+      contract: { select: { room: { select: { floor: { select: { propertyId: true } } } } } },
+    },
   });
 }

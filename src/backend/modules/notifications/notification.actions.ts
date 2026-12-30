@@ -5,7 +5,10 @@ import type {
 } from "@/shared/schemas/notification-log.schema";
 import { AppError } from "../../errors/app-error";
 import { getChannelAvailability } from "./notification.channels";
-import { computeInvoiceBalanceMinor } from "./notification.events";
+import {
+  computeInvoiceBalanceMinor,
+  logNotificationSummary,
+} from "./notification.events";
 import { buildNotificationWhere } from "./notification.repository";
 
 export type SendAgainInput = {
@@ -67,6 +70,7 @@ export async function sendAgainNotification(
       propertyId: true,
       type: true,
       status: true,
+      attemptCount: true,
       channel: true,
       contact: true,
       relatedType: true,
@@ -111,40 +115,31 @@ export async function sendAgainNotification(
   }
 
   // Optimistic claim so two simultaneous clicks cannot enqueue twice.
-  const updated = await db.notificationLog.updateMany({
-    where: {
-      id: log.id,
-      status: { in: ["sent", "failed"] },
-    },
-    data: {
-      status: "waiting",
-      channel: input.channel,
-      contact: resolved.contact,
-      failureCode: null,
-      nextAttemptAt: now,
-      lockedAt: null,
-      lockedBy: null,
-    },
-  });
-  if (updated.count !== 1) {
-    return { ok: false, reason: "already_waiting" };
-  }
-
-  await db.auditLog.create({
-    data: {
-      userId: actorId,
-      action: "notification.send_again",
-      entity: "notification_log",
-      entityId: log.id,
-      metadata: {
+  return db.$transaction<SendAgainResult>(async (tx) => {
+    const updated = await tx.notificationLog.updateMany({
+      where: {
+        id: log.id,
         propertyId: log.propertyId,
-        channel: input.channel,
-        previousStatus: log.status,
+        status: log.status,
+        attemptCount: log.attemptCount,
       },
-    },
-  });
+      data: {
+        status: "waiting",
+        channel: input.channel,
+        contact: resolved.contact,
+        failureCode: null,
+        nextAttemptAt: now,
+        lockedAt: null,
+        lockedBy: null,
+      },
+    });
+    if (updated.count !== 1) {
+      return { ok: false, reason: "already_waiting" };
+    }
 
-  return { ok: true, id: log.id, status: "waiting" };
+    await logNotificationSummary(tx, actorId, "notification.send_again", [log]);
+    return { ok: true, id: log.id, status: "waiting" };
+  });
 }
 
 export type RetryFailedResult = {
@@ -180,9 +175,8 @@ export async function retryFailedNotifications(
     take: 200,
     select: {
       id: true,
-      propertyId: true,
+      attemptCount: true,
       type: true,
-      channel: true,
       contact: true,
       relatedType: true,
       relatedId: true,
@@ -194,7 +188,7 @@ export async function retryFailedNotifications(
     skippedPaid: 0,
     skippedNoContact: 0,
   };
-  const queuedIds: string[] = [];
+  const eligible: { id: string; attemptCount: number }[] = [];
 
   for (const item of candidates) {
     if (!item.contact.trim()) {
@@ -212,8 +206,13 @@ export async function retryFailedNotifications(
         continue;
       }
     }
-    const updated = await db.notificationLog.updateMany({
-      where: { id: item.id, status: "failed" },
+    eligible.push({ id: item.id, attemptCount: item.attemptCount });
+  }
+  if (!eligible.length) return result;
+
+  return db.$transaction(async (tx) => {
+    const claimed = await tx.notificationLog.updateManyAndReturn({
+      where: { ...where, AND: { OR: eligible } },
       data: {
         status: "waiting",
         failureCode: null,
@@ -221,34 +220,14 @@ export async function retryFailedNotifications(
         lockedAt: null,
         lockedBy: null,
       },
+      select: { id: true, propertyId: true },
     });
-    if (updated.count === 1) {
-      result.queued += 1;
-      queuedIds.push(item.id);
-    }
-  }
-
-  await db.auditLog.create({
-    data: {
-      userId: actorId,
-      action: "notification.retry_failed",
-      entity: "notification_log",
-      entityId: queuedIds[0] ?? null,
-      metadata: {
-        queued: result.queued,
-        skippedPaid: result.skippedPaid,
-        skippedNoContact: result.skippedNoContact,
-        filters: {
-          q: query.q ?? null,
-          type: query.type ?? null,
-          channel: query.channel ?? null,
-          from: query.from ?? null,
-          to: query.to ?? null,
-          propertyId: query.propertyId ?? null,
-        },
-      },
-    },
+    await logNotificationSummary(
+      tx,
+      actorId,
+      "notification.retry_failed",
+      claimed,
+    );
+    return { ...result, queued: claimed.length };
   });
-
-  return result;
 }

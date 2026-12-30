@@ -85,7 +85,6 @@ export const plannedSections: Record<string, string> = {
   maintenance: "maintenance",
   payments: "payments",
   utilities: "utilities",
-  "activity-logs": "activityLogs",
 };
 
 // The deepest navigation entry that contains the open page.

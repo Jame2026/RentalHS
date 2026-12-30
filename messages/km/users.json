@@ -13,6 +13,8 @@
   "usrRole_super_admin": "អ្នកគ្រប់គ្រងកំពូល",
   "usrRole_owner": "ម្ចាស់",
   "usrRole_manager": "អ្នកគ្រប់គ្រង",
+  "usrRoleReason": "មូលហេតុនៃការផ្លាស់ប្តូរតួនាទី",
+  "usrChooseReason": "សូមជ្រើសរើសមូលហេតុ",
   "usrRole_staff": "បុគ្គលិក",
   "usrRole_none": "គ្មានតួនាទី",
   "usrColBusiness": "អាជីវកម្ម",

@@ -1,4 +1,4 @@
-import { PassThrough, Readable } from "node:stream";
+import { logExport } from "../audit-logs/export.activity";
 import { z } from "zod";
 import {
   propertySettingsSchema,
@@ -51,12 +51,8 @@ export const downloadWorkbook = (_request: Request, context?: Context) =>
       : null;
     if (property && !property.profile.billing) throw new AppError("FORBIDDEN");
     const book = await propertyWorkbook(property?.profile);
-    const stream = new PassThrough();
-    void book.xlsx.write(stream).then(
-      () => stream.end(),
-      (error) => stream.destroy(error),
-    );
-    return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
+    const bytes = new Uint8Array(await book.xlsx.writeBuffer());
+    const response = new Response(bytes, {
       headers: {
         ...headers,
         "Content-Type":
@@ -65,6 +61,8 @@ export const downloadWorkbook = (_request: Request, context?: Context) =>
         "X-Content-Type-Options": "nosniff",
       },
     });
+    if (property) await logExport("property.export", property.id, [property.id]);
+    return response;
   });
 
 async function upload(request: Request) {
@@ -130,6 +128,7 @@ export const saveSettings = (request: Request, context?: Context) =>
       throw new AppError("FORBIDDEN");
     if (!actor)
       return Response.json({ id: id || "demo", sample: true }, { headers });
+    const source = importing ? "property.import" : "property.settings";
     if (existing) {
       const merged = validateSettings(settingsValues(input), existing.profile);
       if (!merged.data) return invalid(merged.errors);
@@ -147,8 +146,10 @@ export const saveSettings = (request: Request, context?: Context) =>
         id,
         update.data,
         authorize(actor, "billing:configure", id),
+        undefined,
+        source,
       );
-    } else id = await createProperty(prisma, actor, input);
+    } else id = await createProperty(prisma, actor, input, undefined, source);
     return Response.json(
       { id, sample: false },
       { headers, status: existing ? 200 : 201 },

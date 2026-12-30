@@ -5,6 +5,7 @@ import { AppError } from "../../errors/app-error";
 import { recoveryDelivery } from "../../integrations/email/recovery";
 import { mailSender } from "../../integrations/email/smtp";
 import { logger } from "../../lib/logger";
+import { logActivity } from "../audit-logs/activity.service";
 import { deliverLink } from "../users/user.mail";
 
 export async function requestRecovery(email: string, locale: string) {
@@ -97,6 +98,11 @@ export async function resetPassword(token: string, password: string) {
         entity: "user",
         entityId: userId,
       },
+    });
+    await logActivity(tx, {
+      actorId: userId,
+      action: "user.password.reset.complete",
+      recordId: userId,
     });
   });
 }

@@ -13,6 +13,8 @@
   "usrRole_super_admin": "Super Admin",
   "usrRole_owner": "Owner",
   "usrRole_manager": "Manager",
+  "usrRoleReason": "Reason for role change",
+  "usrChooseReason": "Select a reason",
   "usrRole_staff": "Staff",
   "usrRole_none": "No role",
   "usrColBusiness": "Business",

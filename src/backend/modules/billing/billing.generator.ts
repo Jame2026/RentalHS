@@ -1,5 +1,5 @@
 import { nextNumber } from "../document-numbers/document-number.repository.ts";
-import { Prisma, type PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import type { Currency } from "../../../shared/types/currency.types.ts";
 import type { GenerationOutcome } from "../../../shared/types/billing.types.ts";
 import type { PenaltyRule } from "../../../shared/schemas/billing.schema.ts";
@@ -34,18 +34,12 @@ export type GenerateRequest = {
 export type GenerateOne = {
   contractId: string;
   outcome: GenerationOutcome;
+  propertyId?: string;
   invoice?: { id: string; number: string; totalMinor: bigint };
 };
 
 const addDays = (day: string, days: number) =>
   new Date(asDate(day).getTime() + days * 864e5);
-
-function isUniqueViolation(error: unknown) {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002"
-  );
-}
 
 export async function allocateAdvance(
   tx: Db,
@@ -130,6 +124,8 @@ export async function createInvoice(
       exchangeRate: rate?.rate ?? null,
       exchangeRateDate: rate ? asDate(rate.date) : null,
       snapshot: {
+        // Penalties can increase the live invoice total after issuance.
+        issuedTotalMinor: totalMinor.toString(),
         tenant: contract.tenant,
         ...(contract.tenantKm ? { tenantKm: contract.tenantKm } : {}),
         room: contract.room,
@@ -228,34 +224,51 @@ async function generateInTransaction(
   return {
     contractId,
     outcome: "generated",
+    propertyId: contract.propertyId,
     invoice: { id: invoice.id, number, totalMinor: result.totalMinor },
   };
+}
+
+export const batchOptions = { timeout: 120_000 };
+
+type BatchContract = { id: string; expectedTotalMinor: bigint };
+
+export async function generateInvoiceBatch(
+  tx: Db,
+  request: GenerateRequest,
+  contracts: BatchContract[],
+) {
+  // Acquire contract locks consistently across overlapping batches, but keep request order.
+  const results: GenerateOne[] = [];
+  const ordered = contracts
+    .map((row, index) => ({ ...row, index }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  for (const { id, expectedTotalMinor, index } of ordered) {
+    results[index] = await generateInTransaction(
+      tx,
+      request,
+      id,
+      expectedTotalMinor,
+    );
+  }
+  return results;
 }
 
 export async function generateInvoices(
   db: PrismaClient,
   request: GenerateRequest,
-  contracts: { id: string; expectedTotalMinor: bigint }[],
+  contracts: BatchContract[],
   onError: (error: unknown) => void = () => {},
 ): Promise<GenerateOne[]> {
-  const results: GenerateOne[] = [];
-  for (const { id, expectedTotalMinor } of contracts) {
-    try {
-      results.push(
-        await db.$transaction((tx) =>
-          generateInTransaction(tx, request, id, expectedTotalMinor),
-        ),
-      );
-    } catch (error) {
-      if (isUniqueViolation(error))
-        results.push({ contractId: id, outcome: "alreadyBilled" });
-      else {
-        onError(error);
-        results.push({ contractId: id, outcome: "failed" });
-      }
-    }
+  try {
+    return await db.$transaction(
+      (tx) => generateInvoiceBatch(tx, request, contracts),
+      batchOptions,
+    );
+  } catch (error) {
+    onError(error);
+    return contracts.map(({ id }) => ({ contractId: id, outcome: "failed" }));
   }
-  return results;
 }
 
 export type PenaltyCandidate = {
@@ -316,41 +329,58 @@ export async function applyPenalty(
   rule: Rule,
   currency: Currency,
 ) {
-  try {
-    return await db.$transaction(async (tx) => {
-      await tx.invoiceItem.create({
-        data: {
-          invoiceId,
-          kind: "penalty",
-          description: "penalty",
-          unitPrice: fromMinor(amountMinor, currency),
-          amountMinor,
-          sourceKey: key,
-          snapshot: {
-            method: rule.method,
-            amount: rule.amount,
-            graceDays: rule.graceDays,
-          },
-        },
-      });
-      await tx.invoice.update({
-        where: { id: invoiceId },
-        data: { totalMinor: { increment: amountMinor } },
-      });
-      await postInvoice(tx, invoiceId, actorId);
-      await tx.auditLog.create({
-        data: {
-          userId: actorId,
-          action: auditActions.penalty,
-          entity: "invoice",
-          entityId: invoiceId,
-          metadata: { key, amountMinor: amountMinor.toString() },
-        },
-      });
-      return true;
-    });
-  } catch (error) {
-    if (isUniqueViolation(error)) return false;
-    throw error;
-  }
+  return db.$transaction((tx) =>
+    applyPenaltyInTransaction(
+      tx,
+      actorId,
+      invoiceId,
+      amountMinor,
+      key,
+      rule,
+      currency,
+    ),
+  );
+}
+
+export async function applyPenaltyInTransaction(
+  tx: Db,
+  actorId: string | null,
+  invoiceId: string,
+  amountMinor: bigint,
+  key: string,
+  rule: Rule,
+  currency: Currency,
+) {
+  const inserted = await tx.invoiceItem.createMany({
+    skipDuplicates: true,
+    data: {
+      invoiceId,
+      kind: "penalty",
+      description: "penalty",
+      unitPrice: fromMinor(amountMinor, currency),
+      amountMinor,
+      sourceKey: key,
+      snapshot: {
+        method: rule.method,
+        amount: rule.amount,
+        graceDays: rule.graceDays,
+      },
+    },
+  });
+  if (!inserted.count) return false;
+  await tx.invoice.update({
+    where: { id: invoiceId },
+    data: { totalMinor: { increment: amountMinor } },
+  });
+  await postInvoice(tx, invoiceId, actorId);
+  await tx.auditLog.create({
+    data: {
+      userId: actorId,
+      action: auditActions.penalty,
+      entity: "invoice",
+      entityId: invoiceId,
+      metadata: { key, amountMinor: amountMinor.toString() },
+    },
+  });
+  return true;
 }

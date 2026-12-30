@@ -58,6 +58,7 @@ import {
 } from "../modules/auth/auth.controller";
 import {
   getAutomationSettings,
+  getBillingResultCsv,
   getContracts,
   getHistory,
   getSummary,
@@ -96,6 +97,11 @@ import {
   postTransfer,
   postTransferPreview,
 } from "../modules/assignments";
+import {
+  getActivityLog,
+  getActivityLogs,
+  getActivityLogsCsv,
+} from "../modules/audit-logs/activity.controller";
 import { loadRentals } from "../modules/dashboard";
 import {
   applyDeposit,
@@ -262,6 +268,7 @@ export function createApiRouter(): Router {
   router.patch("/v1/billing/automation", adapt(patchAutomation));
   router.get("/v1/billing/contracts", adapt(getContracts));
   router.post("/v1/billing/generate", adapt(postGenerate));
+  router.get("/v1/billing/results/:id/csv", adapt(getBillingResultCsv));
   router.get("/v1/billing/history", adapt(getHistory));
   router.post("/v1/billing/overdue/apply", adapt(postOverdueApply));
   router.post("/v1/billing/overdue/preview", adapt(postOverduePreview));
@@ -340,6 +347,11 @@ export function createApiRouter(): Router {
   // v1: Expenses
   router.get("/v1/expenses", adapt(getExpenseList));
   router.get("/v1/expenses/:id/receipt", adapt(getReceipt));
+
+  // v1: Activity logs
+  router.get("/v1/activity-logs", adapt(getActivityLogs));
+  router.get("/v1/activity-logs/csv", adapt(getActivityLogsCsv));
+  router.get("/v1/activity-logs/:id", adapt(getActivityLog));
 
   // v1: Notification Logs & Settings
   router.get("/v1/notification-logs", adapt(getNotificationLogs));

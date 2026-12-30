@@ -2,6 +2,7 @@
 import { useTranslations } from "next-intl";
 import type { ActivityRow } from "@/shared/types/dashboard.types";
 import { formatDayMonthYear } from "@/shared/utils/date";
+import { useAuth } from "@/frontend/hooks/useAuth";
 import { DashboardTable } from "./DashboardTable";
 
 const activityKeys = {
@@ -14,10 +15,11 @@ const activityKeys = {
 
 export function RecentActivities({ rows }: { rows: ActivityRow[] }) {
   const t = useTranslations();
+  const { canViewActivityLogs } = useAuth();
   return (
     <DashboardTable
       title={t("recentActivities")}
-      href="/activity-logs"
+      href={canViewActivityLogs ? "/activity-logs" : undefined}
       rows={rows}
       rowLabel={(row) => t(activityKeys[row.kind]) + " · " + row.unit}
       searchText={(row) =>

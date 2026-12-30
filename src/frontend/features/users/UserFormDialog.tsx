@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import {
   maxUserPhotoBytes,
+  roleChangeReasons,
   userInputSchema,
   userPhotoTypes,
   userUpdateSchema,
@@ -53,6 +54,7 @@ export function UserFormDialog({
     phone: user?.phone ?? "",
   });
   const [photo, setPhoto] = useState<File | null>(null);
+  const [reason, setReason] = useState("");
   const [removePhoto, setRemovePhoto] = useState(false);
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
@@ -60,6 +62,7 @@ export function UserFormDialog({
   // An owner editing themselves, or a role this administrator cannot give.
   const options: string[] = roles;
   const initialRole = user ? (user.role ?? "") : values.role;
+  const changingRole = !!user && values.role !== initialRole;
   const roleOptions = options.includes(initialRole)
     ? options
     : [initialRole, ...options];
@@ -102,7 +105,11 @@ export function UserFormDialog({
     event.preventDefault();
     if (busy) return;
     const parsed = user
-      ? userUpdateSchema.safeParse({ ...values, role: values.role || null })
+      ? userUpdateSchema.safeParse({
+          ...values,
+          role: values.role || null,
+          reason: changingRole ? reason : undefined,
+        })
       : userInputSchema.safeParse(values);
     if (!parsed.success) {
       setInvalid(new Set(parsed.error.issues.map((i) => String(i.path[0]))));
@@ -192,7 +199,10 @@ export function UserFormDialog({
               {...control}
               value={values.role}
               disabled={roleLocked}
-              onChange={(e) => set("role")(e.target.value)}
+              onChange={(e) => {
+                setReason("");
+                set("role")(e.target.value);
+              }}
             >
               {roleOptions.map((role) => (
                 <option key={role} value={role}>
@@ -202,6 +212,28 @@ export function UserFormDialog({
             </Select>
           )}
         </FormField>
+        {changingRole && (
+          <FormField
+            label={t("usrRoleReason")}
+            error={invalid.has("reason") && !reason && t("usrChooseReason")}
+          >
+            {(control) => (
+              <Select
+                {...control}
+                required
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              >
+                <option value="">{t("usrChooseReason")}</option>
+                {roleChangeReasons.map((code) => (
+                  <option key={code} value={code}>
+                    {t("activityReason_" + code)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        )}
         <FormField label={t("usrPhone")} error={errorOf("phone")}>
           {(control) => (
             <Input

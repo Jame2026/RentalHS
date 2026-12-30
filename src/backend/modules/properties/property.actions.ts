@@ -1,3 +1,5 @@
+import { logActivity } from "../audit-logs/activity.service.ts";
+import { activityChanges } from "../audit-logs/activity.values.ts";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type {
   PropertyInput,
@@ -5,13 +7,10 @@ import type {
 } from "../../../shared/schemas/property.schema.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { localDate } from "../../../shared/utils/date.ts";
-import { asDate, loadRates } from "../billing/billing.repository.ts";
 import {
   billingColumns,
-  changedFields,
   profileColumns,
   saveRates,
-  toProfile,
 } from "./property.profile.ts";
 import {
   isUniqueViolation,
@@ -71,6 +70,7 @@ export const createProperty = (
   { userId, organizationId }: { userId: string; organizationId: string | null },
   { billing, ...input }: PropertyInput,
   today = localDate(),
+  source: "property" | "property.settings" | "property.import" = "property",
 ) =>
   unique(() =>
     db.$transaction(async (tx) => {
@@ -94,7 +94,15 @@ export const createProperty = (
           memberships: { create: { userId, roleId: role.id } },
         },
       });
-      await saveRates(tx, property.id, billing, today);
+      const rates = await saveRates(tx, property.id, billing, today);
+      await logActivity(tx, {
+        actorId: userId,
+        action: source + ".create",
+        organizationId: property.organizationId,
+        propertyId: property.id,
+        recordId: property.id,
+        after: { ...property, ...rates.after },
+      });
       await audit(
         tx,
         { userId, propertyIds: [property.id] },
@@ -114,6 +122,7 @@ export const updateProperty = (
   input: PropertyUpdateInput,
   mayBill = false,
   today = localDate(),
+  source: "property" | "property.settings" | "property.import" = "property",
 ) =>
   unique(() =>
     db.$transaction(async (tx) => {
@@ -130,21 +139,18 @@ export const updateProperty = (
         where: { floor: { propertyId: id, number: { gt: wanted } } },
       });
       if (used) throw new AppError("CONFLICT");
-      const before = toProfile(
-        property,
-        await loadRates(tx, [id], asDate(today)),
-        true,
-      );
+      const { floors, ...previous } = property;
       await tx.floor.deleteMany({
         where: { propertyId: id, number: { gt: wanted } },
       });
+      const added = floorRows(highest + 1, wanted);
       await tx.floor.createMany({
-        data: floorRows(highest + 1, wanted).map((floor) => ({
+        data: added.map((floor) => ({
           ...floor,
           propertyId: id,
         })),
       });
-      await tx.property.update({
+      const updated = await tx.property.update({
         where: { id },
         data: {
           ...profileColumns(input),
@@ -152,10 +158,34 @@ export const updateProperty = (
           code: input.code,
         },
       });
-      if (billing) await saveRates(tx, id, billing, today);
-      await audit(tx, actor, "property.update", id, {
-        changed: changedFields(before, input),
+      const rates = billing
+        ? await saveRates(tx, id, billing, today)
+        : undefined;
+      const before = {
+        ...previous,
+        floors: floors.map((f) => f.number),
+        ...rates?.before,
+      };
+      const after = {
+        ...updated,
+        floors: [
+          ...floors.filter((f) => f.number <= wanted).map((f) => f.number),
+          ...added.map((f) => f.number),
+        ],
+        ...rates?.after,
+      };
+      const changed = Object.keys(activityChanges("property", before, after));
+      if (!changed.length) return;
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: source + ".update",
+        propertyId: property.id,
+        organizationId: property.organizationId,
+        recordId: property.id,
+        before,
+        after,
       });
+      await audit(tx, actor, "property.update", id, { changed });
     }),
   );
 
@@ -179,9 +209,18 @@ export async function archiveProperty(
       },
     });
     if (contracts) throw new AppError("CONFLICT");
-    await tx.property.update({
+    const updated = await tx.property.update({
       where: { id },
       data: { archivedAt: new Date() },
+    });
+    await logActivity(tx, {
+      actorId: actor.userId,
+      action: "property.archive",
+      propertyId: property.id,
+      organizationId: property.organizationId,
+      recordId: property.id,
+      before: { archivedAt: property.archivedAt },
+      after: { archivedAt: updated.archivedAt },
     });
     await audit(tx, actor, "property.archive", id, { code: property.code });
   });
@@ -195,7 +234,19 @@ export async function restoreProperty(
   await db.$transaction(async (tx) => {
     const property = await lockProperty(tx, actor, id);
     if (!property.archivedAt) return;
-    await tx.property.update({ where: { id }, data: { archivedAt: null } });
+    const updated = await tx.property.update({
+      where: { id },
+      data: { archivedAt: null },
+    });
+    await logActivity(tx, {
+      actorId: actor.userId,
+      action: "property.restore",
+      propertyId: property.id,
+      organizationId: property.organizationId,
+      recordId: property.id,
+      before: { archivedAt: property.archivedAt },
+      after: { archivedAt: updated.archivedAt },
+    });
     await audit(tx, actor, "property.restore", id, { code: property.code });
   });
 }
@@ -218,9 +269,18 @@ export async function deleteProperty(
       tx.meter.count({ where: { propertyId: id } }),
     ]);
     if (rooms || meters) throw new AppError("CONFLICT");
-    await tx.property.update({
+    const updated = await tx.property.update({
       where: { id },
       data: { deletedAt: new Date() },
+    });
+    await logActivity(tx, {
+      actorId: actor.userId,
+      action: "property.delete",
+      propertyId: property.id,
+      organizationId: property.organizationId,
+      recordId: property.id,
+      before: { deletedAt: property.deletedAt },
+      after: { deletedAt: updated.deletedAt },
     });
     await tx.membership.deleteMany({ where: { propertyId: id } });
     await audit(tx, actor, "property.delete", id, {

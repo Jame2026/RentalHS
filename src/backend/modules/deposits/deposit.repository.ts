@@ -16,6 +16,7 @@ import type {
 } from "../../../shared/types/deposit.types.ts";
 import type { OutstandingInvoice } from "../../../shared/types/tenant-ledger.types.ts";
 import { localDate } from "../../../shared/utils/date.ts";
+import { logActivity } from "../audit-logs/activity.service.ts";
 import { nextNumber } from "../document-numbers/document-number.repository.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { asDate, dayOf } from "../billing/billing.repository.ts";
@@ -381,7 +382,12 @@ export async function recordDeposit(
   if (input.date > today) throw new AppError("INVALID_INPUT");
   const contract = await db.contract.findFirst({
     where: { id: input.contractId, ...inScope(actor.propertyIds) },
-    select: { id: true, status: true, currency: true },
+    select: {
+      id: true,
+      status: true,
+      currency: true,
+      room: { select: { floor: { select: { propertyId: true } } } },
+    },
   });
   if (!contract) throw new AppError("NOT_FOUND");
   const saved = await previous();
@@ -417,6 +423,14 @@ export async function recordDeposit(
         currency,
         amountMinor: amountMinor.toString(),
       });
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "deposit.create",
+        propertyId: contract.room.floor.propertyId,
+        recordId: deposit.id,
+        after: { amountMinor, currency, receivedAt: deposit.receivedAt },
+        messageValues: { currency, amountMinor },
+      });
       return result(deposit.id, null);
     });
   } catch (error) {
@@ -430,12 +444,12 @@ export async function recordDeposit(
 // Locks the deposit, so settlements of one deposit run one after another and
 // each sees what the previous one left. Lock order is deposit, then invoice.
 async function lockDeposit(tx: Tx, actor: DepositActor, id: string) {
-  const locked = await tx.$queryRaw<{ id: string }[]>`
- SELECT d.id FROM deposits d JOIN contracts c ON c.id = d.contract_id
+  const [locked] = await tx.$queryRaw<{ propertyId: string }[]>`
+ SELECT f.property_id AS "propertyId" FROM deposits d JOIN contracts c ON c.id = d.contract_id
  JOIN rooms r ON r.id = c.room_id JOIN floors f ON f.id = r.floor_id
  WHERE d.id = ${id} AND f.property_id = ANY(${[...actor.propertyIds]}::text[])
  FOR UPDATE OF d`;
-  if (!locked.length) throw new AppError("NOT_FOUND");
+  if (!locked) throw new AppError("NOT_FOUND");
   const deposit = await tx.deposit.findUniqueOrThrow({
     where: { id },
     include: { transactions: true },
@@ -444,6 +458,7 @@ async function lockDeposit(tx: Tx, actor: DepositActor, id: string) {
   const totals = depositTotals(amount, deposit.transactions);
   return {
     ...deposit,
+    propertyId: locked.propertyId,
     amountMinor: amount,
     totals,
     status: depositStatus(amount, totals),
@@ -572,6 +587,11 @@ export async function settleDepositIn(
       !first.reversalOfId,
   );
   if (retry) return retry;
+  if (
+    (input.type === "voided" || input.type === "forfeited") &&
+    !input.reason?.trim()
+  )
+    throw new AppError("INVALID_INPUT");
   const date = input.type === "voided" ? today : input.date;
   if (date > today || date < localDate(deposit.receivedAt))
     throw new AppError("INVALID_INPUT");
@@ -633,6 +653,21 @@ export async function settleDepositIn(
     amountMinor: amountMinor.toString(),
     ...(paid ? { invoiceId: paid.invoice.id, paymentId: paid.paymentId } : {}),
   });
+  if (!actor.preview)
+    await logActivity(tx, {
+      actorId: actor.userId,
+      action: `deposit.${input.type}`,
+      propertyId: deposit.propertyId,
+      recordId: depositId,
+      before: { amountMinor: totals.remaining },
+      after: { amountMinor: totals.remaining - amountMinor },
+      reason,
+      messageValues: {
+        currency,
+        amountMinor,
+        ...(paid ? { invoiceNumber: paid.invoice.number } : {}),
+      },
+    });
   return result(depositId, transaction.id);
 }
 
@@ -724,6 +759,20 @@ export function reverseSettlement(
         type: original.type,
         currency: deposit.currency,
         amountMinor: original.amountMinor.toString(),
+      });
+      const { remaining } = deposit.totals;
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "deposit.reverse",
+        propertyId: deposit.propertyId,
+        recordId: depositId,
+        before: { amountMinor: remaining },
+        after: { amountMinor: remaining + original.amountMinor },
+        reason: input.reason,
+        messageValues: {
+          currency: deposit.currency,
+          amountMinor: original.amountMinor,
+        },
       });
       return result(depositId, reversal.id);
     }),

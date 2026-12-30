@@ -14,8 +14,13 @@ vi.mock("../../config/application", () => ({
     },
   },
 }));
+const tx = vi.hoisted(() => ({
+  auditLog: { create: vi.fn(async () => ({ id: "batch" })) },
+}));
+const logActivity = vi.hoisted(() => vi.fn());
+vi.mock("../audit-logs/activity.service", () => ({ logActivity }));
 vi.mock("../../database/prisma", () => ({
-  prisma: { auditLog: { create: vi.fn() } },
+  prisma: { $transaction: (run: (client: typeof tx) => unknown) => run(tx) },
 }));
 vi.mock("../contracts/contract.rollover", () => ({
   startDueRenewals: vi.fn(async () => 0),
@@ -71,15 +76,16 @@ const repository = vi.hoisted(() => ({
 }));
 vi.mock("./billing.repository", () => repository);
 
-const generator = vi.hoisted(() => ({ generateInvoices: vi.fn() }));
+const generator = vi.hoisted(() => ({ generateInvoiceBatch: vi.fn() }));
 vi.mock("./billing.generator", async (original) => ({
   ...(await original<object>()),
-  generateInvoices: generator.generateInvoices,
+  generateInvoiceBatch: generator.generateInvoiceBatch,
 }));
 
 const service = await import("./billing.service");
 
 beforeEach(() => {
+  vi.clearAllMocks();
   state.demo = false;
   state.scope = ["property-a"];
   repository.loadContracts.mockImplementation(
@@ -174,10 +180,11 @@ describe("billing service", () => {
   });
 
   it("reports generation outcomes and counts", async () => {
-    generator.generateInvoices.mockResolvedValue([
+    generator.generateInvoiceBatch.mockResolvedValue([
       {
         contractId: "1",
         outcome: "generated",
+        propertyId: "property-a",
         invoice: { id: "i1", number: "INV-1", totalMinor: 12000n },
       },
       { contractId: "2", outcome: "alreadyBilled" },
@@ -190,6 +197,7 @@ describe("billing service", () => {
         expectedTotalMinor: "12000",
       })),
     });
+    expect(result.batchId).toBe("batch");
     expect(result.counts).toMatchObject({
       generated: 1,
       alreadyBilled: 1,
@@ -202,7 +210,16 @@ describe("billing service", () => {
       totalMinor: "12000",
       currency: "USD",
     });
-    const [, request, rows] = generator.generateInvoices.mock.calls[0];
+    expect(logActivity).toHaveBeenCalledExactlyOnceWith(tx, {
+      actorId: "manager-a",
+      action: "billing.generate",
+      propertyId: "property-a",
+      recordId: "batch",
+      messageValues: { count: 1, invoiceIds: ["i1"] },
+    });
+    const [client, request, rows] =
+      generator.generateInvoiceBatch.mock.calls[0];
+    expect(client).toBe(tx);
     expect(request.propertyIds).toEqual(["property-a"]);
     expect(rows[0].expectedTotalMinor).toBe(12000n);
   });
@@ -218,8 +235,9 @@ describe("billing service", () => {
       period: "2026-11",
       contracts: [{ id: first.id, expectedTotalMinor: first.totalMinor }],
     });
+    expect(result.batchId).toBeUndefined();
     expect(result).toMatchObject({ sample: true, counts: { generated: 1 } });
-    expect(generator.generateInvoices).not.toHaveBeenCalled();
+    expect(generator.generateInvoiceBatch).not.toHaveBeenCalled();
     await expect(
       service.updateAutomation({ enabled: true, day: 1, time: "08:00" }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });

@@ -1,3 +1,4 @@
+import { exportBillingResult } from "./billing.export";
 import { application } from "../../config/application";
 import { handleRequest } from "../../errors/error-handler";
 import { requireAuth } from "../../guards/require-auth";
@@ -71,3 +72,16 @@ export const patchAutomation = (request: Request) =>
   handle(async () =>
     json(await updateAutomation(parseAutomation(await readJson(request)))),
   );
+
+export const getBillingResultCsv = (
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) => handle(async () => {
+  const { id } = await context.params;
+  const { csv, period } = await exportBillingResult(id, new URL(request.url).searchParams.get("locale"));
+  return new Response(csv, { headers: {
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": `attachment; filename="billing-${period}.csv"`,
+    "Cache-Control": "private, no-store",
+  }});
+});

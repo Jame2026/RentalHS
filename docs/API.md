@@ -132,6 +132,7 @@ Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password reco
 | GET | /billing/summary, /billing/contracts | Period totals and billable contracts with calculated charges. Query: period=YYYY-MM, optional propertyId |
 | POST | /billing/preview | Calculate statements for chosen contracts without saving |
 | POST | /billing/generate | Issue one regular invoice per contract and month. Each contract sends the previewed expectedTotalMinor; a moved amount is skipped as changed |
+| GET | /billing/results/{id}/csv | Generated invoices only, in batch order. Use the batchId returned by generation. Requires the generating user and current generation access to every invoice. Optional locale=en or km. |
 | GET | /billing/history | Recent billing runs within the caller's properties |
 | POST | /billing/overdue/preview, /billing/overdue/apply | List overdue invoices and apply the approved penalty rule once per invoice and month. Apply returns 409 without an approved rule A property's own late fee is charged once per invoice. The preview returns the rule for each property |
 | GET, PATCH | /billing/automation | Read or change the automation schedule. Changing needs billing:configure |

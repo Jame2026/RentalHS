@@ -10,6 +10,7 @@ import type {
 } from "../../../shared/types/room-assignment.types.ts";
 import { localDate } from "../../../shared/utils/date.ts";
 import { recordRoomStatus } from "../../database/room-status.ts";
+import { logActivity } from "../audit-logs/activity.service.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { divideRounded } from "../billing/billing.calculator.ts";
 import { allocateAdvance } from "../billing/billing.generator.ts";
@@ -295,6 +296,23 @@ async function run(
     oldRentMinor: preview.oldRentMinor,
     newRentMinor: preview.newRentMinor,
   });
+  if (!actor.preview)
+    await logActivity(tx, {
+      actorId: actor.userId,
+      action: "assignment.transfer",
+      propertyId: stay.propertyId,
+      recordId: next.id,
+      before: {
+        contractId: contract.id,
+        roomId: stay.roomId,
+        rentMinor: preview.oldRentMinor,
+      },
+      after: {
+        contractId: requestKey,
+        roomId: room.id,
+        rentMinor: preview.newRentMinor,
+      },
+    });
   return preview;
 }
 

@@ -1,3 +1,4 @@
+import { logActivity } from "../audit-logs/activity.service";
 import type { PrismaClient } from "@prisma/client";
 import { AppError } from "../../errors/app-error";
 import { lockUser } from "../auth/security";
@@ -22,13 +23,12 @@ export async function createOrganization(
       data: { name, members: { create: { userId, role: "owner" } } },
       select: { id: true },
     });
-    await tx.auditLog.create({
-      data: {
-        userId,
-        action: "organization.create",
-        entity: "organization",
-        entityId: id,
-      },
+    await logActivity(tx, {
+      actorId: userId,
+      action: "organization.create",
+      organizationId: id,
+      propertyId: null,
+      recordId: id,
     });
     return id;
   });

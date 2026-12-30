@@ -1,5 +1,6 @@
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
+import { logActivity } from "../audit-logs/activity.service";
 import { lockUser, revokeAll } from "./security";
 
 export async function disableAccount(actorId: string, targetId: string) {
@@ -32,6 +33,13 @@ export async function disableAccount(actorId: string, targetId: string) {
           entity: "user",
           entityId: targetId,
         },
+      });
+      await logActivity(tx, {
+        actorId,
+        recordId: targetId,
+        action: "user.deactivate",
+        before: { active: true },
+        after: { active: false },
       });
     }
     await revokeAll(tx, targetId);

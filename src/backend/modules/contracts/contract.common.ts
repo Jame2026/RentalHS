@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { Currency } from "../../../shared/types/currency.types.ts";
 import { AppError } from "../../errors/app-error.ts";
+import { logActivity, type ActivityEvent } from "../audit-logs/activity.service.ts";
 import { feeNames } from "../billing/billing.fees.ts";
 import { asDate } from "../billing/billing.repository.ts";
 import {
@@ -37,6 +38,25 @@ export function minorAmount(value: string, currency: Currency) {
 export const decimal = (value: string, currency: Currency) =>
   decimalString(minorAmount(value, currency), currency);
 
+export const activityRoom = { floor: { select: { propertyId: true } } } as const;
+
+export function contractActivity(
+  tx: Tx,
+  actorId: string | null,
+  contract: { id: string; number: string; room: { floor: { propertyId: string } } },
+  action: string,
+  details: Pick<ActivityEvent, "before" | "after" | "reason" | "messageValues" | "recordId"> = {},
+) {
+  return logActivity(tx, {
+    actorId,
+    action,
+    propertyId: contract.room.floor.propertyId,
+    recordId: contract.id,
+    ...details,
+    messageValues: { contractNumber: contract.number, ...details.messageValues },
+  });
+}
+
 // Locks the room, then the contract, and returns the contract. Everything that
 // changes a contract takes the locks in this order: room, contract, deposit,
 // invoice. NO KEY UPDATE lets other rows keep referring to them.
@@ -51,7 +71,7 @@ export async function lockContract(tx: Tx, actor: ContractActor, id: string) {
   return tx.contract.findUniqueOrThrow({
     where: { id },
     include: {
-      room: { select: { capacity: true, unit: true } },
+      room: { select: { capacity: true, unit: true, ...activityRoom } },
       renewedBy: {
         select: { id: true, number: true, status: true, startDate: true },
       },

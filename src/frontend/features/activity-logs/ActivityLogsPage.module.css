@@ -1,0 +1,277 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: 1.25rem;
+  isolation: isolate;
+}
+
+/* One continuous panel behind the controls, results and pager. */
+.layout::before {
+  content: "";
+  grid-area: 1 / 1 / 4 / 2;
+  z-index: -1;
+  border-radius: 1rem;
+  border: 1px solid var(--color-base-300);
+  background: var(--color-base-100);
+  box-shadow: var(--shadow-card);
+}
+
+.filters {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 1rem;
+}
+
+.search {
+  position: relative;
+  flex: 2 1 11rem;
+  min-width: 0;
+}
+
+.filters select {
+  flex: 1 1 8rem;
+  min-width: 0;
+  width: 100%;
+  font-size: 0.875rem;
+}
+
+.date {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--color-secondary-text);
+}
+
+.date input {
+  min-width: 0;
+  width: 9.25rem;
+  font-size: 0.875rem;
+  color: var(--color-base-content);
+}
+
+.filters > button {
+  margin-left: auto;
+}
+
+.tableWrap,
+.empty {
+  grid-area: 2 / 1;
+  margin-inline: 1px;
+  min-width: 0;
+  border-top: 1px solid var(--color-base-300);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: 2rem 1rem;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+.table {
+  table-layout: fixed;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.table :is(th, td) {
+  padding: 0.875rem 0.625rem;
+}
+
+.table :is(th, td):first-child {
+  padding-left: 1rem;
+  width: 7rem;
+  white-space: nowrap;
+}
+
+.table th:nth-child(2) {
+  width: 24%;
+}
+.table th:nth-child(3) {
+  width: 18%;
+}
+.table th:last-child {
+  width: 17%;
+}
+
+.table tbody tr {
+  position: relative;
+  border-color: var(--color-base-300);
+}
+
+.table tbody tr:hover {
+  background: var(--color-table-head);
+}
+
+.table tbody tr:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.layout :global(.badge),
+.sheet :global(.badge) {
+  height: auto;
+  padding-block: 0.125rem;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.6;
+  max-width: 100%;
+}
+
+.sentence {
+  text-align: left;
+  color: var(--color-primary-text);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.sentence::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.sentence:hover {
+  text-decoration: underline;
+}
+
+.pager {
+  grid-area: 3 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-secondary-text);
+  border-top: 1px solid var(--color-base-300);
+  padding: 0.875rem 1rem;
+}
+
+.details {
+  display: none;
+}
+
+.sheet {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  align-content: start;
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+.sheet h2 {
+  padding-right: 2rem;
+}
+
+@media (min-width: 64rem) {
+  .layout:has(.details) {
+    grid-template-columns: minmax(0, 7fr) minmax(17rem, 3fr);
+  }
+
+  .details {
+    display: block;
+    grid-area: 1 / 2 / 4 / 3;
+    position: sticky;
+    top: 5rem;
+    align-self: start;
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    padding: 1.125rem;
+    border-radius: 1rem;
+  }
+
+  .table tbody tr[data-active="true"] {
+    background: var(--color-tint-primary);
+    box-shadow: inset 3px 0 var(--color-primary);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .search,
+  .filters select[name="section"] {
+    grid-column: 1 / -1;
+  }
+  .date {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .date input,
+  .filters select {
+    width: 100%;
+    font-size: 1rem;
+    padding-inline: 0.5rem;
+  }
+}
+
+/* The sidebar can leave the log as narrow as a phone, even on a laptop. */
+@container (width < 40rem) {
+  .table,
+  .table tbody {
+    display: block;
+  }
+  .table thead {
+    display: none;
+  }
+  .table tbody {
+    padding: 0.75rem;
+  }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "actor time" "sentence sentence" "kind section";
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem;
+    border: 1px solid var(--color-base-300);
+    border-radius: 0.75rem;
+  }
+  .table tbody tr + tr {
+    margin-top: 0.625rem;
+  }
+  .table tbody td,
+  .table tbody td:first-child {
+    padding: 0;
+    width: auto;
+  }
+  .table td:first-child {
+    grid-area: time;
+    text-align: right;
+    font-size: 0.8125rem;
+  }
+  .table td:nth-child(2) {
+    grid-area: actor;
+  }
+  .table td:nth-child(3) {
+    grid-area: kind;
+  }
+  .table td:nth-child(4) {
+    grid-area: sentence;
+  }
+  .table td:last-child {
+    grid-area: section;
+    font-size: 0.8125rem;
+    max-width: 8rem;
+  }
+  .table td:last-child > div {
+    justify-items: end;
+    text-align: right;
+  }
+}

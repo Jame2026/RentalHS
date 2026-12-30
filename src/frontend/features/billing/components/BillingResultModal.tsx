@@ -20,35 +20,6 @@ const outcomeKeys: Record<GenerationOutcome, string> = {
   failed: "billingResultFailedCount",
 };
 
-function downloadSummary(
-  result: BillingResult,
-  label: (o: GenerationOutcome) => string,
-) {
-  const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
-  const lines = [
-    ["Contract", "Tenant", "Room", "Outcome", "Invoice", "Total (minor units)"],
-    ...result.results.map((row) => [
-      row.contractId,
-      row.tenant,
-      row.room,
-      label(row.outcome),
-      row.invoice?.number ?? "",
-      row.invoice?.totalMinor ?? "",
-    ]),
-  ];
-  // A byte-order mark lets spreadsheet apps read Khmer names correctly.
-  const csv =
-    "\uFEFF" + lines.map((line) => line.map(quote).join(",")).join("\r\n");
-  const url = URL.createObjectURL(
-    new Blob([csv], { type: "text/csv;charset=utf-8" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `billing-${result.period}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 export function BillingResultModal({
   result,
   pdf,
@@ -171,13 +142,15 @@ export function BillingResultModal({
             {t("billingResultReview")}
           </button>
         )}
-        <button
-          type="button"
-          className="btn btn-outline"
-          onClick={() => downloadSummary(result, label)}
-        >
-          {t("billingResultDownload")}
-        </button>
+        {!result.sample && result.batchId && (
+          <a
+            className="btn btn-outline"
+            href={`/api/v1/billing/results/${encodeURIComponent(result.batchId)}/csv?locale=${locale}`}
+            download
+          >
+            {t("billingResultDownload")}
+          </a>
+        )}
         {success && (
           <Link
             className="btn btn-outline"

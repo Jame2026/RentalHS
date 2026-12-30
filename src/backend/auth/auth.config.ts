@@ -7,6 +7,7 @@ import Credentials from "next-auth/providers/credentials";
 import { configuredProviders, env } from "../config/env";
 import { application } from "../config/application";
 import { prisma } from "../database/prisma";
+import { logAuthActivity } from "../modules/audit-logs/activity.service";
 import {
   activeSession,
   passwordSignIn,
@@ -85,6 +86,12 @@ export const authConfig = {
         return null;
       const record = await activeSession(token.sid, token.sub);
       if (!record) return null;
+      // Only the initial callback has an account. The subject is now the local user ID.
+      if (account)
+        await logAuthActivity(prisma, {
+          action: "auth.sign_in",
+          matchedUserId: token.sub,
+        });
       token.absoluteExpiry = record.expires.toISOString();
       return token;
     },
@@ -95,8 +102,12 @@ export const authConfig = {
   },
   events: {
     async signOut(event) {
-      if ("token" in event && typeof event.token?.sid === "string")
-        await signOutSession(event.token.sid);
+      if (
+        "token" in event &&
+        typeof event.token?.sid === "string" &&
+        event.token.sub
+      )
+        await signOutSession(event.token.sid, event.token.sub);
     },
   },
   // Never log provider payloads, passwords or session values.

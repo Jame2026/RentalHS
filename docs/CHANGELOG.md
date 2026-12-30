@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **G23 · Billing** downloads generated invoices from persisted batches and records an important export before releasing the CSV.
+
 ### Cambodian version · English and Khmer
 
 - **Meter Readings** lists every rented room with its previous number, a box for the current one, the usage and its cost. It refuses a number below the previous one, handles new and replaced meters, and locks readings that an invoice uses. Staff can enter readings but see no prices.

@@ -1,3 +1,4 @@
+import { logExport } from "../audit-logs/export.activity";
 import type { Property, PropertyFile } from "@prisma/client";
 import { readStoredFile } from "../../integrations/storage/private-files";
 import { application } from "../../config/application";
@@ -51,8 +52,8 @@ export function getInvoicePdf(id: string) {
     };
     const saved = application.demo
       ? null
-      : await prisma.invoice.findUnique({
-          where: { id },
+      : await prisma.invoice.findUniqueOrThrow({
+          where: { id: invoice.id },
           select: {
             contract: {
               select: {
@@ -62,6 +63,7 @@ export function getInvoicePdf(id: string) {
                       select: {
                         property: {
                           select: {
+                            id: true,
                             bankName: true,
                             accountName: true,
                             accountNumber: true,
@@ -82,12 +84,14 @@ export function getInvoicePdf(id: string) {
       invoice,
       property ? await paymentBlock(property, label) : null,
     );
-    return new Response(pdf, {
+    const response = new Response(pdf, {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${invoice.number}.pdf"`,
         "Cache-Control": "no-store",
       },
     });
+    if (property) await logExport("invoice.export", invoice.id, [property.id]);
+    return response;
   });
 }

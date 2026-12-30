@@ -1,3 +1,5 @@
+import { logActivity } from "../audit-logs/activity.service.ts";
+import { isDeepStrictEqual } from "node:util";
 import { stockCatalog, assetCatalog } from "@/shared/schemas/inventory-forms";
 import { z } from "zod";
 import {
@@ -35,7 +37,11 @@ function templateRoutes(options: {
     if (application.demo) return null;
     const actor = await requireAuth();
     if (!allowed(actor)) throw new AppError("FORBIDDEN");
-    return { userId: actor.userId, key: kind + "-forms:" + actor.userId };
+    return {
+      organizationId: actor.organizationId,
+      userId: actor.userId,
+      key: kind + "-forms:" + actor.userId,
+    };
   }
   const get = () =>
     handleRequest(async () => {
@@ -56,6 +62,12 @@ function templateRoutes(options: {
       if (scope) {
         const { key, userId } = scope;
         await prisma.$transaction(async (tx) => {
+          const saved = await tx.setting.findUnique({
+            where: { key },
+            select: { value: true },
+          });
+          const previous = saved ? read(saved.value) : initial;
+          if (previous.version !== version) throw new AppError("CONFLICT");
           const result =
             version === 0
               ? await tx.setting.createMany({
@@ -67,6 +79,15 @@ function templateRoutes(options: {
                   data: { value },
                 });
           if (!result.count) throw new AppError("CONFLICT");
+          if (isDeepStrictEqual(previous.forms, forms)) return;
+          await logActivity(tx, {
+            actorId: userId,
+            action: kind + ".forms.update",
+            organizationId: scope.organizationId,
+            recordId: key,
+            before: { forms: previous.forms },
+            after: { forms },
+          });
           await tx.auditLog.create({
             data: {
               userId,

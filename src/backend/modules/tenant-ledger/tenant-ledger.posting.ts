@@ -171,7 +171,7 @@ export async function postPayment(
       },
     },
   });
-  if (payment.status !== "paid") return 0;
+  if (payment.status !== "paid") return null;
   const currency = payment.currency;
   const amount = parseAmount(
     payment.amount.toFixed(currency === "USD" ? 2 : 0),
@@ -187,7 +187,7 @@ export async function postPayment(
     payment.allocations[0]?.invoice.contractId ??
     fallbackContractId ??
     (await latestContract(db, payment.tenantId));
-  if (!contractId) return 0;
+  if (!contractId) return null;
   const propertyId = await contractProperty(db, contractId);
   const base = {
     propertyId,
@@ -202,7 +202,7 @@ export async function postPayment(
     createdById: actorId,
     details: { method: payment.method },
   };
-  return insert(db, [
+  const count = await insert(db, [
     {
       ...base,
       invoiceId:
@@ -224,6 +224,7 @@ export async function postPayment(
       idempotencyKey: `payment:${paymentId}:advance`,
     },
   ]);
+  return count ? propertyId : null;
 }
 
 async function latestContract(db: Db, tenantId: string) {

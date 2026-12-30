@@ -1,4 +1,6 @@
-import { Prisma, type PrismaClient } from "@prisma/client";
+import { logActivity } from "../audit-logs/activity.service.ts";
+import { activityChanges } from "../audit-logs/activity.values.ts";
+import type { PrismaClient } from "@prisma/client";
 import {
   galleryUrls,
   type RoomInput,
@@ -134,7 +136,14 @@ export async function createRoom(
               }
             : undefined,
         },
-        select: { id: true },
+      });
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "room.create",
+        propertyId: property.id,
+        organizationId: property.organizationId,
+        recordId: room.id,
+        after: room,
       });
       await tx.auditLog.create({
         data: {
@@ -186,13 +195,6 @@ async function lockRoom(tx: Tx, actor: ContractActor, id: string) {
   return { property, room };
 }
 
-const same = (before: unknown, after: unknown) =>
-  before instanceof Prisma.Decimal
-    ? after !== null && before.eq(after as string)
-    : JSON.stringify(before) === JSON.stringify(after);
-
-// The listed rate and overrides apply to later contracts and invoices. An open
-// contract keeps its own rent, so the currency and maintenance wait for its end.
 export async function updateRoom(
   db: PrismaClient,
   actor: ContractActor,
@@ -204,10 +206,11 @@ export async function updateRoom(
   try {
     const dropped = await db.$transaction(async (tx) => {
       const { property, room } = await lockRoom(tx, actor, id);
+      const { meters, contracts, ...previous } = room;
       if (room.updatedAt.getTime() !== Date.parse(version))
         throw new AppError("CONFLICT");
       if (
-        room.contracts.length &&
+        contracts.length &&
         (input.currency !== room.currency || input.status === "maintenance")
       )
         throw new AppError("CONFLICT");
@@ -233,16 +236,12 @@ export async function updateRoom(
         floorId: floor.id,
         roomTypeId: type.id,
       };
-      const changed: string[] = Object.entries(data)
-        .filter(
-          ([key, value]) =>
-            value !== undefined && !same(room[key as keyof typeof data], value),
-        )
-        .map(([key]) => key);
+      const oldMeters: Record<string, string | undefined> = {};
+      const newMeters: Record<string, string> = {};
       for (const utility of ["electricity", "water"] as const) {
         const serial =
           utility === "water" ? input.waterMeter : input.electricityMeter;
-        const meter = room.meters.find((row) => row.utility === utility);
+        const meter = meters.find((row) => row.utility === utility);
         if ((meter?.serial ?? "") === serial) continue;
         // A meter has readings, so its number can be corrected but not removed.
         if (!serial) throw new AppError("INVALID_INPUT");
@@ -257,11 +256,25 @@ export async function updateRoom(
               installedOn: asDate(localDate()),
             },
           });
-        changed.push(utility + "Meter");
+        oldMeters[utility + "Meter"] = meter?.serial;
+        newMeters[utility + "Meter"] = serial;
       }
-      await recordRoomStatus(tx, [id], actor.userId, () =>
+      const updated = await recordRoomStatus(tx, [id], actor.userId, () =>
         tx.room.update({ where: { id }, data }),
       );
+      const from = { ...previous, ...oldMeters };
+      const to = { ...updated, ...newMeters };
+      const changed = Object.keys(activityChanges("room", from, to));
+      if (!changed.length) return [];
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "room.update",
+        propertyId: property.id,
+        organizationId: property.organizationId,
+        recordId: room.id,
+        before: from,
+        after: to,
+      });
       await tx.auditLog.create({
         data: {
           userId: actor.userId,
@@ -307,13 +320,24 @@ export async function deleteRoom(
       }),
     ]);
     const kept = history.some((count) => count > 0);
-    if (kept)
-      await tx.room.update({ where: { id }, data: { archivedAt: new Date() } });
+    const archivedAt = new Date();
+    if (kept) await tx.room.update({ where: { id }, data: { archivedAt } });
     else {
       await tx.meterReading.deleteMany({ where: { meter: { roomId } } });
       await tx.meter.deleteMany({ where: { roomId } });
       await tx.room.delete({ where: { id } });
     }
+    await logActivity(tx, {
+      actorId: actor.userId,
+      action: kept ? "room.archive" : "room.delete",
+      propertyId: property.id,
+      organizationId: property.organizationId,
+      recordId: room.id,
+      before: kept
+        ? { archivedAt: room.archivedAt }
+        : { unit: room.unit, rent: room.rent, currency: room.currency },
+      after: kept ? { archivedAt } : undefined,
+    });
     await tx.auditLog.create({
       data: {
         userId: actor.userId,
@@ -345,12 +369,13 @@ export async function setMaintenance(
     const room = await tx.room.findUniqueOrThrow({
       where: { id },
       select: {
+        id: true,
         maintenance: true,
         archivedAt: true,
         floor: {
           select: {
             propertyId: true,
-            property: { select: { archivedAt: true } },
+            property: { select: { archivedAt: true, organizationId: true } },
           },
         },
         contracts: {
@@ -367,13 +392,25 @@ export async function setMaintenance(
     )
       throw new AppError("CONFLICT");
     if (room.maintenance === maintenance) return;
-    await recordRoomStatus(tx, [id], actor.userId, () =>
+    const updated = await recordRoomStatus(tx, [id], actor.userId, () =>
       tx.room.update({ where: { id }, data: { maintenance } }),
     );
+    const action = updated.maintenance
+      ? "room.maintenance.start"
+      : "room.maintenance.end";
+    await logActivity(tx, {
+      actorId: actor.userId,
+      action,
+      propertyId: room.floor.propertyId,
+      organizationId: room.floor.property.organizationId,
+      recordId: room.id,
+      before: { maintenance: room.maintenance },
+      after: { maintenance: updated.maintenance },
+    });
     await tx.auditLog.create({
       data: {
         userId: actor.userId,
-        action: maintenance ? "room.maintenance.start" : "room.maintenance.end",
+        action,
         entity: "room",
         entityId: id,
         metadata: { propertyId: room.floor.propertyId },

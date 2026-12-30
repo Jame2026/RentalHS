@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { logActivity } from "../audit-logs/activity.service";
 import type { PrismaClient } from "@prisma/client";
 import {
   enabledSlides,
@@ -111,6 +113,7 @@ export async function saveLoginPage(
   const value = { ...input, version: input.version + 1 };
   try {
     const hidden = await db.$transaction(async (tx) => {
+      const previous = await loadLoginPage(tx);
       const result =
         input.version === 0
           ? await tx.setting.createMany({
@@ -150,14 +153,20 @@ export async function saveLoginPage(
         },
         data: { status: "deleted", deletedAt: new Date() },
       });
-      await tx.auditLog.create({
-        data: {
-          userId: actor.userId,
-          action: "login-page.update",
-          entity: "setting",
-          entityId: settingKey,
-          metadata: { version: value.version, slides: value.slides.length },
-        },
+      // Only send change markers, never page copy, image paths or the revision.
+      const changed: Record<string, boolean> = {};
+      for (const key of Object.keys(input) as (keyof LoginPageSettings)[]) {
+        if (key !== "version" && !isDeepStrictEqual(previous[key], input[key]))
+          changed[key] = true;
+      }
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "settings.login_page.update",
+        organizationId: null,
+        propertyId: null,
+        recordId: settingKey,
+        before: {},
+        after: changed,
       });
       return rows;
     });

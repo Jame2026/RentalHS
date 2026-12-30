@@ -1,3 +1,4 @@
+import { logActivity } from "../audit-logs/activity.service";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type {
   NotificationChannel,
@@ -38,7 +39,7 @@ export function minorOfDecimal(
 }
 
 export async function loadNotificationSettings(
-  db: PrismaClient,
+  db: Pick<PrismaClient, "setting">,
 ): Promise<NotificationSettings> {
   const row = await db.setting.findUnique({
     where: { key: NOTIFICATION_SETTINGS_KEY },
@@ -51,15 +52,31 @@ export async function loadNotificationSettings(
 
 export async function saveNotificationSettings(
   db: PrismaClient,
+  actorId: string,
   input: NotificationSettings,
 ): Promise<NotificationSettings> {
   const value = notificationSettingsSchema.parse(input);
-  await db.setting.upsert({
-    where: { key: NOTIFICATION_SETTINGS_KEY },
-    create: { key: NOTIFICATION_SETTINGS_KEY, value },
-    update: { value },
+  return db.$transaction(async (tx) => {
+    const key = NOTIFICATION_SETTINGS_KEY;
+    // Serialize even the first save, when the defaults exist only in memory.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+    const before = await loadNotificationSettings(tx);
+    await tx.setting.upsert({
+      where: { key },
+      create: { key, value },
+      update: { value },
+    });
+    await logActivity(tx, {
+      actorId,
+      action: "settings.notifications.update",
+      organizationId: null,
+      propertyId: null,
+      recordId: key,
+      before,
+      after: value,
+    });
+    return value;
   });
-  return value;
 }
 
 /**
@@ -110,42 +127,33 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-/**
- * Creates a single idempotent notification log row using eventKey.
- * If the tenant has no contact for their preferred channel, saves as Failed
- * with a clear reason (never silently switching channels).
- */
-export async function enqueueNotification(
-  db: PrismaClient,
-  params: {
-    propertyId: string;
-    tenant: {
-      id: string;
-      name: string;
-      nameKm?: string | null;
-      language?: string | null;
-      preferredChannel: NotificationChannel | null;
-      email: string | null;
-      phone: string | null;
-      telegramChatId: string | null;
-    };
-    roomId?: string | null;
-    roomUnit?: string | null;
-    contractId?: string | null;
-    type: NotificationType;
-    relatedType?: NotificationRelatedType | null;
-    relatedId?: string | null;
-    eventKey: string;
-    templateData: Omit<NotificationTemplateData, "tenantName" | "roomUnit">;
-    scheduledAt?: Date | null;
-    now?: Date;
-  },
-): Promise<{ created: boolean; id: string | null; status: "waiting" | "failed" | "skipped" }> {
-  const settings = await loadNotificationSettings(db);
-  if (!isNotificationTypeEnabled(settings, params.type)) {
-    return { created: false, id: null, status: "skipped" };
-  }
+type NotificationInput = {
+  propertyId: string;
+  tenant: {
+    id: string;
+    name: string;
+    nameKm?: string | null;
+    language?: string | null;
+    preferredChannel: NotificationChannel | null;
+    email: string | null;
+    phone: string | null;
+    telegramChatId: string | null;
+  };
+  roomId?: string | null;
+  roomUnit?: string | null;
+  contractId?: string | null;
+  type: NotificationType;
+  relatedType?: NotificationRelatedType | null;
+  relatedId?: string | null;
+  eventKey: string;
+  templateData: Omit<NotificationTemplateData, "tenantName" | "roomUnit">;
+  scheduledAt?: Date | null;
+  now?: Date;
+};
 
+export function notificationRow(
+  params: NotificationInput,
+): Prisma.NotificationLogCreateManyInput {
   const now = params.now ?? new Date();
   const language = resolveNotificationLanguage(params.tenant.language);
   const tenantDisplayName =
@@ -162,29 +170,74 @@ export async function enqueueNotification(
     roomUnit: params.roomUnit,
   });
 
+  return {
+    propertyId: params.propertyId,
+    tenantId: params.tenant.id,
+    roomId: params.roomId ?? null,
+    contractId: params.contractId ?? null,
+    type: params.type,
+    channel,
+    contact,
+    language,
+    message,
+    status: missingReason ? "failed" : "waiting",
+    failureCode: missingReason,
+    technicalError: missingReason
+      ? `Tenant has no contact saved for preferred channel "${channel}"`
+      : null,
+    relatedType: params.relatedType ?? null,
+    relatedId: params.relatedId ?? null,
+    eventKey: params.eventKey,
+    scheduledAt: params.scheduledAt ?? null,
+    nextAttemptAt: missingReason ? null : now,
+  };
+}
+
+export async function logNotificationSummary(
+  tx: Prisma.TransactionClient,
+  actorId: string | null,
+  action:
+    | "notification.send_again"
+    | "notification.retry_failed"
+    | "notification.schedule",
+  rows: { id: string; propertyId: string }[],
+) {
+  // Only summarize rows actually claimed or inserted, never the requested filters.
+  for (const [propertyId, group] of Map.groupBy(
+    rows,
+    (row) => row.propertyId,
+  )) {
+    await logActivity(tx, {
+      actorId,
+      action,
+      propertyId,
+      recordId: group[0].id,
+      messageValues: { count: group.length },
+    });
+  }
+}
+
+/**
+ * Creates a single idempotent notification log row using eventKey.
+ * If the tenant has no contact for their preferred channel, saves as Failed
+ * with a clear reason (never silently switching channels).
+ */
+export async function enqueueNotification(
+  db: PrismaClient,
+  params: NotificationInput,
+): Promise<{
+  created: boolean;
+  id: string | null;
+  status: "waiting" | "failed" | "skipped";
+}> {
+  const settings = await loadNotificationSettings(db);
+  if (!isNotificationTypeEnabled(settings, params.type)) {
+    return { created: false, id: null, status: "skipped" };
+  }
+
   try {
     const created = await db.notificationLog.create({
-      data: {
-        propertyId: params.propertyId,
-        tenantId: params.tenant.id,
-        roomId: params.roomId ?? null,
-        contractId: params.contractId ?? null,
-        type: params.type,
-        channel,
-        contact,
-        language,
-        message,
-        status: missingReason ? "failed" : "waiting",
-        failureCode: missingReason,
-        technicalError: missingReason
-          ? `Tenant has no contact saved for preferred channel "${channel}"`
-          : null,
-        relatedType: params.relatedType ?? null,
-        relatedId: params.relatedId ?? null,
-        eventKey: params.eventKey,
-        scheduledAt: params.scheduledAt ?? null,
-        nextAttemptAt: missingReason ? null : now,
-      },
+      data: notificationRow(params),
       select: { id: true, status: true },
     });
     return {
@@ -225,7 +278,10 @@ export async function computeInvoiceBalanceMinor(
     0n,
   );
   const balanceMinor = invoice.totalMinor - paidMinor;
-  return { status: invoice.status, balanceMinor: balanceMinor > 0n ? balanceMinor : 0n };
+  return {
+    status: invoice.status,
+    balanceMinor: balanceMinor > 0n ? balanceMinor : 0n,
+  };
 }
 
 /**
@@ -292,7 +348,10 @@ export async function queueInvoiceIssuedNotification(
       eventKey: `invoice_issued:${invoice.id}`,
       templateData: {
         invoiceNumber: invoice.number,
-        amount: formatLedgerMoney(invoice.totalMinor.toString(), invoice.currency),
+        amount: formatLedgerMoney(
+          invoice.totalMinor.toString(),
+          invoice.currency,
+        ),
         dueDate: invoice.dueDate.toISOString().slice(0, 10),
       },
     });

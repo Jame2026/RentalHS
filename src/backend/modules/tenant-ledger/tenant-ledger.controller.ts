@@ -1,3 +1,4 @@
+import { logExport } from "../audit-logs/export.activity";
 import type { z } from "zod";
 import { locales, type Locale } from "@/shared/constants/locales";
 import {
@@ -84,33 +85,37 @@ export const getTenantLedgerEntry = (
 
 export const exportTenantLedgerCsv = (request: Request, { params }: Context) =>
   handle(async () => {
-    const statement = await getLedgerStatement(
+    const { statement, propertyIds } = await getLedgerStatement(
       (await params).id,
       parseFilter(request),
     );
-    return new Response(await ledgerCsv(statement, localeOf(request)), {
+    const response = new Response(await ledgerCsv(statement, localeOf(request)), {
       headers: {
         ...noStore,
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="${statementFileName(statement, "csv")}"`,
       },
     });
+    await logExport("ledger.export", statement.tenant.id, propertyIds);
+    return response;
   });
 
 export const exportTenantLedgerPdf = (request: Request, { params }: Context) =>
   handle(async () => {
-    const statement = await getLedgerStatement(
+    const { statement, propertyIds } = await getLedgerStatement(
       (await params).id,
       parseFilter(request),
     );
     const pdf = await statementPdf(statement, localeOf(request));
-    return new Response(pdf, {
+    const response = new Response(pdf, {
       headers: {
         ...noStore,
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${statementFileName(statement, "pdf")}"`,
       },
     });
+    await logExport("ledger.export", statement.tenant.id, propertyIds);
+    return response;
   });
 
 // Browser print view: the same statement as the PDF, printing on load.
@@ -122,7 +127,7 @@ export const printTenantLedger = (
     const { id, locale } = await params;
     if (!(locales as readonly string[]).includes(locale))
       throw new AppError("NOT_FOUND");
-    const statement = await getLedgerStatement(id, parseFilter(request));
+    const { statement } = await getLedgerStatement(id, parseFilter(request));
     return new Response(
       await statementHtml(statement, locale as Locale, { autoPrint: true }),
       {

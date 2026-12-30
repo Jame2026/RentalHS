@@ -22,6 +22,10 @@ import {
   secret,
   throttle,
 } from "../auth/security";
+import {
+  logActivity,
+  type ActivityEvent,
+} from "../audit-logs/activity.service";
 import { deliverLink, type AccountLink } from "./user.mail";
 import {
   assignableRoles,
@@ -94,6 +98,25 @@ const audit = (
       metadata,
     },
   });
+
+// Keep the existing user details timeline alongside the scoped activity history.
+async function adminActivity(
+  tx: Tx,
+  actor: AdminActor,
+  recordId: string,
+  action: string,
+  changes: Pick<ActivityEvent, "before" | "after" | "reason"> = {},
+  metadata?: Prisma.InputJsonValue,
+) {
+  await audit(tx, actor.userId, action, recordId, metadata);
+  await logActivity(tx, {
+    actorId: actor.userId,
+    organizationId: actor.organizationId,
+    recordId,
+    action,
+    ...changes,
+  });
+}
 
 const emailTaken = async (tx: Tx, email: string, except?: string) =>
   !!(await tx.user.findFirst({
@@ -216,10 +239,17 @@ export async function createUser(
         });
         await assignRole(tx, actor, user.id, input.role);
         const issued = await issueToken(tx, "invite", user.id);
-        await audit(tx, actor.userId, "user.create", user.id, {
-          role: input.role,
-        });
-        await audit(tx, actor.userId, "user.invite", user.id);
+        await adminActivity(
+          tx,
+          actor,
+          user.id,
+          "user.create",
+          {
+            after: { role: input.role, active: true },
+          },
+          { role: input.role },
+        );
+        await adminActivity(tx, actor, user.id, "user.invite");
         return {
           id: user.id,
           link: {
@@ -255,6 +285,8 @@ export async function updateUser(
         if (!(await lockUser(tx, id))) throw new AppError("NOT_FOUND");
         const { user: target } = await findManaged(tx, actor, id);
         checkUserChange(actor, target, { role: input.role }, superAdmins);
+        const newRole = input.role !== target.role ? input.role : null;
+        if (newRole && !input.reason) throw new AppError("INVALID_INPUT");
         const current = await tx.user.findUniqueOrThrow({ where: { id } });
         const changed: string[] = (["name", "phone"] as const).filter(
           (field) => (current[field] ?? "") !== input[field],
@@ -263,7 +295,7 @@ export async function updateUser(
           name: input.name,
           phone: input.phone || null,
         };
-        if (stored || input.removePhoto) {
+        if (stored || (input.removePhoto && current.photoKey)) {
           oldPhoto = current.photoKey;
           data.photoKey = stored?.photoKey ?? null;
           data.photoType = stored?.photoType ?? null;
@@ -271,7 +303,8 @@ export async function updateUser(
         }
         let link: AccountLink | null = null;
         const newEmail =
-          input.email.toLowerCase() !== (current.email ?? "").toLowerCase();
+          input.email.toLowerCase() !== current.email?.toLowerCase() &&
+          input.email.toLowerCase() !== current.pendingEmail?.toLowerCase();
         if (newEmail) {
           if (await emailTaken(tx, input.email, id))
             throw new AppError("CONFLICT");
@@ -292,23 +325,49 @@ export async function updateUser(
             locale,
             ...issued,
           };
-          await audit(
+          await adminActivity(
             tx,
-            actor.userId,
-            pending ? "user.invite" : "user.email.request",
+            actor,
             id,
+            pending ? "user.invite" : "user.email.request",
+          );
+          changed.push(pending ? "email" : "pendingEmail");
+        }
+        if (changed.length) {
+          await tx.user.update({ where: { id }, data });
+          // Only phone is maskable; use change markers for private fields.
+          const markers = Object.fromEntries(
+            changed
+              .filter((field) => field !== "phone")
+              .map((field) => [field, true]),
+          );
+          await adminActivity(
+            tx,
+            actor,
+            id,
+            "user.update",
+            {
+              before: { phone: current.phone },
+              after: { phone: input.phone || null, ...markers },
+            },
+            { fields: changed },
           );
         }
-        await tx.user.update({ where: { id }, data });
-        if (input.role && input.role !== target.role) {
-          await assignRole(tx, actor, id, input.role);
-          await audit(tx, actor.userId, "user.role.change", id, {
-            from: target.role,
-            to: input.role,
-          });
+        if (newRole) {
+          await assignRole(tx, actor, id, newRole);
+          await adminActivity(
+            tx,
+            actor,
+            id,
+            "user.role.change",
+            {
+              before: { role: target.role },
+              after: { role: newRole },
+              reason: input.reason,
+            },
+            { from: target.role, to: newRole },
+          );
         }
-        if (changed.length)
-          await audit(tx, actor.userId, "user.update", id, { fields: changed });
         return link;
       }),
     );
@@ -340,11 +399,15 @@ export async function setUserActive(
       data: { disabledAt: active ? null : new Date() },
     });
     if (!active) await revokeAll(tx, id);
-    await audit(
+    await adminActivity(
       tx,
-      actor.userId,
-      active ? "user.activate" : "user.deactivate",
+      actor,
       id,
+      active ? "user.activate" : "user.deactivate",
+      {
+        before: { active: target.active },
+        after: { active },
+      },
     );
   });
 }
@@ -365,7 +428,7 @@ export async function resendInvitation(
       throw new AppError("CONFLICT");
     await tx.user.update({ where: { id }, data: { invitedAt: new Date() } });
     const issued = await issueToken(tx, "invite", id);
-    await audit(tx, actor.userId, "user.invite", id);
+    await adminActivity(tx, actor, id, "user.invite");
     const link: AccountLink = {
       kind: "invite",
       to: raw.email,
@@ -399,7 +462,7 @@ export async function sendPasswordReset(
     )
       throw new AppError("CONFLICT");
     const issued = await issueToken(tx, "reset", id);
-    await audit(tx, actor.userId, "user.password.reset", id);
+    await adminActivity(tx, actor, id, "user.password.reset");
     const link: AccountLink = {
       kind: "reset",
       to: user.email,
@@ -427,6 +490,11 @@ export async function acceptInvitation(
     });
     if (accepted.count !== 1) throw new AppError("INVALID_INPUT");
     await audit(tx, userId, "user.invite.accept", userId);
+    await logActivity(tx, {
+      actorId: userId,
+      action: "user.invite.accept",
+      recordId: userId,
+    });
   });
 }
 
@@ -452,6 +520,11 @@ export async function confirmEmail(db: PrismaClient, token: string) {
       where: { identifier: "reset:" + userId },
     });
     await audit(tx, userId, "user.email.confirm", userId);
+    await logActivity(tx, {
+      actorId: userId,
+      action: "user.email.confirm",
+      recordId: userId,
+    });
   });
 }
 

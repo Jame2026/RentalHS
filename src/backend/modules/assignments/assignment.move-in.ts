@@ -3,6 +3,7 @@ import type { MoveInInput } from "../../../shared/schemas/room-assignment.schema
 import type { AssignmentResult } from "../../../shared/types/room-assignment.types.ts";
 import { lastDayAfter } from "../../../shared/utils/contract.ts";
 import { localDate } from "../../../shared/utils/date.ts";
+import { logActivity } from "../audit-logs/activity.service.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { findUnassigned, toPerson } from "../tenants/person.repository.ts";
 import { registerTenant } from "../tenants/registration.repository.ts";
@@ -79,9 +80,9 @@ export async function moveIn(
       today,
       null,
       async (tx, { contractId }) => {
-        const { capacity } = await tx.room.findUniqueOrThrow({
+        const { capacity, floor } = await tx.room.findUniqueOrThrow({
           where: { id: roomId },
-          select: { capacity: true },
+          select: { capacity: true, floor: { select: { propertyId: true } } },
         });
         if (capacity !== null && people > capacity)
           throw new AppError("ROOM_TOO_SMALL");
@@ -90,13 +91,22 @@ export async function moveIn(
           data: { people },
         });
         await linkReadings(tx, roomId, startDate, id);
-        await audit(tx, actor.userId, "assignment.move_in", id, {
+        const after = {
           contractId,
           roomId,
           people,
           startDate,
           deposit: received(input.deposit) || null,
           advance: received(input.advance) || null,
+        };
+        await audit(tx, actor.userId, "assignment.move_in", id, after);
+        await logActivity(tx, {
+          actorId: actor.userId,
+          action: "assignment.move_in",
+          propertyId: floor.propertyId,
+          recordId: id,
+          before: {},
+          after,
         });
       },
     );

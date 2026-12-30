@@ -1,4 +1,4 @@
-import { databaseUrl } from "./database-url";
+import { databaseUrl } from "./database-url.ts";
 // A provider works only with both halves of its credentials.
 export const configuredProviders = () => ({
   google: !!(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET),

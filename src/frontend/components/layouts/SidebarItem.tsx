@@ -2,6 +2,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useAuth } from "@/frontend/hooks/useAuth";
 import { isActive, type NavItem } from "../../lib/navigation";
 
 function NavigationIcon({ icon: Icon }: Pick<NavItem, "icon">) {
@@ -28,6 +29,8 @@ export function SidebarItem({
   const t = useTranslations();
   const locale = useLocale();
   const active = isActive(usePathname(), locale, item.href);
+  const { canViewActivityLogs } = useAuth();
+  if (item.href === "/activity-logs" && !canViewActivityLogs) return null;
   const label = t(item.label);
   return (
     <li>

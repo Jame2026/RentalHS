@@ -1,3 +1,4 @@
+import { automationSchema } from "../../../shared/schemas/billing.schema.ts";
 import { isDeepStrictEqual } from "node:util";
 import {
   ContractStatus,
@@ -47,7 +48,22 @@ const reference: Format = (value) =>
     ? value
     : undefined;
 
-const messageFields: Policy = {
+const messageFields: Record<
+  string,
+  (value: unknown) => Prisma.InputJsonValue | undefined
+> = {
+  invoiceIds: (value) => {
+    if (!Array.isArray(value) || !value.length || value.length > 500) return;
+    const ids = Array.from(value);
+    if (
+      ids.every(
+        (id) =>
+          typeof id === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(id),
+      ) &&
+      new Set(ids).size === ids.length
+    )
+      return ids;
+  },
   tenantNumber: reference,
   roomNumber: reference,
   contractNumber: reference,
@@ -75,6 +91,11 @@ export function messageValues(input: Fields = {}): Prisma.InputJsonObject {
 
 // A field approved for one table must not expose a same-named field elsewhere.
 const tables: Record<string, Policy> = {
+  billing: {
+    enabled: (v) => automationSchema.shape.enabled.safeParse(v).data,
+    day: (v) => automationSchema.shape.day.safeParse(v).data,
+    time: (v) => automationSchema.shape.time.safeParse(v).data,
+  },
   tenant: {
     phone: masked,
     emergencyPhone: masked,

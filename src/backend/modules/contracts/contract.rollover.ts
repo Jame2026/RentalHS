@@ -1,7 +1,12 @@
 import type { ContractOccupant, PrismaClient } from "@prisma/client";
 import { localDate } from "../../../shared/utils/date.ts";
 import { asDate } from "../billing/billing.repository.ts";
-import { audit, type Tx } from "./contract.common.ts";
+import {
+  activityRoom,
+  audit,
+  contractActivity,
+  type Tx,
+} from "./contract.common.ts";
 
 // Closes the open stays on the old contract and opens them on the next one.
 export async function moveOccupants(
@@ -47,7 +52,10 @@ export async function moveOccupants(
 export async function startRenewal(tx: Tx, contractId: string) {
   const next = await tx.contract.findUniqueOrThrow({
     where: { id: contractId },
-    include: { renewedFrom: { include: { occupants: true } } },
+    include: {
+      room: { select: activityRoom },
+      renewedFrom: { include: { occupants: true } },
+    },
   });
   if (next.status !== "scheduled") return;
   const old = next.renewedFrom;
@@ -56,6 +64,10 @@ export async function startRenewal(tx: Tx, contractId: string) {
     await tx.contract.update({
       where: { id: contractId },
       data: { status: "draft" },
+    });
+    await contractActivity(tx, null, next, "contract.update", {
+      before: { status: next.status },
+      after: { status: "draft" },
     });
     return;
   }
@@ -74,6 +86,20 @@ export async function startRenewal(tx: Tx, contractId: string) {
   await tx.contract.update({
     where: { id: contractId },
     data: { status: "active" },
+  });
+  await contractActivity(
+    tx,
+    null,
+    { ...old, room: next.room },
+    "contract.update",
+    {
+      before: { status: old.status, endDate: old.endDate },
+      after: { status: "expired", endDate: lastDay },
+    },
+  );
+  await contractActivity(tx, null, next, "contract.renewal.start", {
+    before: { status: next.status },
+    after: { status: "active" },
   });
   await audit(tx, null, "contract.renewal.start", contractId, {
     renewedFrom: old.id,

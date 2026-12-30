@@ -4,6 +4,7 @@ import { matchesPassword } from "../../auth/password";
 import { prisma } from "../../database/prisma";
 import { normalizeIp } from "../../lib/client-ip";
 import { clientAddress } from "../../server/request-context";
+import { logAuthActivity } from "../audit-logs/activity.service";
 import {
   digest,
   lockUser,
@@ -62,7 +63,13 @@ export async function passwordSignIn(input: unknown) {
     select: { id: true, passwordHash: true },
   });
   const valid = await matchesPassword(password, user?.passwordHash ?? null);
-  if (!valid || !user?.passwordHash) return null;
+  if (!valid || !user?.passwordHash) {
+    await logAuthActivity(prisma, {
+      action: "auth.sign_in.failed",
+      matchedUserId: user?.id ?? null,
+    });
+    return null;
+  }
   return startSession(user.id, user.passwordHash, remember);
 }
 
@@ -78,6 +85,13 @@ export async function activeSession(sid: string, userId: string) {
   });
 }
 
-export async function signOutSession(sid: string) {
-  await prisma.session.deleteMany({ where: { sessionToken: digest(sid) } });
+export async function signOutSession(sid: string, userId: string) {
+  const removed = await prisma.session.deleteMany({
+    where: { sessionToken: digest(sid), userId },
+  });
+  if (removed.count)
+    await logAuthActivity(prisma, {
+      action: "auth.sign_out",
+      matchedUserId: userId,
+    });
 }

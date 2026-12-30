@@ -1,3 +1,5 @@
+import { logActivity } from "../audit-logs/activity.service.ts";
+import { activityChanges } from "../audit-logs/activity.values.ts";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
   allowedStatusTransitions,
@@ -185,6 +187,13 @@ export const createAsset = (
           createdById: actor.userId,
         },
       });
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "asset.create",
+        propertyId: item.propertyId,
+        recordId: item.id,
+        after: item,
+      });
       await audit(tx, actor, "create", item.id, {
         propertyId: item.propertyId,
         name: item.name,
@@ -271,6 +280,16 @@ export const updateAsset = (
           notes: input.notes || null,
         },
       });
+      if (!Object.keys(activityChanges("asset", existing, item)).length)
+        return { id: item.id };
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "asset.update",
+        propertyId: item.propertyId,
+        recordId: item.id,
+        before: existing,
+        after: item,
+      });
       await audit(tx, actor, "update", id, { propertyId: item.propertyId });
       return { id: item.id };
     }),
@@ -298,9 +317,17 @@ export const softDeleteAsset = (
       }),
     ]);
     if (draftInspections || activeRepairs) throw new AppError("CONFLICT");
-    await tx.assetItem.update({
+    const deleted = await tx.assetItem.update({
       where: { id },
       data: { deletedAt: new Date() },
+    });
+    await logActivity(tx, {
+      actorId: actor.userId,
+      action: "asset.delete",
+      propertyId: existing.propertyId,
+      recordId: existing.id,
+      before: { deletedAt: existing.deletedAt },
+      after: { deletedAt: deleted.deletedAt },
     });
     await audit(tx, actor, "delete", id, {
       propertyId: existing.propertyId,
@@ -328,15 +355,16 @@ export const transferAsset = (
     const toLocationDetail =
       input.toLocationType === "ROOM" ? null : input.toLocationDetail || null;
 
+    let updated;
     if (
       existing.trackingMode === "BULK" &&
       input.quantityMoved < existing.quantity
     ) {
-      await tx.assetItem.update({
+      updated = await tx.assetItem.update({
         where: { id },
         data: { quantity: existing.quantity - input.quantityMoved },
       });
-      await tx.assetItem.create({
+      const split = await tx.assetItem.create({
         data: {
           propertyId: existing.propertyId,
           roomId: toRoomId,
@@ -367,8 +395,15 @@ export const transferAsset = (
           createdById: actor.userId,
         },
       });
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "asset.create",
+        propertyId: split.propertyId,
+        recordId: split.id,
+        after: split,
+      });
     } else {
-      await tx.assetItem.update({
+      updated = await tx.assetItem.update({
         where: { id },
         data: {
           locationType: input.toLocationType,
@@ -401,10 +436,20 @@ export const transferAsset = (
         movedById: actor.userId,
       },
     });
-    await audit(tx, actor, "transfer", id, {
-      propertyId: existing.propertyId,
-      transferId: log.id,
-      quantityMoved: input.quantityMoved,
-    });
+    if (Object.keys(activityChanges("asset", existing, updated)).length) {
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "asset.transfer",
+        propertyId: existing.propertyId,
+        recordId: existing.id,
+        before: existing,
+        after: updated,
+      });
+      await audit(tx, actor, "transfer", id, {
+        propertyId: existing.propertyId,
+        transferId: log.id,
+        quantityMoved: input.quantityMoved,
+      });
+    }
     return { id, transferId: log.id };
   });

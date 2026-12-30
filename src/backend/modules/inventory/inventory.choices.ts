@@ -1,3 +1,5 @@
+import { logActivity } from "../audit-logs/activity.service";
+import { isDeepStrictEqual } from "node:util";
 import {
   changeSchema,
   choiceSchema,
@@ -43,6 +45,18 @@ export const saveChoices = (request: Request, { params }: Context) =>
       const current = choiceSchema.parse(row?.value ?? { version: 0 });
       const value = updateChoices(current, input.data);
       if (!value) throw new AppError("CONFLICT");
+      const { field, category, values } = input.data;
+      const previous =
+        field === "subcategories"
+          ? current.subcategories?.find((group) => group.category === category)
+              ?.items
+          : current[field];
+      const next =
+        field === "subcategories"
+          ? value.subcategories?.find((group) => group.category === category)
+              ?.items
+          : value[field];
+      if (isDeepStrictEqual(previous, next)) return current;
       const saved = row
         ? await tx.setting.updateMany({
             where: {
@@ -56,19 +70,14 @@ export const saveChoices = (request: Request, { params }: Context) =>
             skipDuplicates: true,
           });
       if (!saved.count) throw new AppError("CONFLICT");
-      await tx.auditLog.create({
-        data: {
-          userId,
-          action: "inventory.choices.update",
-          entity: "setting",
-          entityId: key,
-          metadata: {
-            propertyId: id,
-            field: input.data.field,
-            version: value.version,
-            count: input.data.values.length,
-          },
-        },
+      await logActivity(tx, {
+        actorId: userId,
+        action: "inventory.choices.update",
+        propertyId: id,
+        recordId: key,
+        before: { [field]: current.version },
+        after: { [field]: value.version },
+        messageValues: { count: values.length },
       });
       return value;
     });

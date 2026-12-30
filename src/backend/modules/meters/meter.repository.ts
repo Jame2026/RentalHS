@@ -1,3 +1,4 @@
+import { logActivity } from "../audit-logs/activity.service.ts";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type {
   ReplaceMeterInput,
@@ -54,18 +55,6 @@ export async function freeSerial(tx: Db, propertyId: string, base: string) {
   let next = 2;
   while (used.has(`${base}-${next}`)) next++;
   return `${base}-${next}`;
-}
-
-async function audit(
-  tx: Db,
-  actor: MeterActor,
-  action: string,
-  entityId: string,
-  metadata: Prisma.InputJsonObject,
-) {
-  await tx.auditLog.create({
-    data: { userId: actor.userId, action, entity: "meter", entityId, metadata },
-  });
 }
 
 async function saveOne(
@@ -151,11 +140,14 @@ async function saveOne(
     if (await near({ equals: readingDate })) return { outcome: "tooEarly" };
     await tx.meterReading.create({ data: { meterId, readingDate, value } });
   }
-  await audit(tx, actor, "meter.reading", meterId, {
-    period,
-    utility,
-    value,
-    before: saved?.value.toString() ?? null,
+  await logActivity(tx, {
+    actorId: actor.userId,
+    action: "meter.reading",
+    propertyId: room.propertyId,
+    recordId: meterId,
+    before: { value: saved?.value.toString() ?? null },
+    after: { value, utility, readingDate },
+    messageValues: { roomNumber: room.unit },
   });
   return { outcome: "saved" };
 }
@@ -247,12 +239,14 @@ export async function replaceMeter(
           readings: { create: { readingDate: day, value: startValue } },
         },
       });
-      await audit(tx, actor, "meter.replace", next.id, {
-        replaced: meterId,
-        utility,
-        date,
-        finalValue,
-        startValue,
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "meter.replace",
+        propertyId: room.propertyId,
+        recordId: next.id,
+        before: { meterId, value: finalValue },
+        after: { meterId: next.id, value: startValue, utility, date },
+        messageValues: { roomNumber: room.unit },
       });
       return { id: next.id, serial: next.serial };
     });

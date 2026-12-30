@@ -1,4 +1,10 @@
-import { Prisma, type PrismaClient } from "@prisma/client";
+import {
+  Prisma,
+  type Contract,
+  type ContractFee,
+  type ContractOccupant,
+  type PrismaClient,
+} from "@prisma/client";
 import type {
   ContractTermsInput,
   OccupantInput,
@@ -11,7 +17,9 @@ import { localDate } from "../../../shared/utils/date.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { asDate, dayOf } from "../billing/billing.repository.ts";
 import {
+  activityRoom,
   audit,
+  contractActivity,
   decimal,
   fixedFees,
   inScope,
@@ -21,6 +29,7 @@ import {
   minorAmount,
   roomTaken,
   type ContractActor,
+  type Tx,
 } from "./contract.common.ts";
 import { startRenewal } from "./contract.rollover.ts";
 
@@ -51,6 +60,53 @@ const termColumns = (input: Terms, currency: Currency) => {
     cars: Number(input.cars || 0),
   };
 };
+
+function terms(row: Contract) {
+  return {
+    startDate: row.startDate,
+    endDate: row.endDate,
+    rent: row.rent,
+    currency: row.currency,
+    electricityRate: row.electricityRate,
+    waterRate: row.waterRate,
+    electricityRateCurrency: row.electricityRateCurrency,
+    waterRateCurrency: row.waterRateCurrency,
+    dueDay: row.dueDay,
+    motorbikes: row.motorbikes,
+    cars: row.cars,
+  };
+}
+
+function feeValues(fee?: ContractFee) {
+  if (!fee) return undefined;
+  const { amountMinor, currency, startsOn, endsOn } = fee;
+  return { amountMinor, currency, startsOn, endsOn };
+}
+
+async function feeActivity(
+  tx: Tx,
+  actorId: string | null,
+  contract: Parameters<typeof contractActivity>[2],
+  previous: ContractFee[],
+  current: ContractFee[],
+) {
+  const before = new Map(previous.map((row) => [row.id, row]));
+  const after = new Map(current.map((row) => [row.id, row]));
+  for (const recordId of new Set([...before.keys(), ...after.keys()])) {
+    const oldFee = before.get(recordId);
+    const newFee = after.get(recordId);
+    const action = !oldFee
+      ? "fee.create"
+      : !newFee
+        ? "fee.delete"
+        : "fee.update";
+    await contractActivity(tx, actorId, contract, action, {
+      recordId,
+      before: feeValues(oldFee),
+      after: feeValues(newFee),
+    });
+  }
+}
 
 // Changes the terms used for months that are not billed yet. Issued invoices
 // keep the amounts stored on them.
@@ -87,7 +143,7 @@ export function updateContract(
         .filter((fee) => fee.kind !== "other")
         .map((fee) => `${fee.kind}:${fee.amountMinor}:${fee.currency}`),
     };
-    await tx.contract.update({
+    const updated = await tx.contract.update({
       where: { id },
       data: termColumns(input, contract.currency),
     });
@@ -107,6 +163,12 @@ export function updateContract(
           data: { contractId: id, kind, description, amountMinor, currency },
         });
     }
+    const fees = await tx.contractFee.findMany({ where: { contractId: id } });
+    await contractActivity(tx, actor.userId, contract, "contract.update", {
+      before: terms(contract),
+      after: terms(updated),
+    });
+    await feeActivity(tx, actor.userId, contract, contract.fees, fees);
     await audit(tx, actor.userId, "contract.update", id, {
       before,
       after: input,
@@ -126,6 +188,12 @@ export function setCapacity(
     await tx.room.update({
       where: { id: contract.roomId },
       data: { capacity },
+    });
+    await contractActivity(tx, actor.userId, contract, "room.update", {
+      recordId: contract.roomId,
+      messageValues: { roomNumber: contract.room.unit },
+      before: { capacity: contract.room.capacity },
+      after: { capacity },
     });
     await audit(tx, actor.userId, "room.capacity", id, {
       roomId: contract.roomId,
@@ -180,12 +248,18 @@ export async function renewContract(
         )
       )
         throw new AppError("CONFLICT");
-      if (!oldEnd)
-        await tx.contract.update({
+      if (!oldEnd) {
+        const closed = await tx.contract.update({
           where: { id },
           data: { endDate: asDate(lastDay) },
         });
-      await tx.contract.create({
+        await contractActivity(tx, actor.userId, contract, "contract.update", {
+          before: { endDate: contract.endDate },
+          after: { endDate: closed.endDate },
+        });
+      }
+      const renewal = await tx.contract.create({
+        include: { fees: true },
         data: {
           id: input.requestKey,
           roomId: contract.roomId,
@@ -226,6 +300,11 @@ export async function renewContract(
           },
         },
       });
+      const next = { ...renewal, room: contract.room };
+      await contractActivity(tx, actor.userId, next, "contract.renew", {
+        after: terms(renewal),
+      });
+      await feeActivity(tx, actor.userId, next, [], renewal.fees);
       await audit(tx, actor.userId, "contract.renew", id, {
         renewedBy: input.requestKey,
         startDate: input.startDate,
@@ -245,6 +324,23 @@ export async function renewContract(
 // -------------------------------------------------------------- occupants
 
 const day = (value: string) => (value ? asDate(value) : null);
+
+const tenantContact = { phone: true, email: true, birthDate: true } as const;
+type TenantContact = Prisma.TenantGetPayload<{ select: typeof tenantContact }>;
+
+function occupantValues(row: ContractOccupant, tenant?: TenantContact | null) {
+  const { name, relationship, idNumber, stayFrom, movedOutOn } = row;
+  return {
+    name,
+    relationship,
+    idNumber,
+    stayFrom,
+    movedOutOn,
+    contact: tenant ? tenant.phone : row.contact,
+    email: tenant?.email,
+    birthDate: tenant ? tenant.birthDate : row.birthDate,
+  };
+}
 
 export async function addOccupant(
   db: PrismaClient,
@@ -273,7 +369,7 @@ export async function addOccupant(
       const { capacity } = contract.room;
       if (capacity !== null && living >= capacity)
         throw new AppError("CONFLICT");
-      await tx.contractOccupant.create({
+      const added = await tx.contractOccupant.create({
         data: {
           id: requestKey,
           contractId: id,
@@ -290,6 +386,10 @@ export async function addOccupant(
       await tx.roomAssignment.updateMany({
         where: { contractId: id, people: { lt: living + 1 } },
         data: { people: living + 1 },
+      });
+      await contractActivity(tx, actor.userId, contract, "occupant.add", {
+        recordId: added.id,
+        after: occupantValues(added),
       });
       await audit(tx, actor.userId, "occupant.add", id, {
         occupantId: requestKey,
@@ -309,6 +409,7 @@ async function occupantOf(
 ) {
   const occupant = await tx.contractOccupant.findFirst({
     where: { id: occupantId, contractId },
+    include: { tenant: { select: tenantContact } },
   });
   if (!occupant) throw new AppError("NOT_FOUND");
   return occupant;
@@ -332,7 +433,7 @@ export function editOccupant(
       (occupant.movedOutOn && input.stayFrom > dayOf(occupant.movedOutOn))
     )
       throw new AppError("INVALID_INPUT");
-    await tx.contractOccupant.update({
+    const updated = await tx.contractOccupant.update({
       where: { id: occupantId },
       data: {
         ...(tenantId
@@ -347,15 +448,22 @@ export function editOccupant(
         stayFrom: asDate(input.stayFrom),
       },
     });
-    if (tenantId)
-      await tx.tenant.update({
-        where: { id: tenantId },
-        data: {
-          phone: input.contact || null,
-          email: input.email || null,
-          birthDate: day(input.birthDate),
-        },
-      });
+    const tenant = tenantId
+      ? await tx.tenant.update({
+          select: tenantContact,
+          where: { id: tenantId },
+          data: {
+            phone: input.contact || null,
+            email: input.email || null,
+            birthDate: day(input.birthDate),
+          },
+        })
+      : null;
+    await contractActivity(tx, actor.userId, contract, "occupant.update", {
+      recordId: occupantId,
+      before: occupantValues(occupant, occupant.tenant),
+      after: occupantValues(updated, tenant),
+    });
     await audit(tx, actor.userId, "occupant.update", id, {
       occupantId,
       idChanged: !!input.idNumber,
@@ -382,13 +490,18 @@ export function moveOutOccupant(
     if (occupant.movedOutOn || main) throw new AppError("CONFLICT");
     if (date > today || date < dayOf(occupant.stayFrom))
       throw new AppError("INVALID_INPUT");
-    await tx.contractOccupant.update({
+    const moved = await tx.contractOccupant.update({
       where: { id: occupantId },
       data: { movedOutOn: asDate(date) },
     });
     await tx.roomAssignment.updateMany({
       where: { contractId: id, people: { gt: 1 } },
       data: { people: { decrement: 1 } },
+    });
+    await contractActivity(tx, actor.userId, contract, "occupant.move_out", {
+      recordId: occupantId,
+      before: { movedOutOn: occupant.movedOutOn },
+      after: { movedOutOn: moved.movedOutOn },
     });
     await audit(tx, actor.userId, "occupant.moveOut", id, { occupantId, date });
     return done(id);
@@ -409,9 +522,27 @@ export function revealIdNumber(
         contractId: id,
         contract: inScope(actor.propertyIds),
       },
-      select: { idNumber: true },
+      select: {
+        idNumber: true,
+        contract: {
+          select: {
+            id: true,
+            number: true,
+            room: { select: activityRoom },
+          },
+        },
+      },
     });
     if (!occupant?.idNumber) throw new AppError("NOT_FOUND");
+    await contractActivity(
+      tx,
+      actor.userId,
+      occupant.contract,
+      "occupant.reveal_id",
+      {
+        recordId: occupantId,
+      },
+    );
     await audit(tx, actor.userId, "occupant.revealId", id, { occupantId });
     return { idNumber: occupant.idNumber };
   });

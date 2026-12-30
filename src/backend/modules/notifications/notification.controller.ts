@@ -141,15 +141,6 @@ export const putNotificationSettings = (request: Request) =>
     if (!options.canViewTechnicalError) throw new AppError("FORBIDDEN");
     const parsed = notificationSettingsSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new AppError("INVALID_INPUT");
-    const saved = await saveNotificationSettings(prisma, parsed.data);
-    await prisma.auditLog.create({
-      data: {
-        userId: actor.userId,
-        action: "notification.settings.update",
-        entity: "setting",
-        entityId: "notifications.settings",
-        metadata: saved,
-      },
-    });
+    const saved = await saveNotificationSettings(prisma, actor.userId, parsed.data);
     return json({ settings: saved });
   });

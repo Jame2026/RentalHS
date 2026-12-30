@@ -17,7 +17,6 @@ import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { requireAuth } from "../../guards/require-auth";
 import { runningBalances, totals } from "./tenant-ledger.calculator";
-import { ledgerAudit } from "./tenant-ledger.constants";
 import { toRow, toRows, toTotals } from "./tenant-ledger.mapper";
 import { ledgerCapabilities, requireLedgerScope } from "./tenant-ledger.policy";
 import {
@@ -254,15 +253,15 @@ export async function getLedgerEntry(
   };
 }
 
-// Every filtered row for CSV, print and PDF. The export is audited.
+// Every filtered row for CSV, print and PDF.
 export async function getLedgerStatement(
   tenantId: string,
   filter: LedgerFilter,
-): Promise<LedgerStatement> {
+): Promise<{statement: LedgerStatement; propertyIds: readonly string[]}> {
   if (application.demo) {
     const currency = filter.currency ?? sampleCurrencies()[0];
     const { rows, opening } = sampleSelection(currency, filter);
-    return {
+    return { propertyIds: [], statement: {
       tenant: { ...sampleTenant, id: tenantId },
       currency,
       from: filter.from,
@@ -271,7 +270,7 @@ export async function getLedgerStatement(
       rows: sampleRows(rows, opening),
       business: { name: sampleTenant.property!, address: null },
       preparedBy: null,
-    };
+    }};
   }
   const { scope, tenant, currency } = await resolve(tenantId, filter);
   const [values, records] = await Promise.all([
@@ -290,21 +289,7 @@ export async function getLedgerStatement(
     where: { id: actor.userId },
     select: { name: true },
   });
-  await prisma.auditLog.create({
-    data: {
-      userId: actor.userId,
-      action: ledgerAudit.export,
-      entity: "tenant",
-      entityId: tenantId,
-      metadata: {
-        currency,
-        from: filter.from ?? null,
-        to: filter.to ?? null,
-        rows: records.length,
-      },
-    },
-  });
-  return {
+  return { propertyIds: scope.propertyIds, statement: {
     tenant,
     currency,
     from: filter.from,
@@ -316,7 +301,7 @@ export async function getLedgerStatement(
       address: property?.address ?? null,
     },
     preparedBy: user?.name ?? null,
-  };
+  }};
 }
 
 export async function recordTenantPayment(

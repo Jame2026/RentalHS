@@ -1,6 +1,7 @@
 import type { Account, Profile } from "next-auth";
 import { emailSchema } from "@/shared/schemas/auth.schema";
 import { prisma } from "../../database/prisma";
+import { logActivity } from "../audit-logs/activity.service";
 import { throttle } from "./security";
 
 type SocialAccount = Pick<Account, "provider" | "providerAccountId" | "type">;
@@ -48,12 +49,13 @@ export async function matchSocialAccount(
     select: { id: true },
   });
   if (!user) return null;
-  await prisma.$transaction([
-    prisma.account.createMany({
+  await prisma.$transaction(async (tx) => {
+    const linked = await tx.account.createMany({
       data: [{ userId: user.id, type, provider, providerAccountId }],
       skipDuplicates: true,
-    }),
-    prisma.auditLog.create({
+    });
+    if (!linked.count) return;
+    await tx.auditLog.create({
       data: {
         userId: user.id,
         action: "account.link",
@@ -61,7 +63,12 @@ export async function matchSocialAccount(
         entityId: user.id,
         metadata: { provider },
       },
-    }),
-  ]);
+    });
+    await logActivity(tx, {
+      actorId: user.id,
+      action: "user.account.link",
+      recordId: user.id,
+    });
+  });
   return linkedUser(account);
 }

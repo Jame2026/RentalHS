@@ -1,10 +1,10 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { AppError } from "../../errors/app-error";
-import { normalizeIp } from "../../lib/client-ip";
-import { clientAddress, currentRequest } from "../../server/request-context";
-import { lockUser } from "../auth/security";
-import { highestRole } from "../users/user.policy";
-import { activityChanges, messageValues } from "./activity.values";
+import { AppError } from "../../errors/app-error.ts";
+import { normalizeIp } from "../../lib/client-ip.ts";
+import { clientAddress, currentRequest } from "../../server/request-context.ts";
+import { lockUser } from "../auth/security.ts";
+import { highestRole } from "../users/user.policy.ts";
+import { activityChanges, messageValues } from "./activity.values.ts";
 
 type Tx = Prisma.TransactionClient;
 type Fields = Record<string, unknown>;

@@ -1,3 +1,4 @@
+import { logActivity } from "../audit-logs/activity.service.ts";
 import type {
   InventoryItem,
   Prisma,
@@ -46,23 +47,6 @@ export type Receipt = { name: string; bytes: Uint8Array };
 const expenseCategory = "Inventory";
 // Keeps every total inside a 64-bit integer.
 const maxTotalMinor = 10n ** 14n;
-
-const audit = (
-  tx: Tx,
-  actor: InventoryActor,
-  action: string,
-  itemId: string,
-  metadata: Prisma.InputJsonObject,
-) =>
-  tx.auditLog.create({
-    data: {
-      userId: actor.userId,
-      action: "inventory." + action,
-      entity: "inventory_item",
-      entityId: itemId,
-      metadata,
-    },
-  });
 
 // A name that is already used, or a request saved at the same moment.
 async function unique<T>(run: () => Promise<T>) {
@@ -170,9 +154,13 @@ export const createItem = (
         });
         movementId = opening.id;
       }
-      await audit(tx, actor, "item.create", item.id, {
-        name: item.name,
-        movementId,
+      await logActivity(tx, {
+        actorId: actor.userId,
+        propertyId: item.propertyId,
+        action: "inventory.item.create",
+        recordId: item.id,
+        after: { currency: item.currency, openingStock: !!movementId },
+        messageValues: { currency: item.currency },
       });
       return { itemId: item.id, movementId, duplicate: false };
     }),
@@ -221,8 +209,17 @@ export const updateItem = (
       const changed = (Object.keys(next) as (keyof typeof next)[]).filter(
         (key) => next[key] !== undefined && next[key] !== saved[key],
       );
-      await tx.inventoryItem.update({ where: { id }, data: next });
-      await audit(tx, actor, "item.update", id, { changed });
+      if (changed.length) {
+        await tx.inventoryItem.update({ where: { id }, data: next });
+        await logActivity(tx, {
+          actorId: actor.userId,
+          action: "inventory.item.update",
+          propertyId: item.propertyId,
+          recordId: id,
+          after: Object.fromEntries(changed.map((key) => [key, true])),
+          messageValues: { count: changed.length },
+        });
+      }
       return { itemId: id, movementId: null, duplicate: false };
     }),
   );
@@ -244,8 +241,13 @@ export const setArchived = (
         where: { id },
         data: { archivedAt: archived ? new Date() : null },
       });
-      await audit(tx, actor, archived ? "item.archive" : "item.restore", id, {
-        name: item.name,
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: archived ? "inventory.item.archive" : "inventory.item.restore",
+        propertyId: item.propertyId,
+        recordId: id,
+        before: { archived: !archived },
+        after: { archived },
       });
       return result;
     }),
@@ -307,16 +309,21 @@ const move = (
         },
       });
       await after?.(tx);
-      await audit(tx, actor, "stock." + type, id, {
-        movementId: movement.id,
-        quantity: movement.quantity.toString(),
-        costMinor: movement.totalCostMinor.toString(),
-        ...(data.roomId ? { roomId: data.roomId } : {}),
-        ...(data.expenseId ? { expenseId: data.expenseId } : {}),
-        ...(data.reversedMovementId
-          ? { reversedMovementId: data.reversedMovementId }
-          : {}),
-        ...(data.reason ? { reason: data.reason } : {}),
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "inventory.stock." + type,
+        propertyId: item.propertyId,
+        recordId: movement.id,
+        before: { quantity: item.quantity.toString() },
+        after: {
+          itemId: id,
+          quantity: movement.balanceQuantity.toString(),
+          ...(type === "transfer" ? { storageLocation: true } : {}),
+        },
+        messageValues: {
+          currency: item.currency,
+          amountMinor: movement.totalCostMinor,
+        },
       });
       return { itemId: id, movementId: movement.id, duplicate: false };
     }),
@@ -385,6 +392,18 @@ export async function buyStock(
             receiptType: type?.type ?? null,
             createdById: actor.userId,
           },
+        });
+        await logActivity(tx, {
+          actorId: actor.userId,
+          action: "expense.create",
+          propertyId: item.propertyId,
+          recordId: expense.id,
+          after: {
+            amount: expense.amount,
+            currency,
+            expenseDate: expense.expenseDate,
+          },
+          messageValues: { currency, amountMinor: total },
         });
         return {
           quantity,
@@ -556,8 +575,8 @@ export function reverseMovement(
       };
     },
     async (tx) => {
-      if (expenseId)
-        await tx.expense.update({
+      if (expenseId) {
+        const expense = await tx.expense.update({
           where: { id: expenseId },
           data: {
             voidedAt: new Date(),
@@ -565,6 +584,16 @@ export function reverseMovement(
             voidReason: input.reason,
           },
         });
+        await logActivity(tx, {
+          actorId: actor.userId,
+          action: "expense.void",
+          propertyId: expense.propertyId,
+          recordId: expense.id,
+          before: { voided: false },
+          after: { voided: true },
+          messageValues: { currency: expense.currency },
+        });
+      }
     },
   );
 }

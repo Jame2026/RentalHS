@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "../../database/prisma";
+import { prisma } from "../../database/prisma.ts";
 
 export const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");

@@ -2,7 +2,8 @@ import type { PrismaClient } from "@prisma/client";
 import { formatLedgerMoney } from "@/shared/utils/ledger-text";
 import { sanitizeErrorMessage } from "../../integrations/notifications/sender";
 import {
-  enqueueNotification,
+  logNotificationSummary,
+  notificationRow,
   loadNotificationSettings,
   minorOfDecimal,
 } from "./notification.events";
@@ -49,6 +50,7 @@ export async function runDailyNotifications(
 ): Promise<DailyJobResult> {
   const today = phnomPenhToday(now);
   const settings = await loadNotificationSettings(db);
+  const pending: ReturnType<typeof notificationRow>[] = [];
   const result: DailyJobResult = {
     date: today,
     remindersCreated: 0,
@@ -121,25 +123,26 @@ export async function runDailyNotifications(
         settings.enabled.payment_reminder &&
         daysUntilDue === settings.paymentReminderDaysBefore
       ) {
-        const res = await enqueueNotification(db, {
-          propertyId,
-          tenant,
-          roomId: inv.contract.roomId,
-          roomUnit: inv.contract.room.unit,
-          contractId: inv.contractId,
-          type: "payment_reminder",
-          relatedType: "invoice",
-          relatedId: inv.id,
-          eventKey: `due:${inv.id}:${today}`,
-          scheduledAt: now,
-          now,
-          templateData: {
-            invoiceNumber: inv.number,
-            amount: formatLedgerMoney(balanceMinor.toString(), inv.currency),
-            dueDate,
-          },
-        });
-        if (res.created) result.remindersCreated += 1;
+        pending.push(
+          notificationRow({
+            propertyId,
+            tenant,
+            roomId: inv.contract.roomId,
+            roomUnit: inv.contract.room.unit,
+            contractId: inv.contractId,
+            type: "payment_reminder",
+            relatedType: "invoice",
+            relatedId: inv.id,
+            eventKey: `due:${inv.id}:${today}`,
+            scheduledAt: now,
+            now,
+            templateData: {
+              invoiceNumber: inv.number,
+              amount: formatLedgerMoney(balanceMinor.toString(), inv.currency),
+              dueDate,
+            },
+          }),
+        );
       }
 
       if (settings.enabled.overdue_notice && daysUntilDue < 0) {
@@ -151,25 +154,29 @@ export async function runDailyNotifications(
             settings.overdueRepeatEveryDays ===
             0;
         if (matchesFirst || matchesRepeat) {
-          const res = await enqueueNotification(db, {
-            propertyId,
-            tenant,
-            roomId: inv.contract.roomId,
-            roomUnit: inv.contract.room.unit,
-            contractId: inv.contractId,
-            type: "overdue_notice",
-            relatedType: "invoice",
-            relatedId: inv.id,
-            eventKey: `overdue:${inv.id}:${today}`,
-            scheduledAt: now,
-            now,
-            templateData: {
-              invoiceNumber: inv.number,
-              amount: formatLedgerMoney(balanceMinor.toString(), inv.currency),
-              dueDate,
-            },
-          });
-          if (res.created) result.overdueCreated += 1;
+          pending.push(
+            notificationRow({
+              propertyId,
+              tenant,
+              roomId: inv.contract.roomId,
+              roomUnit: inv.contract.room.unit,
+              contractId: inv.contractId,
+              type: "overdue_notice",
+              relatedType: "invoice",
+              relatedId: inv.id,
+              eventKey: `overdue:${inv.id}:${today}`,
+              scheduledAt: now,
+              now,
+              templateData: {
+                invoiceNumber: inv.number,
+                amount: formatLedgerMoney(
+                  balanceMinor.toString(),
+                  inv.currency,
+                ),
+                dueDate,
+              },
+            }),
+          );
         }
       }
     }
@@ -218,24 +225,41 @@ export async function runDailyNotifications(
       const daysLeft = dayDiff(today, endDate);
       if (!settings.contractEndingDaysBefore.includes(daysLeft)) continue;
 
-      const res = await enqueueNotification(db, {
-        propertyId,
-        tenant,
-        roomId: contract.roomId,
-        roomUnit: contract.room.unit,
-        contractId: contract.id,
-        type: "contract_ending",
-        relatedType: "contract",
-        relatedId: contract.id,
-        eventKey: `contract_ending:${contract.id}:${daysLeft}d:${today}`,
-        scheduledAt: now,
-        now,
-        templateData: { endDate },
-      });
-      if (res.created) result.contractEndingCreated += 1;
+      pending.push(
+        notificationRow({
+          propertyId,
+          tenant,
+          roomId: contract.roomId,
+          roomUnit: contract.room.unit,
+          contractId: contract.id,
+          type: "contract_ending",
+          relatedType: "contract",
+          relatedId: contract.id,
+          eventKey: `contract_ending:${contract.id}:${daysLeft}d:${today}`,
+          scheduledAt: now,
+          now,
+          templateData: { endDate },
+        }),
+      );
     }
   }
 
+  if (!pending.length) return result;
+  // ON CONFLICT keeps repeated event keys from aborting the audit transaction.
+  const created = await db.$transaction(async (tx) => {
+    const rows = await tx.notificationLog.createManyAndReturn({
+      data: pending,
+      skipDuplicates: true,
+      select: { id: true, propertyId: true, type: true },
+    });
+    await logNotificationSummary(tx, null, "notification.schedule", rows);
+    return rows;
+  });
+  for (const row of created) {
+    if (row.type === "payment_reminder") result.remindersCreated++;
+    if (row.type === "overdue_notice") result.overdueCreated++;
+    if (row.type === "contract_ending") result.contractEndingCreated++;
+  }
   return result;
 }
 

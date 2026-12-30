@@ -41,6 +41,7 @@ import type {
 import { unpaidInvoices } from "../deposits/deposit.repository.ts";
 import {
   audit,
+  contractActivity,
   isUniqueViolation,
   lockContract,
   minorAmount,
@@ -229,6 +230,30 @@ export async function finalBill(
   return { final, loaded, context };
 }
 
+export function invoiceActivity(
+  tx: Tx,
+  actorId: string | null,
+  contract: Pick<ContractInput, "id" | "reference" | "propertyId" | "currency">,
+  invoice: { id: string; number: string; totalMinor: bigint },
+) {
+  const { id, reference: number, propertyId, currency } = contract;
+  return contractActivity(
+    tx,
+    actorId,
+    { id, number, room: { floor: { propertyId } } },
+    "invoice.create",
+    {
+      recordId: invoice.id,
+      messageValues: {
+        invoiceNumber: invoice.number,
+        amountMinor: invoice.totalMinor,
+        currency,
+      },
+      after: { totalMinor: invoice.totalMinor, currency },
+    },
+  );
+}
+
 // Issues the final invoice. Nothing owed makes no invoice. A preview does not
 // use up an invoice number.
 export async function saveFinalBill(
@@ -239,7 +264,17 @@ export async function saveFinalBill(
   today: string,
 ) {
   if (final.total <= 0n) return null;
-  return createInvoice(
+  const number = actor.preview
+    ? "PREVIEW-" + requestKey
+    : (
+        await nextNumber(
+          tx,
+          "invoice",
+          loaded.id,
+          context.period.replace("-", ""),
+        )
+      ).number;
+  const invoice = await createInvoice(
     tx,
     { actorId: actor.userId, today, context },
     final.input,
@@ -247,18 +282,16 @@ export async function saveFinalBill(
       lines: final.lines.filter((line) => line.amountMinor !== 0n),
       totalMinor: final.total,
       kind: "final",
-      number: actor.preview
-        ? "PREVIEW-" + requestKey
-        : (
-            await nextNumber(
-              tx,
-              "invoice",
-              loaded.id,
-              context.period.replace("-", ""),
-            )
-          ).number,
+      number,
     },
   );
+  if (!actor.preview)
+    await invoiceActivity(tx, actor.userId, loaded, {
+      id: invoice.id,
+      number,
+      totalMinor: final.total,
+    });
+  return invoice;
 }
 
 export const shownLines = (lines: Line[]): CheckoutLine[] =>
@@ -509,6 +542,22 @@ export async function checkout(
         ([key, value]) => expected[key as keyof typeof expected] !== value,
       );
       if (result.issues.length || changed) throw new AppError("CONFLICT");
+      await contractActivity(tx, actor.userId, contract, "contract.checkout", {
+        before: { status: contract.status, endDate: contract.endDate },
+        after: { status: "terminated", endDate: asDate(input.moveOutDate) },
+      });
+      const renewal = contract.renewedBy;
+      if (renewal?.status === "scheduled")
+        await contractActivity(
+          tx,
+          actor.userId,
+          { ...renewal, room: contract.room },
+          "contract.update",
+          {
+            before: { status: renewal.status },
+            after: { status: "draft" },
+          },
+        );
       return { id, duplicate: false, sample: false };
     }, options);
   } catch (error) {

@@ -1,8 +1,11 @@
 import type { PrismaClient } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi, afterEach } from "vitest";
 import { maskContact } from "@/shared/utils/contact-mask";
 import { DEFAULT_NOTIFICATION_SETTINGS } from "@/shared/schemas/notification-settings.schema";
-import { sendAgainNotification, retryFailedNotifications } from "./notification.actions";
+import {
+  sendAgainNotification,
+  retryFailedNotifications,
+} from "./notification.actions";
 import {
   enqueueNotification,
   queuePaymentReceivedNotification,
@@ -66,7 +69,7 @@ function createSystemFakeDb() {
   const payments = new Map<string, Record<string, unknown>>();
   let seq = 1;
 
-  const db = {
+  const fake = {
     setting: {
       findUnique: async () => ({ value: DEFAULT_NOTIFICATION_SETTINGS }),
     },
@@ -191,20 +194,70 @@ function createSystemFakeDb() {
         return { count: 1 };
       },
     },
-    auditLog: {
-      create: async ({ data }: { data: Record<string, unknown> }) => {
-        auditLogs.push(data);
-        return data;
-      },
-    },
+    $transaction: async (work: (tx: object) => Promise<unknown>) =>
+      work({
+        notificationLog: {
+          updateMany: fake.notificationLog.updateMany,
+          updateManyAndReturn: async ({
+            where,
+            data,
+          }: {
+            where: {
+              AND: { OR: { id: string; attemptCount: number }[] };
+              status: string;
+            };
+            data: Record<string, unknown>;
+          }) => {
+            const changed = [];
+            for (const { id, attemptCount } of where.AND.OR) {
+              if (logs.get(id)?.attemptCount !== attemptCount) continue;
+              const result = await fake.notificationLog.updateMany({
+                where: { id, status: where.status },
+                data,
+              });
+              if (result.count) changed.push(logs.get(id));
+            }
+            return changed;
+          },
+          createManyAndReturn: async ({
+            data,
+            skipDuplicates,
+          }: {
+            data: Record<string, unknown>[];
+            skipDuplicates: boolean;
+          }) => {
+            const created = [];
+            for (const row of data) {
+              if (!skipDuplicates || !eventKeys.has(String(row.eventKey)))
+                created.push(await fake.notificationLog.create({ data: row }));
+            }
+            return created;
+          },
+        },
+        property: {
+          findUniqueOrThrow: async () => ({ organizationId: "org" }),
+        },
+        user: {
+          findUniqueOrThrow: async () => ({
+            name: "Manager",
+            roles: [],
+            memberships: [],
+            organizations: [{ organizationId: "org", role: "manager" }],
+          }),
+        },
+        activityLog: {
+          create: async ({ data }: { data: Record<string, unknown> }) => {
+            auditLogs.push(data);
+            return data;
+          },
+        },
+      }),
     invoice: {
       findMany: async () =>
         Array.from(invoices.values()).map((inv) => ({
           ...inv,
           allocations:
-            inv.paidMinor > 0n
-              ? [{ amount: Number(inv.paidMinor) / 100 }]
-              : [],
+            inv.paidMinor > 0n ? [{ amount: Number(inv.paidMinor) / 100 }] : [],
           contract: {
             roomId: inv.roomId,
             room: { unit: inv.roomUnit, propertyId: inv.propertyId },
@@ -217,9 +270,7 @@ function createSystemFakeDb() {
         return {
           ...inv,
           allocations:
-            inv.paidMinor > 0n
-              ? [{ amount: Number(inv.paidMinor) / 100 }]
-              : [],
+            inv.paidMinor > 0n ? [{ amount: Number(inv.paidMinor) / 100 }] : [],
         };
       },
     },
@@ -237,7 +288,8 @@ function createSystemFakeDb() {
       findUnique: async ({ where }: { where: { id: string } }) =>
         payments.get(where.id) ?? null,
     },
-  } as unknown as PrismaClient;
+  };
+  const db = fake as unknown as PrismaClient;
 
   return { db, logs, auditLogs, invoices, contracts, payments };
 }
@@ -365,7 +417,7 @@ describe("notification system rules", () => {
   });
 
   it("runs daily job idempotently and skips paid invoices", async () => {
-    const { db, invoices, contracts, logs } = createSystemFakeDb();
+    const { db, invoices, contracts, logs, auditLogs } = createSystemFakeDb();
     const tenant = {
       id: "t-1",
       name: "Dara",
@@ -455,6 +507,74 @@ describe("notification system rules", () => {
       contractEndingCreated: 0,
     });
     expect(logs.size).toBe(3);
+    expect(auditLogs).toMatchObject([
+      {
+        action: "notification.schedule",
+        userId: null,
+        userName: "System",
+        propertyId: "prop-1",
+        recordId: "log-1",
+        messageValues: { count: 3 },
+      },
+    ]);
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+  it("records only successful manual claims, grouped and scoped by property", async () => {
+    vi.stubEnv("SMTP_HOST", "example.test");
+    vi.stubEnv("SMTP_FROM", "test@example.test");
+    const { db, logs, auditLogs } = createSystemFakeDb();
+    for (const [id, propertyId] of [
+      ["a", "p1"],
+      ["b", "p1"],
+      ["c", "p1"],
+      ["d", "p2"],
+      ["e", "other"],
+    ]) {
+      logs.set(id, {
+        id,
+        propertyId,
+        status: id === "a" ? "sent" : "failed",
+        contact: "private@example.test",
+        type: "invoice_issued",
+      });
+    }
+    const send = () =>
+      sendAgainNotification(db, "mgr", ["p1"], "a", {
+        channel: "email",
+        confirmAlreadySent: true,
+      });
+    const attempts = await Promise.all([send(), send()]);
+    expect(attempts.filter((x) => x.ok)).toHaveLength(1);
+    const retry = () =>
+      retryFailedNotifications(db, "mgr", ["p1", "p2"], { page: 1 });
+    expect((await retry()).queued).toBe(3);
+    expect((await retry()).queued).toBe(0);
+    expect(auditLogs).toMatchObject([
+      {
+        action: "notification.send_again",
+        userId: "mgr",
+        propertyId: "p1",
+        recordId: "a",
+        messageValues: { count: 1 },
+      },
+      {
+        action: "notification.retry_failed",
+        userId: "mgr",
+        propertyId: "p1",
+        recordId: "b",
+        messageValues: { count: 2 },
+      },
+      {
+        action: "notification.retry_failed",
+        userId: "mgr",
+        propertyId: "p2",
+        recordId: "d",
+        messageValues: { count: 1 },
+      },
+    ]);
+    expect(JSON.stringify(auditLogs)).not.toContain("@");
+    expect(logs.get("e")?.status).toBe("failed");
   });
 
   it("blocks send again on paid invoices, requires confirm for sent, and denies staff", async () => {

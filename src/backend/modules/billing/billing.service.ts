@@ -18,13 +18,14 @@ import { billingMonth, localDate, timeZone } from "@/shared/utils/date";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
-import { logger } from "../../lib/logger";
+import { logActivity } from "../audit-logs/activity.service";
 import { startDueRenewals } from "../contracts/contract.rollover";
 import { calculateContract, toMinor } from "./billing.calculator";
 import { auditActions } from "./billing.constants";
 import {
-  applyPenalty,
-  generateInvoices,
+  applyPenaltyInTransaction,
+  batchOptions,
+  generateInvoiceBatch,
   oncePenaltyKey,
   penaltyAmount,
   penaltyKey,
@@ -63,6 +64,14 @@ const outcomes: GenerationOutcome[] = [
   "changed",
   "failed",
 ];
+
+function countOutcomes(results: { outcome: GenerationOutcome }[]) {
+  const counts = Object.fromEntries(
+    outcomes.map((o) => [o, 0]),
+  ) as BillingResult["counts"];
+  for (const row of results) counts[row.outcome] += 1;
+  return counts;
+}
 
 async function context(period: string): Promise<CalculationContext> {
   if (application.demo)
@@ -189,6 +198,7 @@ export async function generateBilling(body: {
   const inputs = await contractsFor(actor, body.period, ids);
   if (inputs.length !== ids.length) throw new AppError("NOT_FOUND");
   const byId = new Map(inputs.map((input) => [input.id, input]));
+  let batchId: string | undefined;
   let results: BillingResult["results"];
   if (!actor) {
     // Demo: calculate the outcome without writing anything.
@@ -223,21 +233,50 @@ export async function generateBilling(body: {
       };
     });
   } else {
-    const generated = await generateInvoices(
-      prisma,
-      {
+    const generated = await prisma.$transaction(async (tx) => {
+      const rows = await generateInvoiceBatch(
+        tx,
+        {
+          actorId: actor.userId,
+          propertyIds: actor.propertyIds,
+          today: localDate(),
+          context: ctx,
+        },
+        body.contracts.map((row) => ({
+          id: row.id,
+          expectedTotalMinor: BigInt(row.expectedTotalMinor),
+        })),
+      );
+      const invoiceIds = rows.flatMap((row) =>
+        row.invoice ? [row.invoice.id] : [],
+      );
+      if (!invoiceIds.length) return { rows, batchId: undefined };
+      const properties = new Set(
+        rows.filter((row) => row.invoice).map((row) => row.propertyId!),
+      );
+      const batch = await tx.auditLog.create({
+        data: {
+          userId: actor.userId,
+          action: auditActions.generate,
+          entity: "billing",
+          metadata: {
+            period: body.period,
+            propertyIds: actor.propertyIds,
+            counts: countOutcomes(rows),
+          },
+        },
+      });
+      await logActivity(tx, {
         actorId: actor.userId,
-        propertyIds: actor.propertyIds,
-        today: localDate(),
-        context: ctx,
-      },
-      body.contracts.map((row) => ({
-        id: row.id,
-        expectedTotalMinor: BigInt(row.expectedTotalMinor),
-      })),
-      (error) => logger.error("Invoice generation failed", error),
-    );
-    results = generated.map((row) => ({
+        action: auditActions.generate,
+        propertyId: properties.size === 1 ? [...properties][0] : null,
+        recordId: batch.id,
+        messageValues: { count: invoiceIds.length, invoiceIds },
+      });
+      return { rows, batchId: batch.id };
+    }, batchOptions);
+    batchId = generated.batchId;
+    results = generated.rows.map((row) => ({
       contractId: row.contractId,
       tenant: byId.get(row.contractId)?.tenant ?? "",
       room: byId.get(row.contractId)?.room ?? "",
@@ -249,27 +288,11 @@ export async function generateBilling(body: {
       },
     }));
   }
-  const counts = Object.fromEntries(
-    outcomes.map((o) => [o, 0]),
-  ) as BillingResult["counts"];
-  for (const row of results) counts[row.outcome] += 1;
-  if (actor)
-    await prisma.auditLog.create({
-      data: {
-        userId: actor.userId,
-        action: auditActions.generate,
-        entity: "billing",
-        metadata: {
-          period: body.period,
-          propertyIds: actor.propertyIds,
-          counts,
-        },
-      },
-    });
   return {
     period: body.period,
+    batchId,
     total: results.length,
-    counts,
+    counts: countOutcomes(results),
     results,
     sample: !actor,
   };
@@ -359,7 +382,15 @@ async function overdueRows(actor: BillingActor) {
         ? invoice.items.length > 0
         : invoice.items.some((item) => item.sourceKey === key),
     };
-    return [{ view, rule, key, property: own ? property : null }];
+    return [
+      {
+        view,
+        rule,
+        key,
+        propertyId: property.id,
+        property: own ? property : null,
+      },
+    ];
   });
   return rows;
 }
@@ -413,25 +444,43 @@ export async function applyOverdue(body: {
   const rows = await overdueRows(actor);
   // Never charge without a rule.
   if (!rows.some(({ rule }) => rule)) throw new AppError("CONFLICT");
-  let applied = 0;
-  for (const id of body.invoiceIds) {
-    const row = rows.find(({ view }) => view.invoiceId === id);
-    const amount = BigInt(row?.view.penaltyMinor ?? "0");
-    if (!row?.rule || row.view.alreadyApplied || amount <= 0n) continue;
-    if (
-      await applyPenalty(
-        prisma,
-        actor.userId,
-        id,
-        amount,
-        row.key,
-        row.rule,
-        row.view.currency,
-      )
-    )
-      applied += 1;
-  }
-  return { applied, skipped: body.invoiceIds.length - applied, sample: false };
+  return prisma.$transaction(async (tx) => {
+    let applied = 0;
+    for (const id of [...new Set(body.invoiceIds)].sort()) {
+      const row = rows.find(({ view }) => view.invoiceId === id);
+      const amount = BigInt(row?.view.penaltyMinor ?? "0");
+      if (!row?.rule || row.view.alreadyApplied || amount <= 0n) continue;
+      if (
+        await applyPenaltyInTransaction(
+          tx,
+          actor.userId,
+          id,
+          amount,
+          row.key,
+          row.rule,
+          row.view.currency,
+        )
+      ) {
+        await logActivity(tx, {
+          actorId: actor.userId,
+          action: "billing.overdue.apply",
+          propertyId: row.propertyId,
+          recordId: id,
+          messageValues: {
+            amountMinor: amount,
+            currency: row.view.currency,
+            invoiceNumber: row.view.number,
+          },
+        });
+        applied += 1;
+      }
+    }
+    return {
+      applied,
+      skipped: body.invoiceIds.length - applied,
+      sample: false,
+    };
+  }, batchOptions);
 }
 
 export function nextRun(
@@ -477,16 +526,27 @@ export async function updateAutomation(
 ): Promise<AutomationView> {
   if (application.demo) throw new AppError("FORBIDDEN");
   const actor = await requireBillingScope("billing:configure");
-  await prisma.$transaction(async (tx) => {
-    await saveAutomation(tx, settings);
-    await tx.auditLog.create({
-      data: {
-        userId: actor.userId,
+  await prisma.$transaction(
+    async (tx) => {
+      const before = await loadAutomation(tx);
+      const saved = await saveAutomation(tx, settings);
+      await logActivity(tx, {
+        actorId: actor.userId,
         action: auditActions.automation,
-        entity: "billing",
-        metadata: settings,
-      },
-    });
-  });
+        recordId: saved.id,
+        before: before.settings,
+        after: settings,
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: actor.userId,
+          action: auditActions.automation,
+          entity: "billing",
+          metadata: settings,
+        },
+      });
+    },
+    { isolationLevel: "Serializable" },
+  );
   return getAutomation();
 }

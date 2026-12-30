@@ -1,3 +1,4 @@
+import { logActivity } from "../audit-logs/activity.service.ts";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { TenantRegistrationInput } from "../../../shared/schemas/tenant-registration.schema.ts";
 import type {
@@ -21,6 +22,7 @@ import {
   personColumns,
   storePhoto,
 } from "./person.repository.ts";
+import { personChanges } from "./person.activity.ts";
 import { postDeposit } from "../tenant-ledger/tenant-ledger.posting.ts";
 import {
   minorOf,
@@ -214,12 +216,19 @@ async function savePerson(
   id?: string,
 ) {
   const data = { ...personColumns(input), propertyId };
-  if (!input.tenantId) return tx.tenant.create({ data: { id, ...data } });
+  if (!input.tenantId)
+    return {
+      tenant: await tx.tenant.create({ data: { id, ...data } }),
+      previous: null,
+    };
   // Two sessions cannot give the same person two rooms.
   await tx.$queryRaw`SELECT id FROM tenants WHERE id=${input.tenantId} FOR UPDATE`;
-  if (!(await findUnassigned(tx, actor.propertyIds, input.tenantId)))
-    throw new AppError("NOT_FOUND");
-  return tx.tenant.update({ where: { id: input.tenantId }, data });
+  const previous = await findUnassigned(tx, actor.propertyIds, input.tenantId);
+  if (!previous) throw new AppError("NOT_FOUND");
+  return {
+    tenant: await tx.tenant.update({ where: { id: input.tenantId }, data }),
+    previous,
+  };
 }
 
 async function registerWithoutRoom(
@@ -244,23 +253,7 @@ async function registerWithoutRoom(
     }))
   )
     throw new AppError("CONFLICT");
-  const { id } = await savePerson(
-    tx,
-    actor,
-    input,
-    propertyId,
-    input.requestKey,
-  );
-  await tx.auditLog.create({
-    data: {
-      userId: actor.userId,
-      action: input.tenantId ? "tenant.update" : "tenant.register",
-      entity: "tenant",
-      entityId: id,
-      metadata: { propertyId, tenantId: id },
-    },
-  });
-  return withoutRoom(id);
+  return savePerson(tx, actor, input, propertyId, input.requestKey);
 }
 
 export async function registerTenant(
@@ -296,9 +289,28 @@ export async function registerTenant(
     const result = await db.$transaction(
       async (tx) => {
         if (!input.roomId) {
-          const saved = await registerWithoutRoom(tx, actor, input);
-          await addPhoto(tx, saved.tenantId);
-          return saved;
+          const { tenant, previous } = await registerWithoutRoom(
+            tx,
+            actor,
+            input,
+          );
+          await addPhoto(tx, tenant.id);
+          const changes = personChanges(previous, tenant, !!photo);
+          if (!previous || changes || previous.propertyId !== tenant.propertyId)
+            await logActivity(tx, {
+              actorId: actor.userId,
+              action: previous ? "tenant.update" : "tenant.register",
+              propertyId: tenant.propertyId,
+              recordId: tenant.id,
+              before: changes?.before,
+              after: {
+                ...changes?.after,
+                ...(previous && previous.propertyId !== tenant.propertyId
+                  ? { property: true }
+                  : {}),
+              },
+            });
+          return withoutRoom(tenant.id);
         }
         const [room] = await tx.$queryRaw<
           {
@@ -336,7 +348,12 @@ export async function registerTenant(
           },
         });
         if (taken) throw new AppError("CONFLICT");
-        const tenant = await savePerson(tx, actor, input, room.propertyId);
+        const { tenant, previous } = await savePerson(
+          tx,
+          actor,
+          input,
+          room.propertyId,
+        );
         await addPhoto(tx, tenant.id);
         const contract = await recordRoomStatus(
           tx,
@@ -421,23 +438,15 @@ export async function registerTenant(
               requestKey: input.requestKey,
             })
           : null;
-        await tx.auditLog.create({
-          data: {
-            userId: actor.userId,
-            action: "tenant.register",
-            entity: "contract",
-            entityId: contract.id,
-            metadata: {
-              propertyId: room.propertyId,
-              roomId: room.id,
-              tenantId,
-              currency,
-              rent: input.rent,
-              fees: input.fees.length,
-              deposit: input.deposit || null,
-              advance: input.advance || null,
-            },
-          },
+        const changes = personChanges(previous, tenant, !!photo);
+        await logActivity(tx, {
+          actorId: actor.userId,
+          action: "tenant.register",
+          propertyId: room.propertyId,
+          recordId: tenantId,
+          before: changes?.before,
+          after: { ...changes?.after, assigned: true },
+          messageValues: { contractNumber: contract.number },
         });
         await after?.(tx, { contractId: contract.id, roomId: room.id });
         return {

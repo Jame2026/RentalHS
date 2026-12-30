@@ -29,7 +29,7 @@ import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { requireAuth } from "../../guards/require-auth";
 import { mailSender } from "../../integrations/email/smtp";
-import { logger } from "../../lib/logger";
+import { logActivity } from "../audit-logs/activity.service";
 import {
   agreementHtml,
   agreementPdf,
@@ -37,7 +37,10 @@ import {
 } from "../../templates/contract/render";
 import { defaultTerms, termsKey } from "../../templates/contract/terms";
 import { calculateContract } from "../billing/billing.calculator";
-import { generateInvoices } from "../billing/billing.generator";
+import {
+  batchOptions,
+  generateInvoiceBatch,
+} from "../billing/billing.generator";
 import { toBillableContract } from "../billing/billing.mapper";
 import { requireBillingScope } from "../billing/billing.policy";
 import {
@@ -54,7 +57,11 @@ import {
   setCapacity,
   updateContract,
 } from "./contract.actions";
-import { checkout, previewCheckout } from "./contract.checkout";
+import {
+  checkout,
+  invoiceActivity,
+  previewCheckout,
+} from "./contract.checkout";
 import { addDocument, detectType, openDocument } from "./contract.documents";
 import { emailAgreement } from "./contract.email";
 import { contractDetail, listContracts } from "./contract.repository";
@@ -246,7 +253,11 @@ export async function getInvoicePreview(
   return {
     period,
     contract: input
-      ? toBillableContract(input, calculateContract(input, context), context.exchangeRate)
+      ? toBillableContract(
+          input,
+          calculateContract(input, context),
+          context.exchangeRate,
+        )
       : null,
     sample: false,
   };
@@ -259,18 +270,20 @@ export async function createContractInvoice(
 ): Promise<ContractActionResult> {
   if (application.demo) return demo(id);
   const { userId, propertyIds } = await scope("invoices:generate");
-  if (!(await contractDetail(prisma, propertyIds, id)))
-    throw new AppError("NOT_FOUND");
+  const contract = await contractDetail(prisma, propertyIds, id);
+  if (!contract) throw new AppError("NOT_FOUND");
   const context = await billingContext(input.period);
-  const [result] = await generateInvoices(
-    prisma,
-    { actorId: userId, propertyIds, today: localDate(), context },
-    [{ id, expectedTotalMinor: BigInt(input.expectedTotalMinor) }],
-    (error) => logger.error("Contract invoice failed", error),
-  );
-  if (result.outcome === "failed") throw new AppError("INTERNAL");
-  if (!result.invoice) throw new AppError("CONFLICT");
-  return { id: result.invoice.id, duplicate: false, sample: false };
+  return prisma.$transaction(async (tx) => {
+    const [result] = await generateInvoiceBatch(
+      tx,
+      { actorId: userId, propertyIds, today: localDate(), context },
+      [{ id, expectedTotalMinor: BigInt(input.expectedTotalMinor) }],
+    );
+    if (result.outcome === "failed") throw new AppError("INTERNAL");
+    if (!result.invoice) throw new AppError("CONFLICT");
+    await invoiceActivity(tx, userId, contract, result.invoice);
+    return { id: result.invoice.id, duplicate: false, sample: false };
+  }, batchOptions);
 }
 
 // ------------------------------------------------------- signed agreement
@@ -309,29 +322,39 @@ export async function saveTerms(
 ): Promise<ContractActionResult> {
   if (application.demo) return { id: termsKey, duplicate: false, sample: true };
   const { userId } = await scope("billing:configure");
-  await prisma.$transaction([
-    prisma.setting.upsert({
+  const { organizationId } = await requireAuth();
+  await prisma.$transaction(async (tx) => {
+    await tx.setting.upsert({
       where: { key: termsKey },
       update: { value: terms },
       create: { key: termsKey, value: terms },
-    }),
-    prisma.auditLog.create({
+    });
+    await tx.auditLog.create({
       data: {
         userId,
         action: "contract.terms.update",
         entity: "setting",
         entityId: termsKey,
       },
-    }),
-  ]);
+    });
+    await logActivity(tx, {
+      actorId: userId,
+      organizationId,
+      action: "contract.terms.update",
+      recordId: termsKey,
+    });
+  });
   return { id: termsKey, duplicate: false, sample: false };
 }
 
-async function loadAgreement(id: string): Promise<Agreement> {
+async function loadAgreement(
+  id: string,
+): Promise<Agreement & { propertyId: string | null }> {
   if (application.demo) {
     const contract = sampleContract(id);
     return {
       contract,
+      propertyId: null,
       landlord: "ម្ចាស់ផ្ទះជួល",
       landlordPhone: null,
       house: null,
@@ -355,6 +378,7 @@ async function loadAgreement(id: string): Promise<Agreement> {
   );
   return {
     contract,
+    propertyId: contract.propertyId,
     landlord: property.ownerName ?? property.owner.name ?? property.name,
     landlordPhone: property.ownerPhone,
     address: fullAddress(property) || null,
@@ -379,10 +403,12 @@ export async function getAgreementHtml(id: string, locale: Locale) {
 
 export async function getAgreementPdf(id: string, locale: Locale) {
   const agreement = await loadAgreement(id);
-  return {
-    name: `${agreement.contract.reference}.pdf`,
-    bytes: await agreementPdf(agreement, locale),
-  };
+  const bytes = await agreementPdf(agreement, locale);
+  if (agreement.propertyId) {
+    const { logExport } = await import("../audit-logs/export.activity");
+    await logExport("contract.export", id, [agreement.propertyId]);
+  }
+  return { name: `${agreement.contract.reference}.pdf`, bytes };
 }
 
 export async function sendAgreement(

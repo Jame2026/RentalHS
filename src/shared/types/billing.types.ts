@@ -106,6 +106,7 @@ export type GenerationOutcome =
   | "failed";
 
 export type BillingResult = {
+  batchId?: string;
   period: string;
   total: number;
   counts: Record<GenerationOutcome, number>;

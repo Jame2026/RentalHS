@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type { SignUpInput } from "@/shared/schemas/user-admin.schema";
+import { logActivity } from "../audit-logs/activity.service";
 import { lockUser, throttle } from "../auth/security";
 import { issueToken } from "./user.actions";
 import { deliverLink } from "./user.mail";
@@ -46,6 +47,11 @@ export async function signUp(
           entity: "user",
           entityId: user.id,
         },
+      });
+      await logActivity(tx, {
+        actorId: user.id,
+        action: "user.create",
+        recordId: user.id,
       });
       return issueToken(tx, "invite", user.id);
     })

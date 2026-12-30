@@ -49,7 +49,13 @@ export async function saveNumbers(
   { userId, organizationId }: { userId: string; organizationId: string },
   changes: readonly DocumentNumberChange[],
 ) {
+  // Keep read and counter helpers independent of the server request context.
+  const { logActivity } = await import("../audit-logs/activity.service.ts");
   return db.$transaction(async (tx) => {
+    // Lock before reading so concurrently issued numbers aren't settings edits.
+    await tx.$queryRaw`SELECT kind FROM document_numbers
+      WHERE organization_id = ${organizationId} ORDER BY kind FOR UPDATE`;
+    const before = await loadNumbers(tx, organizationId);
     // Same order as the kinds, which is the order other work locks them in.
     for (const kind of documentKinds) {
       const change = changes.find((row) => row.kind === kind);
@@ -70,14 +76,14 @@ export async function saveNumbers(
       if (!count) throw new AppError("CONFLICT");
     }
     const numbers = await loadNumbers(tx, organizationId);
-    await tx.auditLog.create({
-      data: {
-        userId,
-        action: "document_numbers.update",
-        entity: "organization",
-        entityId: organizationId,
-        metadata: { numbers },
-      },
+    await logActivity(tx, {
+      actorId: userId,
+      action: "settings.document_numbers.update",
+      organizationId,
+      propertyId: null,
+      recordId: organizationId,
+      before: { numbers: before },
+      after: { numbers },
     });
     return numbers;
   });

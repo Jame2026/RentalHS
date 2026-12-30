@@ -1,3 +1,4 @@
+import { logActivity } from "../audit-logs/activity.service.ts";
 import type { PrismaClient, PropertyFile } from "@prisma/client";
 import { maxDocumentBytes } from "../../../shared/schemas/contract.schema.ts";
 import {
@@ -104,6 +105,23 @@ export async function addPropertyFile(
           uploadedById: actor.userId,
         },
       });
+      for (const old of replaced)
+        await logActivity(tx, {
+          actorId: actor.userId,
+          action: "property.file.remove",
+          propertyId: property.id,
+          organizationId: property.organizationId,
+          recordId: old.id,
+          before: { kind: old.kind },
+        });
+      await logActivity(tx, {
+        actorId: actor.userId,
+        action: "property.file.add",
+        propertyId: property.id,
+        organizationId: property.organizationId,
+        recordId: saved.id,
+        after: { kind: saved.kind },
+      });
       await audit(tx, actor, "property.file.add", id, {
         fileId: saved.id,
         kind: input.kind,
@@ -134,6 +152,14 @@ export async function removePropertyFile(
     if (!file) throw new AppError("NOT_FOUND");
     mayChange(actor, id, file.kind);
     await tx.propertyFile.delete({ where: { id: fileId } });
+    await logActivity(tx, {
+      actorId: actor.userId,
+      action: "property.file.remove",
+      propertyId: property.id,
+      organizationId: property.organizationId,
+      recordId: file.id,
+      before: { kind: file.kind },
+    });
     await audit(tx, actor, "property.file.remove", id, {
       fileId,
       kind: file.kind,

@@ -1,3 +1,4 @@
+import { logActivity } from "../audit-logs/activity.service";
 import type { PrismaClient } from "@prisma/client";
 import type { TenantProfileInput } from "../../../shared/schemas/tenant-profile.schema.ts";
 import type { TenantProfile } from "../../../shared/types/tenant-profile.types.ts";
@@ -5,11 +6,11 @@ import { maskId } from "../../../shared/utils/contract.ts";
 import { AppError } from "../../errors/app-error.ts";
 import { deleteFile } from "../../integrations/storage/private-files.ts";
 import {
-  audit,
   inScope,
   lockContract,
   type Db,
 } from "../contracts/contract.common.ts";
+import { personChanges } from "./person.activity";
 import { personColumns, storePhoto, toPerson } from "./person.repository.ts";
 
 export type ProfileActor = {
@@ -38,6 +39,7 @@ async function find(db: Db, actor: ProfileActor, roomId: string) {
   if (!contract || !tenant) throw new AppError("NOT_FOUND");
   return {
     contractId: contract.id,
+    propertyId: contract.room.floor.propertyId,
     tenant,
     identity: actor.identityPropertyIds.includes(
       contract.room.floor.propertyId,
@@ -83,18 +85,19 @@ export async function updateTenantProfile(
       const { contractId } = await find(tx, actor, roomId);
       await lockContract(tx, actor, contractId);
       // Read again now that nobody else can change the contract.
-      const { tenant, identity } = await find(tx, actor, roomId);
+      const { tenant, identity, propertyId } = await find(tx, actor, roomId);
       if (!identity && (input.birthDate || input.idNumber))
         throw new AppError("FORBIDDEN");
+      const data = personColumns({
+        ...input,
+        // Hidden from this user, so it stays as it is.
+        birthDate: identity
+          ? input.birthDate
+          : (tenant.birthDate?.toISOString().slice(0, 10) ?? ""),
+      });
       const { count } = await tx.tenant.updateMany({
         where: { id: tenant.id, updatedAt: new Date(input.version) },
-        data: personColumns({
-          ...input,
-          // Hidden from this user, so it stays as it is.
-          birthDate: identity
-            ? input.birthDate
-            : (tenant.birthDate?.toISOString().slice(0, 10) ?? ""),
-        }),
+        data,
       });
       if (!count) throw new AppError("CONFLICT");
       if (photo) stored = await storePhoto(photo);
@@ -105,20 +108,31 @@ export async function updateTenantProfile(
           data: stored ?? { photoKey: null, photoType: null },
         });
       }
-      if (identity && input.idNumber)
-        await tx.contractOccupant.updateMany({
-          where: { contractId, tenantId: tenant.id, movedOutOn: null },
-          data: { idNumber: input.idNumber },
+      const identityChange =
+        identity && input.idNumber
+          ? await tx.contractOccupant.updateMany({
+              where: {
+                contractId,
+                tenantId: tenant.id,
+                movedOutOn: null,
+                OR: [{ idNumber: null }, { idNumber: { not: input.idNumber } }],
+              },
+              data: { idNumber: input.idNumber },
+            })
+          : null;
+      const changes = personChanges(tenant, data, !!stored || !!replaced);
+      if (changes || identityChange?.count)
+        await logActivity(tx, {
+          actorId: actor.userId,
+          action: "tenant.update",
+          propertyId,
+          recordId: tenant.id,
+          before: changes?.before,
+          after: {
+            ...changes?.after,
+            ...(identityChange?.count ? { identity: true } : {}),
+          },
         });
-      // Which details changed, never the details themselves.
-      await audit(tx, actor.userId, "tenant.update", contractId, {
-        tenantId: tenant.id,
-        nameChanged: tenant.name !== input.name,
-        phoneChanged: (tenant.phone ?? "") !== input.phone,
-        emailChanged: (tenant.email ?? "") !== input.email,
-        idChanged: !!input.idNumber,
-        photoChanged: !!photo || input.removePhoto,
-      });
     });
   } catch (error) {
     // Nothing refers to the new file, so do not leave it behind.

@@ -4,10 +4,7 @@ import type {
   PropertyInput,
   PropertyUpdateInput,
 } from "../../../shared/schemas/property.schema.ts";
-import {
-  amenities,
-  laterFields,
-} from "../../../shared/schemas/property.schema.ts";
+import { amenities } from "../../../shared/schemas/property.schema.ts";
 import type { PropertyProfile } from "../../../shared/types/property.types.ts";
 import { asDate, loadRates, type Rate } from "../billing/billing.repository.ts";
 import type { Tx } from "../contracts/contract.common.ts";
@@ -139,31 +136,6 @@ export function toProfile(
   };
 }
 
-// The names of the fields that differ, for the activity log. No values, since
-// they include contacts and bank details.
-export function changedFields(before: PropertyProfile, input: Input) {
-  // An empty number and 0 are the same.
-  const same = (value: unknown) =>
-    JSON.stringify(
-      typeof value === "string" ? plain(value).replace(/^0$/, "") : value,
-    );
-  const differs = (a: unknown, b: unknown) => same(a) !== same(b);
-  const keys = <T extends object>(from: T, to: object) =>
-    (Object.keys(from) as (keyof T & string)[]).filter(
-      (key) =>
-        key !== "billing" &&
-        // Left out, the saved value was not touched.
-        !(laterFields.includes(key) && to[key as never] === undefined) &&
-        differs(from[key], to[key as never]),
-    );
-  return [
-    ...keys(before, input),
-    ...(before.billing && input.billing
-      ? keys(before.billing, input.billing)
-      : []),
-  ];
-}
-
 // A new price starts today and the old one stays for earlier months. The first
 // price also covers months from before it was entered.
 export async function saveRates(
@@ -172,6 +144,8 @@ export async function saveRates(
   billing: PropertyBilling,
   today: string,
 ) {
+  const before: Record<string, string | undefined> = {};
+  const after: Record<string, string> = {};
   const current = await loadRates(tx, [propertyId], asDate(today));
   for (const utility of ["electricity", "water"] as const) {
     const saved = current.get(propertyId + ":" + utility);
@@ -189,7 +163,7 @@ export async function saveRates(
     )
       continue;
     const effectiveFrom = asDate(saved ? today : "2000-01-01");
-    await tx.utilityRate.upsert({
+    const row = await tx.utilityRate.upsert({
       where: {
         propertyId_utility_effectiveFrom: {
           propertyId,
@@ -200,5 +174,12 @@ export async function saveRates(
       update: next,
       create: { propertyId, utility, effectiveFrom, ...next },
     });
+    before[utility + "Rate"] = saved?.unitPrice;
+    after[utility + "Rate"] = row.unitPrice.toString();
+    if (utility === "water") {
+      before.waterBasis = saved?.basis;
+      after.waterBasis = row.basis;
+    }
   }
+  return { before, after };
 }

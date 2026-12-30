@@ -10,6 +10,7 @@ import type {
   LedgerFilter,
   RecordPaymentInput,
 } from "../../../shared/schemas/tenant-ledger.schema.ts";
+import { logActivity } from "../audit-logs/activity.service.ts";
 import { nextNumber } from "../document-numbers/document-number.repository.ts";
 import {
   allocate,
@@ -471,7 +472,27 @@ export async function recordPaymentIn(
   await tx.receipt.create({
     data: { paymentId: payment.id, number: receiptNumber },
   });
-  await postPayment(tx, payment.id, actorId, contract.contractId);
+  const propertyId = await postPayment(tx, payment.id, actorId, contract.contractId);
+  if (propertyId)
+    await logActivity(tx, {
+      actorId,
+      action: "payment.create",
+      propertyId,
+      recordId: payment.id,
+      after: {
+        amount: payment.amount,
+        currency: payment.currency,
+        method: payment.method,
+        status: payment.status,
+        exchangeRate: payment.exchangeRate,
+      },
+      messageValues: {
+        paymentNumber: number,
+        receiptNumber,
+        currency: payment.currency,
+        amountMinor: amount,
+      },
+    });
   const appliedMinor = amount - advance;
   await tx.auditLog.create({
     data: {

@@ -25,12 +25,12 @@ type Props<T extends { id: string }> = {
   searchText: (row: T) => string;
   rowLabel: (row: T) => string;
   status?: StatusFilter<T>;
-  href: string; // without locale
+  href?: string; // without locale
   pageSize?: number;
 };
 
 // Compact card table with search, an optional status filter, pagination,
-// a per-row action menu and a link to the full page.
+// and links to the full page when available.
 export function DashboardTable<T extends { id: string }>({
   title,
   rows,
@@ -52,7 +52,7 @@ export function DashboardTable<T extends { id: string }>({
       searchText(row).toLowerCase().includes(needle),
   );
   const { items, ...pagination } = usePagination(matches, pageSize);
-  const target = `/${locale}${href}`;
+  const target = href && `/${locale}${href}`;
   return (
     <section className="panel min-w-0">
       <div className="flex flex-wrap items-center gap-2 p-4">
@@ -93,17 +93,17 @@ export function DashboardTable<T extends { id: string }>({
             ))}
           </select>
         )}
-        <Link href={target} className="btn btn-ghost btn-sm text-primary-text">
+        {target && <Link href={target} className="btn btn-ghost btn-sm text-primary-text">
           {t("viewAll")}
-        </Link>
+        </Link>}
       </div>
       {items.length ? (
         <DataTable
           className="table-sm text-sm"
-          columns={[
+          columns={target ? [
             ...columns,
             { key: "actions", label: t("actions"), align: "end" },
-          ]}
+          ] : columns}
         >
           {items.map((row) => (
             <tr key={row.id} className="hover:bg-base-200/60">
@@ -117,7 +117,7 @@ export function DashboardTable<T extends { id: string }>({
                   {column.render(row)}
                 </td>
               ))}
-              <td className="text-right">
+              {target && <td className="text-right">
                 <Dropdown
                   strategy="fixed"
                   label={t("rowActions", { name: rowLabel(row) })}
@@ -140,7 +140,7 @@ export function DashboardTable<T extends { id: string }>({
                     </Link>
                   )}
                 </Dropdown>
-              </td>
+              </td>}
             </tr>
           ))}
         </DataTable>

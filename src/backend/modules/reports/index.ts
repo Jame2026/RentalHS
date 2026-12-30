@@ -1,3 +1,4 @@
+import { logExport } from "../audit-logs/export.activity";
 import { systemName } from "@/shared/constants/brand";
 import { locales, type Locale } from "@/shared/constants/locales";
 import { mayOpenReport, reports } from "@/shared/constants/reports";
@@ -138,7 +139,7 @@ async function loadReport(request: Request, context: Context, all = false) {
     options,
     ...(await runReport(prisma, source, scope, params, all)),
   };
-  return { view, actor };
+  return { view, actor, propertyIds: scope.propertyIds };
 }
 
 const localeOf = (value: string | null): Locale =>
@@ -157,15 +158,17 @@ export const getReport = (request: Request, context: Context) =>
 
 export const getReportCsv = (request: Request, context: Context) =>
   handleRequest(async () => {
-    const { view } = await loadReport(request, context, true);
+    const { view, propertyIds } = await loadReport(request, context, true);
     const locale = localeOf(new URL(request.url).searchParams.get("locale"));
-    return new Response(reportCsv(view, locale), {
+    const response = new Response(reportCsv(view, locale), {
       headers: {
         ...headers,
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="${reportFileName(view)}"`,
       },
     });
+    await logExport("report.export", view.report.key, propertyIds);
+    return response;
   });
 
 export const printReport = (

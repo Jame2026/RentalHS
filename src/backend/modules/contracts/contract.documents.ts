@@ -8,7 +8,9 @@ import {
   saveFile,
 } from "../../integrations/storage/private-files.ts";
 import {
+  activityRoom,
   audit,
+  contractActivity,
   inScope,
   isUniqueViolation,
   lockContract,
@@ -65,7 +67,7 @@ export async function addDocument(
   let key: string | null = null;
   try {
     const result = await db.$transaction(async (tx) => {
-      await lockContract(tx, actor, id);
+      const contract = await lockContract(tx, actor, id);
       const first = await tx.contractDocument.findUnique({
         where: { id: requestKey },
         select: { contractId: true },
@@ -90,6 +92,12 @@ export async function addDocument(
           uploadedById: actor.userId,
         },
       });
+      await contractActivity(
+        tx,
+        actor.userId,
+        contract,
+        "contract.document.upload",
+      );
       await audit(tx, actor.userId, "contract.document.upload", id, {
         documentId: requestKey,
         sizeBytes: bytes.length,
@@ -117,9 +125,22 @@ export async function openDocument(
       contractId: id,
       contract: inScope(actor.propertyIds),
     },
+    include: {
+      contract: {
+        select: { id: true, number: true, room: { select: activityRoom } },
+      },
+    },
   });
   if (!document) throw new AppError("NOT_FOUND");
   const bytes = await readStoredFile(document.storageKey);
-  await audit(db, actor.userId, "contract.document.open", id, { documentId });
+  await db.$transaction(async (tx) => {
+    await contractActivity(
+      tx,
+      actor.userId,
+      document.contract,
+      "contract.document.open",
+    );
+    await audit(tx, actor.userId, "contract.document.open", id, { documentId });
+  });
   return { bytes, name: document.fileName, type: document.mimeType };
 }
