@@ -3,6 +3,7 @@ import Dashboard from "../dashboard/screen";
 import Rooms from "../rooms/screen";
 import Tenants from "../tenants/screen";
 import Invoices from "../invoices/screen";
+import Payments from "../payments/screen";
 import Properties from "../properties/screen";
 import Settings from "../settings/screen";
 import Contracts from "../contracts/screen";
@@ -37,6 +38,8 @@ export default async function Page({
       return <Tenants searchParams={searchParams} />;
     case "invoices":
       return <Invoices searchParams={searchParams} />;
+    case "payments":
+      return <Payments searchParams={searchParams} />;
     case "meter-readings":
       return <MeterReadings searchParams={searchParams} />;
     case "properties":

@@ -54,6 +54,13 @@ enum PaymentStatus {
   paid
   failed
   refunded
+  voided
+}
+
+enum PaymentUseType {
+  invoice
+  security_deposit
+  advance_payment
 }
 
 enum UtilityKind {
@@ -165,6 +172,7 @@ model User {
   requests          MaintenanceRequest[]
   approvedCharges   TenantCharge[]
   recordedPayments  Payment[]            @relation("PaymentRecorder")
+  voidedPayments    Payment[]            @relation("PaymentVoider")
   ledgerEntries     TenantLedgerEntry[]
   deposits          Deposit[]
   depositActions    DepositTransaction[]
@@ -736,6 +744,7 @@ model Contract {
   fees            ContractFee[]
   charges         TenantCharge[]
   ledger          TenantLedgerEntry[]
+  payments        Payment[]
   assetInspections AssetInspection[]
   notificationLogs NotificationLog[]
   createdAt       DateTime            @default(now()) @map("created_at")
@@ -938,6 +947,7 @@ model Deposit {
   createdById  String?              @map("created_by")
   createdBy    User?                @relation(fields: [createdById], references: [id])
   ledger       TenantLedgerEntry[]
+  allocations  PaymentAllocation[]
   transactions DepositTransaction[]
   createdAt    DateTime             @default(now()) @map("created_at")
 
@@ -1090,22 +1100,29 @@ model Payment {
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   tenantId       String               @map("tenant_id")
   tenant         Tenant               @relation(fields: [tenantId], references: [id])
+  contractId     String?              @map("contract_id")
+  contract       Contract?            @relation(fields: [contractId], references: [id], onDelete: Restrict)
   amount         Decimal              @db.Decimal(18, 2)
   currency       Currency             @default(USD)
   status         PaymentStatus        @default(pending)
-  reference      String?              @unique
+  reference      String?
   method         PaymentMethod        @default(cash)
   notes          String?
   // Client-generated key; a resubmitted form returns the first payment.
   requestKey     String?              @unique @map("request_key")
   recordedById   String?              @map("recorded_by_id")
   recordedBy     User?                @relation("PaymentRecorder", fields: [recordedById], references: [id])
+  voidReason     String?              @map("void_reason")
+  voidedById     String?              @map("voided_by_id")
+  voidedBy       User?                @relation("PaymentVoider", fields: [voidedById], references: [id], onDelete: Restrict)
+  voidedAt       DateTime?            @map("voided_at")
   paidAt         DateTime?            @map("paid_at")
   // Set together when the money came in the other currency. "amount" is its
   // value in the invoice currency at the invoice's own rate.
   receivedMinor    BigInt?            @map("received_minor")
   receivedCurrency Currency?          @map("received_currency")
   exchangeRate     Decimal?           @map("exchange_rate") @db.Decimal(20, 8)
+  methods        PaymentMethodLine[]
   allocations    PaymentAllocation[]
   receipt        Receipt?
   depositActions DepositTransaction[]
@@ -1114,20 +1131,49 @@ model Payment {
   updatedAt      DateTime             @default(now()) @updatedAt @map("updated_at")
 
   @@index([tenantId])
+  @@index([contractId])
+  @@index([reference])
+  @@index([paidAt])
+  @@index([status])
   @@unique([organizationId, number])
   @@map("payments")
 }
 
-model PaymentAllocation {
-  paymentId String   @map("payment_id")
-  payment   Payment  @relation(fields: [paymentId], references: [id])
-  invoiceId String   @map("invoice_id")
-  invoice   Invoice  @relation(fields: [invoiceId], references: [id])
-  amount    Decimal  @db.Decimal(18, 2)
-  createdAt DateTime @default(now()) @map("created_at")
+model PaymentMethodLine {
+  id          String        @id @default(cuid())
+  paymentId   String        @map("payment_id")
+  payment     Payment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  method      PaymentMethod
+  currency    Currency
+  amount      Decimal       @db.Decimal(18, 2)
+  amountUsd   Decimal       @map("amount_usd") @db.Decimal(18, 2)
+  referenceNo String?       @map("reference_no")
+  createdAt   DateTime      @default(now()) @map("created_at")
 
-  @@id([paymentId, invoiceId])
+  @@index([paymentId])
+  @@index([method, referenceNo])
+  @@map("payment_methods")
+}
+
+model PaymentAllocation {
+  id            String              @id @default(cuid())
+  paymentId     String              @map("payment_id")
+  payment       Payment             @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  useType       PaymentUseType      @default(invoice) @map("use_type")
+  invoiceId     String?             @map("invoice_id")
+  invoice       Invoice?            @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  depositId     String?             @map("deposit_id")
+  deposit       Deposit?            @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  appliedFromId String?             @map("applied_from_id")
+  appliedFrom   PaymentAllocation?  @relation("AdvanceApplication", fields: [appliedFromId], references: [id], onDelete: Restrict)
+  applications  PaymentAllocation[] @relation("AdvanceApplication")
+  amount        Decimal             @db.Decimal(18, 2)
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  @@index([paymentId])
   @@index([invoiceId])
+  @@index([depositId])
+  @@index([appliedFromId])
   @@map("payment_allocations")
 }
 

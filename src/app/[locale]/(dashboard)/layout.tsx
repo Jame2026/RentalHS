@@ -6,7 +6,6 @@ import { isActivityLogsRequest } from "@/frontend/lib/activity-access";
 import { refuseClosedReport } from "@/frontend/lib/report-access";
 import { DashboardLayout } from "@/frontend/components/layouts/DashboardLayout";
 import { SignOutButton } from "@/frontend/features/auth/SignOutButton";
-import { RecordPaymentButton } from "@/frontend/features/payments/components/RecordPaymentButton";
 import { SessionProvider } from "@/frontend/providers/SessionProvider";
 import { QueryProvider } from "@/frontend/providers/QueryProvider";
 
@@ -34,7 +33,6 @@ export default async function OwnerLayout({
           profile={profile}
           notifications={notifications}
           initialCollapsed={collapsed}
-          actions={<RecordPaymentButton />}
           logout={session && <SignOutButton variant="menu" />}
         >
           {children}

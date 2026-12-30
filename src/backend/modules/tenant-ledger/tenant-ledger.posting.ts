@@ -177,14 +177,18 @@ export async function postPayment(
     payment.amount.toFixed(currency === "USD" ? 2 : 0),
     currency,
   );
+  const invoiceAllocations = payment.allocations.filter(
+    (allocation) =>
+      allocation.useType === "invoice" && allocation.appliedFromId === null,
+  );
   let applied = 0n;
-  for (const allocation of payment.allocations)
+  for (const allocation of invoiceAllocations)
     applied += parseAmount(
       allocation.amount.toFixed(currency === "USD" ? 2 : 0),
       currency,
     );
   const contractId =
-    payment.allocations[0]?.invoice.contractId ??
+    payment.allocations.find((a) => a.invoice !== null)?.invoice?.contractId ??
     fallbackContractId ??
     (await latestContract(db, payment.tenantId));
   if (!contractId) return null;

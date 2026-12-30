@@ -48,29 +48,42 @@ export async function allocateAdvance(
   currency: Currency,
   totalMinor: bigint,
 ) {
-  const payments = await tx.$queryRaw<
-    { id: string; amount: string; used: string }[]
+  const advances = await tx.$queryRaw<
+    { id: string; payment_id: string; amount: string; used: string }[]
   >`
- SELECT p.id, p.amount::text AS amount,
-   COALESCE((SELECT SUM(a.amount) FROM payment_allocations a WHERE a.payment_id=p.id),0)::text AS used
- FROM payments p
- WHERE p.status='paid' AND p.currency=${currency}::"Currency"
-   AND p.tenant_id IN (SELECT tenant_id FROM contract_tenants WHERE contract_id=${contractId})
- ORDER BY p.paid_at NULLS LAST, p.id
- FOR UPDATE OF p`;
+ SELECT a.id, a.payment_id, a.amount::text AS amount,
+   COALESCE((
+     SELECT SUM(c.amount)
+     FROM payment_allocations c
+     JOIN invoices ci ON ci.id = c.invoice_id
+     WHERE c.applied_from_id = a.id AND ci.status <> 'voided'
+   ), 0)::text AS used
+ FROM payment_allocations a
+ JOIN payments p ON p.id = a.payment_id
+ WHERE a.use_type = 'advance_payment'
+   AND a.applied_from_id IS NULL
+   AND p.status = 'paid'
+   AND p.currency = ${currency}::"Currency"
+   AND p.tenant_id IN (SELECT tenant_id FROM contract_tenants WHERE contract_id = ${contractId})
+ ORDER BY p.paid_at NULLS LAST, a.created_at, a.id
+ FOR UPDATE OF a, p`;
   let remaining = totalMinor;
   let applied = 0n;
-  for (const payment of payments) {
+  for (const advance of advances) {
     if (remaining <= 0n) break;
     const free =
-      toMinor(payment.amount, currency) - toMinor(payment.used, currency);
+      toMinor(advance.amount, currency) - toMinor(advance.used, currency);
     if (free <= 0n) continue;
     const amount = free < remaining ? free : remaining;
     const part = fromMinor(amount, currency);
-    await tx.paymentAllocation.upsert({
-      where: { paymentId_invoiceId: { paymentId: payment.id, invoiceId } },
-      update: { amount: { increment: part } },
-      create: { paymentId: payment.id, invoiceId, amount: part },
+    await tx.paymentAllocation.create({
+      data: {
+        paymentId: advance.payment_id,
+        useType: "invoice",
+        invoiceId,
+        appliedFromId: advance.id,
+        amount: part,
+      },
     });
     remaining -= amount;
     applied += amount;

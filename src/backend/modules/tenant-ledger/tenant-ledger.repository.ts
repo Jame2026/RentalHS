@@ -458,6 +458,7 @@ export async function recordPaymentIn(
     await tx.paymentAllocation.create({
       data: {
         paymentId: payment.id,
+        useType: "invoice",
         invoiceId: part.id,
         amount: decimalString(part.amountMinor, input.currency),
       },
@@ -468,6 +469,15 @@ export async function recordPaymentIn(
         where: { id: part.id },
         data: { status: "paid" },
       });
+  }
+  if (advance > 0n) {
+    await tx.paymentAllocation.create({
+      data: {
+        paymentId: payment.id,
+        useType: "advance_payment",
+        amount: decimalString(advance, input.currency),
+      },
+    });
   }
   await tx.receipt.create({
     data: { paymentId: payment.id, number: receiptNumber },

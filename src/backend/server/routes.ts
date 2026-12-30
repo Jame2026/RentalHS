@@ -138,6 +138,15 @@ import {
 import { generateInvoice } from "../modules/invoices";
 import { getInvoicePdf } from "../modules/invoices/invoice.pdf";
 import {
+  checkPaymentReference,
+  createPayment,
+  getPaymentById,
+  getPaymentDeskContext,
+  getPayments,
+  getPaymentTenants,
+  postVoidPayment,
+} from "../modules/payments";
+import {
   getInvoice,
   getInvoices,
   postInvoicePayment,
@@ -396,7 +405,24 @@ export function createApiRouter(): Router {
       return getInvoicePdf(id.slice(0, 64));
     }),
   );
-  router.post("/v1/payments", adapt(postPayment));
+  router.get("/v1/payments", adapt(getPayments));
+  router.get("/v1/payments/desk-context", adapt(getPaymentDeskContext));
+  router.get("/v1/payments/tenants", adapt(getPaymentTenants));
+  router.get("/v1/payments/check-reference", adapt(checkPaymentReference));
+  router.post("/v1/payments/record", adapt(createPayment));
+  router.get("/v1/payments/:id", adapt(getPaymentById));
+  router.post("/v1/payments/:id/void", adapt(postVoidPayment));
+  router.post(
+    "/v1/payments",
+    adapt(async (request) => {
+      const clone = request.clone();
+      const body = await clone.json().catch(() => null);
+      if (body && typeof body === "object" && "methods" in body) {
+        return createPayment(request);
+      }
+      return postPayment(request);
+    }),
+  );
 
   // v1: Properties
   router.get("/property-forms", adapt(getForms));

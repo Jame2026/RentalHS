@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 const tones = {
   error: "alert-error",
   success: "alert-success",
+  warning: "alert-warning",
   info: "alert-info",
 } as const;
 

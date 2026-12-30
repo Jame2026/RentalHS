@@ -393,7 +393,13 @@ export async function queuePaymentReceivedNotification(
             telegramChatId: true,
           },
         },
+        contract: {
+          select: {
+            room: { select: { propertyId: true } },
+          },
+        },
         allocations: {
+          where: { invoiceId: { not: null } },
           take: 1,
           select: {
             invoice: {
@@ -414,7 +420,9 @@ export async function queuePaymentReceivedNotification(
     if (!payment || payment.status !== "paid") return;
     const alloc = payment.allocations[0]?.invoice;
     const propertyId =
-      alloc?.contract.room.propertyId ?? payment.tenant.propertyId;
+      alloc?.contract.room.propertyId ??
+      payment.contract?.room.propertyId ??
+      payment.tenant.propertyId;
     if (!propertyId) return;
 
     const minor = minorOfDecimal(payment.amount, payment.currency);
