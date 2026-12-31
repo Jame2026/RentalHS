@@ -610,7 +610,12 @@ export async function listPaymentTenants(
   propertyIds: readonly string[],
   search?: string,
   today = localDate(),
-  options?: { offset?: number; limit?: number },
+  options?: {
+    offset?: number;
+    limit?: number;
+    // Deposits are offered only in these properties.
+    depositPropertyIds?: readonly string[];
+  },
 ): Promise<PaymentTenantOption[]> {
   const text = search?.trim();
   const contracts = await db.contract.findMany({
@@ -745,7 +750,10 @@ export async function listPaymentTenants(
     let hasOverdue = false;
 
     // Default order: unpaid security deposits first
-    for (const deposit of contract.deposits) {
+    const takesDeposits =
+      options?.depositPropertyIds?.includes(contract.room.floor.propertyId) ??
+      true;
+    for (const deposit of takesDeposits ? contract.deposits : []) {
       const targetCents =
         deposit.currency === "USD"
           ? decimalToUsdCents(deposit.amount)

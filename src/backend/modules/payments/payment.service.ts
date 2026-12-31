@@ -47,6 +47,8 @@ export type PaymentActor = {
   userId: string;
   propertyIds: readonly string[];
   voidPropertyIds: readonly string[];
+  // Where the actor may also take money into a security deposit.
+  depositPropertyIds: readonly string[];
   organizationIds: readonly string[];
 };
 
@@ -339,6 +341,12 @@ export async function recordPayment(
           throw new PaymentError("NOT_FOUND", "One or more invoices were not found");
         }
       }
+      if (depositAllocIds.length && !actor.depositPropertyIds.length) {
+        throw new PaymentError(
+          "FORBIDDEN",
+          "You cannot record security deposit payments",
+        );
+      }
       if (depositAllocIds.length) {
         const lockedDep = await tx.$queryRaw<{ id: string }[]>`
           SELECT d.id
@@ -347,7 +355,7 @@ export async function recordPayment(
           JOIN rooms r ON r.id = c.room_id
           JOIN floors f ON f.id = r.floor_id
           WHERE d.id = ANY(${depositAllocIds}::text[])
-            AND f.property_id = ANY(${[...actor.propertyIds]}::text[])
+            AND f.property_id = ANY(${[...actor.depositPropertyIds]}::text[])
           ORDER BY d.id
           FOR UPDATE OF d
         `;

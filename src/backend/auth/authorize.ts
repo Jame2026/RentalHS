@@ -17,6 +17,13 @@ export function permittedProperties(actor: Principal, permission: Permission) {
     .sort((a, b) => a.localeCompare(b));
 }
 
+// Deposits, move-in money and price changes. Staff may take rent
+// (payments:record) but do not manage contracts, so they are left out.
+export const contractMoneyProperties = (actor: Principal) =>
+  permittedProperties(actor, "payments:record").filter((propertyId) =>
+    authorize(actor, "contracts:manage", propertyId),
+  );
+
 // An organization's owner can add its first property, before any membership
 // exists. After that the owner role on a property grants the same.
 export const mayCreateProperty = (actor: Principal) =>

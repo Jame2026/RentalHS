@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ApiReadError, readApi } from "@/frontend/lib/server-api";
 import { Alert } from "@/frontend/components/ui/Alert";
+import { MarkContactedButton } from "@/frontend/features/listings/MarkContactedButton";
 import { formatDayMonthYear } from "@/shared/utils/date";
 import { localName } from "@/shared/utils/localized";
 import { telegramLink } from "@/shared/utils/telegram";
@@ -38,6 +39,7 @@ export default async function Page() {
                 <th>{t("inqMessage")}</th>
                 <th>{t("inqMoveIn")}</th>
                 <th>{t("inqSent")}</th>
+                <th>{t("inqFollowUp")}</th>
               </tr>
             </thead>
             <tbody>
@@ -86,6 +88,19 @@ export default async function Page() {
                     </td>
                     <td className="whitespace-nowrap">
                       {formatDayMonthYear(row.createdAt)}
+                    </td>
+                    <td>
+                      {row.status === "new" ? (
+                        <MarkContactedButton id={row.id} />
+                      ) : (
+                        <span className="badge badge-outline">
+                          {t(
+                            row.status === "closed"
+                              ? "inqClosed"
+                              : "inqContacted",
+                          )}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 );

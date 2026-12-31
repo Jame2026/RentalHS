@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+- **Cleanup:** the listing module is split into controller, service and repository, inquiry text moved to message files, and an inquiry over 16 KB with a declared length now returns 413.
+
+- **Security:** staff keep collecting rent but can no longer take deposit or move-in money or change prices at registration. Request bodies are capped (64 KB on public and sign-in routes, 16 MB elsewhere) and inquiries are also limited per room.
+
+- **Security:** recording, settling and reversing deposits now also needs `contracts:manage`, so staff can no longer do it. Public inquiries are rate limited and capped at 16 KB.
+
+- **Inquiry alerts:** the top bar bell lists new inquiries for the user's properties, and the Inquiries page can mark one as contacted.
+
 - **Inquiries:** a dashboard page lists listing inquiries with property, room and visitor contacts, limited to the user's own properties.
 
 - **Listing contact:** the Telegram button names the room in a draft message, and inquiries accept the visitor's optional Telegram. Needs migration `20261231000800_inquiry_telegram`.

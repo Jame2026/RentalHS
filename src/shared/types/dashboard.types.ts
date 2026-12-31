@@ -64,7 +64,7 @@ export type MaintenanceRow = {
 };
 export type NotificationItem = {
   id: string;
-  kind: "overdue" | "payment" | "contract";
+  kind: "overdue" | "payment" | "contract" | "inquiry";
   unit: string;
   time: string;
   unread: boolean;

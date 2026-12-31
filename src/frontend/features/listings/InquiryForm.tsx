@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 
 type Props = {
   roomId: string;
-  locale: string;
 };
 
-export function InquiryForm({ roomId, locale }: Props) {
-  const km = locale === "km";
+export function InquiryForm({ roomId }: Props) {
+  const t = useTranslations();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [telegram, setTelegram] = useState("");
@@ -39,11 +39,15 @@ export function InquiryForm({ roomId, locale }: Props) {
           }),
         },
       );
+      if (response.status === 429) {
+        setError(
+          t("inqFormTooMany"),
+        );
+        return;
+      }
       if (!response.ok) {
         setError(
-          km
-            ? "មិនអាចផ្ញើសំណើបានទេ។ សូមពិនិត្យឈ្មោះ លេខទូរស័ព្ទ និង Telegram។"
-            : "Could not send inquiry. Please check your name, phone number and Telegram.",
+          t("inqFormFailed"),
         );
         return;
       }
@@ -55,9 +59,7 @@ export function InquiryForm({ roomId, locale }: Props) {
       setMessage("");
     } catch {
       setError(
-        km
-          ? "មានបញ្ហាក្នុងការតភ្ជាប់។ សូមព្យាយាមម្តងទៀត។"
-          : "Connection error. Please try again.",
+        t("inqFormConnection"),
       );
     } finally {
       setSubmitting(false);
@@ -68,19 +70,17 @@ export function InquiryForm({ roomId, locale }: Props) {
     return (
       <div className="rounded-xl border border-success/40 bg-success/10 p-5 text-sm">
         <p className="font-semibold">
-          {km ? "បានផ្ញើសំណើរួចរាល់" : "Inquiry sent"}
+          {t("inqFormSentTitle")}
         </p>
         <p className="mt-1 text-secondary-text">
-          {km
-            ? "ម្ចាស់ផ្ទះ ឬអ្នកគ្រប់គ្រងនឹងទាក់ទងទៅអ្នកតាមលេខទូរស័ព្ទឆាប់ៗនេះ។"
-            : "The owner or manager will contact you using your phone number soon."}
+          {t("inqFormSentBody")}
         </p>
         <button
           type="button"
           className="btn btn-sm btn-ghost mt-3"
           onClick={() => setSent(false)}
         >
-          {km ? "ផ្ញើសំណើមួយទៀត" : "Send another inquiry"}
+          {t("inqFormAnother")}
         </button>
       </div>
     );
@@ -88,18 +88,18 @@ export function InquiryForm({ roomId, locale }: Props) {
 
   return (
     <form onSubmit={onSubmit} className="grid gap-3">
-      <FormField label={km ? "ឈ្មោះរបស់អ្នក" : "Your name"}>
+      <FormField label={t("inqFormName")}>
         {({ id }) => (
           <Input
             id={id}
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={km ? "ឧ. សុខ ដារ៉ា" : "e.g. Sok Dara"}
+            placeholder={t("inqFormNamePlaceholder")}
           />
         )}
       </FormField>
-      <FormField label={km ? "លេខទូរស័ព្ទ" : "Phone"}>
+      <FormField label={t("inqFormPhone")}>
         {({ id }) => (
           <Input
             id={id}
@@ -111,20 +111,20 @@ export function InquiryForm({ roomId, locale }: Props) {
           />
         )}
       </FormField>
-      <FormField label={km ? "Telegram (ជម្រើស)" : "Telegram (optional)"}>
+      <FormField label={t("inqFormTelegram")}>
         {({ id }) => (
           <Input
             id={id}
             maxLength={64}
             value={telegram}
             onChange={(e) => setTelegram(e.target.value)}
-            placeholder={km ? "@username ឬ ID" : "@username or ID"}
+            placeholder={t("inqFormTelegramPlaceholder")}
           />
         )}
       </FormField>
       <FormField
         label={
-          km ? "ថ្ងៃចូលនៅដែលចង់បាន (ជម្រើស)" : "Preferred move-in (optional)"
+          t("inqFormMoveIn")
         }
       >
         {({ id }) => (
@@ -136,7 +136,7 @@ export function InquiryForm({ roomId, locale }: Props) {
           />
         )}
       </FormField>
-      <FormField label={km ? "សារ (ជម្រើស)" : "Message (optional)"}>
+      <FormField label={t("inqFormMessage")}>
         {({ id }) => (
           <textarea
             id={id}
@@ -145,9 +145,7 @@ export function InquiryForm({ roomId, locale }: Props) {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder={
-              km
-                ? "សួរព័ត៌មានបន្ថែម ឬកំណត់ម៉ោងមើលបន្ទប់..."
-                : "Ask a question or request a viewing time..."
+              t("inqFormMessagePlaceholder")
             }
           />
         )}
@@ -159,12 +157,8 @@ export function InquiryForm({ roomId, locale }: Props) {
       )}
       <button type="submit" className="btn btn-primary" disabled={submitting}>
         {submitting
-          ? km
-            ? "កំពុងផ្ញើ..."
-            : "Sending..."
-          : km
-            ? "ស្នើសុំជួល / មើលបន្ទប់"
-            : "Request to rent / viewing"}
+          ? t("inqFormSending")
+          : t("inqFormSubmit")}
       </button>
     </form>
   );

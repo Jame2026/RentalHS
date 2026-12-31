@@ -4,7 +4,10 @@ import {
   recordPaymentSchema,
   voidPaymentSchema,
 } from "@/shared/schemas/payment.schema";
-import { permittedProperties } from "../../auth/authorize";
+import {
+  contractMoneyProperties,
+  permittedProperties,
+} from "../../auth/authorize";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
@@ -45,6 +48,7 @@ async function loadActor(): Promise<PaymentActor> {
     userId: principal.userId,
     propertyIds: recordProps.length ? recordProps : propertyIds,
     voidPropertyIds: voidProps,
+    depositPropertyIds: contractMoneyProperties(principal),
     organizationIds,
   };
 }
@@ -180,6 +184,7 @@ export function getPaymentDeskContext(request: Request) {
       listPaymentTenants(prisma, recordProps, undefined, undefined, {
         offset: 0,
         limit: 30,
+        depositPropertyIds: actor.depositPropertyIds,
       }),
     ]);
 
@@ -206,7 +211,13 @@ export function getPaymentTenants(request: Request) {
     const limitRaw = params.get("limit");
     const offset = offsetRaw !== null ? Number(offsetRaw) : undefined;
     const limit = limitRaw !== null ? Number(limitRaw) : undefined;
-    const allTenants = await listPaymentTenants(prisma, actor.propertyIds, q);
+    const allTenants = await listPaymentTenants(
+      prisma,
+      actor.propertyIds,
+      q,
+      undefined,
+      { depositPropertyIds: actor.depositPropertyIds },
+    );
     const start =
       offset !== undefined && Number.isFinite(offset) ? Math.max(0, offset) : 0;
     const take =

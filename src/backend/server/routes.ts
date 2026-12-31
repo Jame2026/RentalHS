@@ -39,6 +39,7 @@ import {
   getPublicListing,
   getPublicListingPhoto,
   getPublicListings,
+  patchListingInquiry,
   patchRoomListing,
   postPublicListingInquiry,
 } from "../modules/listings/listing.controller";
@@ -579,6 +580,7 @@ export function createApiRouter(): Router {
   router.get("/v1/rooms/:id/photos/:name", adapt(getRoomPhoto));
   router.patch("/v1/rooms/:id/listing", adapt(patchRoomListing));
   router.get("/v1/listings/inquiries", adapt(getListingInquiries));
+  router.patch("/v1/listings/inquiries/:id", adapt(patchListingInquiry));
   router.get("/v1/public/listings", adapt(getPublicListings));
   router.get("/v1/public/listings/:roomId", adapt(getPublicListing));
   router.get(

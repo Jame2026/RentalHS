@@ -11,6 +11,7 @@ import { getBillingPage } from "../modules/billing";
 import { getMeterReadingsPage } from "../modules/meters/meter.service";
 import { getDashboardData, getOwnerRentals } from "../modules/dashboard";
 import { getInventoryOptions, getInventoryView } from "../modules/inventory";
+import { getInquiryNotifications } from "../modules/listings/listing.service";
 import { getProperties, getPropertyExportRecords } from "../modules/properties";
 import { getRoomFormOptions } from "../modules/rooms";
 import {
@@ -59,8 +60,15 @@ export function registerViewRoutes(router: Router) {
           : demo
             ? demoProfile
             : null;
+        // Every page loads this, so a failing bell must not take them down.
+        const notifications = session?.user?.id
+          ? await getInquiryNotifications().catch((error: unknown) => {
+              console.error("Inquiry notifications failed", error);
+              return [];
+            })
+          : getNotifications(demo);
         return Response.json(
-          { demo, session, profile, notifications: getNotifications(demo) },
+          { demo, session, profile, notifications },
           { headers },
         );
       }),

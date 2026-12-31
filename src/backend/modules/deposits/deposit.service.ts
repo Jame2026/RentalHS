@@ -10,7 +10,7 @@ import type {
   DepositDetail,
   DepositList,
 } from "@/shared/types/deposit.types";
-import { permittedProperties } from "../../auth/authorize";
+import { contractMoneyProperties } from "../../auth/authorize";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
@@ -32,9 +32,15 @@ import {
   sampleSummary,
 } from "./deposit.sample";
 
-// Viewing needs invoices:read; recording, settling and reversing need
-// payments:record. Owners and managers hold both, staff neither.
-const manageScope = () => requireBillingScope("payments:record");
+// Viewing needs invoices:read. Recording, settling and reversing need both
+// payments:record and contracts:manage, so staff who take payments cannot move
+// deposit money. Owners and managers hold both.
+async function manageScope() {
+  const actor = await requireAuth();
+  const propertyIds = contractMoneyProperties(actor);
+  if (!propertyIds.length) throw new AppError("FORBIDDEN");
+  return { userId: actor.userId, propertyIds };
+}
 
 // Demo mode answers like the real service but saves nothing.
 const demoResult = (depositId: string): DepositActionResult => ({
@@ -64,7 +70,7 @@ export async function getDeposits(query: DepositQuery): Promise<DepositList> {
     ...list,
     ...paging,
     summary,
-    canManage: permittedProperties(actor, "payments:record").length > 0,
+    canManage: contractMoneyProperties(actor).length > 0,
     sample: false,
   };
 }
@@ -81,7 +87,7 @@ export async function getDeposit(id: string): Promise<DepositDetail> {
   const actor = await requireAuth();
   return {
     ...deposit,
-    canManage: permittedProperties(actor, "payments:record").length > 0,
+    canManage: contractMoneyProperties(actor).length > 0,
     sample: false,
   };
 }

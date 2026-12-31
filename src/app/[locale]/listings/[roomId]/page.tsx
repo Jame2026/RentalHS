@@ -454,7 +454,7 @@ export default async function PublicListingDetailPage({ params }: Props) {
                   ? "ផ្ញើព័ត៌មានទំនាក់ទំនងរបស់អ្នក ដើម្បីឱ្យម្ចាស់ផ្ទះទាក់ទងមក។"
                   : "Leave your contact details and the owner will reach out."}
               </p>
-              <InquiryForm roomId={listing.id} locale={locale} />
+              <InquiryForm roomId={listing.id} />
             </section>
           </aside>
         </div>

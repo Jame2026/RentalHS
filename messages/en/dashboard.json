@@ -92,5 +92,6 @@
   "issueDoor": "Door lock jammed",
   "noticeOverdue": "{unit}: invoice overdue",
   "noticePayment": "{unit}: payment received",
-  "noticeContract": "{unit}: contract ends soon"
+  "noticeContract": "{unit}: contract ends soon",
+  "noticeInquiry": "{unit}: new inquiry"
 }

@@ -7,7 +7,10 @@ import {
   tenantRegistrationSchema,
 } from "@/shared/schemas/tenant-registration.schema";
 import type { RegistrationRoom } from "@/shared/types/tenant-registration.types";
-import { permittedProperties } from "../../auth/authorize";
+import {
+  contractMoneyProperties,
+  permittedProperties,
+} from "../../auth/authorize";
 import { application } from "../../config/application";
 import { prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
@@ -38,7 +41,7 @@ export function postRegistration(request: Request) {
       {
         userId: actor.userId,
         propertyIds,
-        moneyPropertyIds: permittedProperties(actor, "payments:record"),
+        moneyPropertyIds: contractMoneyProperties(actor),
       },
       result.data,
       undefined,
@@ -66,7 +69,7 @@ export async function getRegistrationRooms(): Promise<RegistrationRoom[]> {
       canRecordMoney: true,
     }));
   const actor = await requireAuth();
-  const money = permittedProperties(actor, "payments:record");
+  const money = contractMoneyProperties(actor);
   await startDueRenewals(prisma);
   const rooms = await vacantRooms(
     prisma,

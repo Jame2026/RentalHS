@@ -9,6 +9,7 @@ export const sections = [
   "tenant-ledger",
   "properties",
   "rooms",
+  "listings",
   "tenants",
   "contracts",
   "assignments",

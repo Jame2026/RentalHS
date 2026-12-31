@@ -17,6 +17,7 @@ Owner, manager and staff apply per property through memberships. Owners hold eve
 ## Controls to implement
 
 - Use expiring sessions and single-use recovery tokens. Invalidate sessions after account disabling. Rate-limit sign-in and recovery. Use secure, HTTP-only cookies and check request origin on state changes.
+- Staff hold payments:record to collect rent. Security deposits, move-in money and price changes also need contracts:manage, so staff cannot do them.
 - Moving a tenant in or transferring them needs contracts:manage and payments:record in that property, checked on the server. Staff see Room Assignments without deposits or buttons.
 - Each report lists the roles that may open it. A user sees only the properties where they hold one of those roles. The server checks this for the page, data, CSV and print.
 - The three room reports are open to staff, as the owner asked. There, and only there, staff see total rent, current rent and the old and new rent of a transfer.

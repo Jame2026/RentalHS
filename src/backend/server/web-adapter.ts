@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 import type { Request as ExpressRequest, RequestHandler } from "express";
 import { NextRequest } from "next/server";
 import { requestContext, setClientAddress } from "./request-context";
+import { bodyLimit, limitBody } from "./body-limit";
 
 type RouteParams = Record<string, string>;
 type WebHandler<P extends RouteParams> = (
@@ -9,7 +10,7 @@ type WebHandler<P extends RouteParams> = (
   context: { params: Promise<P> },
 ) => Promise<Response> | Response;
 
-function toWebRequest(req: ExpressRequest): Request {
+function toWebRequest(req: ExpressRequest, limit: number): Request {
   const protocol = req.protocol || "http";
   const host = req.get("host") ?? "127.0.0.1:5000";
   const url = new URL(req.originalUrl || req.url, `${protocol}://${host}`);
@@ -28,7 +29,10 @@ function toWebRequest(req: ExpressRequest): Request {
     headers,
     ...(hasBody
       ? {
-          body: Readable.toWeb(req) as ReadableStream<Uint8Array>,
+          body: limitBody(
+            Readable.toWeb(req) as ReadableStream<Uint8Array>,
+            limit,
+          ),
           duplex: "half" as const,
         }
       : {}),
@@ -41,7 +45,14 @@ export function adapt<P extends RouteParams>(
 ): RequestHandler {
   return async (req, res, next) => {
     try {
-      const webReq = toWebRequest(req);
+      const path = req.originalUrl.split("?")[0];
+      // One limit, from the path Express routed on.
+      const limit = bodyLimit(path);
+      if (Number(req.headers["content-length"]) > limit) {
+        res.status(413).json({ error: "INVALID_INPUT" });
+        return;
+      }
+      const webReq = toWebRequest(req, limit);
       setClientAddress(webReq, req.ip);
       const params: RouteParams = {};
       for (const [key, value] of Object.entries(req.params)) {

@@ -38,6 +38,7 @@ const noticeKeys = {
   overdue: "noticeOverdue",
   payment: "noticePayment",
   contract: "noticeContract",
+  inquiry: "noticeInquiry",
 } as const;
 
 function initials(text: string) {
@@ -77,6 +78,7 @@ function SearchForm({ className = "" }: { className?: string }) {
 
 function Notifications({ items }: { items: NotificationItem[] }) {
   const t = useTranslations();
+  const locale = useLocale();
   const unread = items.filter((item) => item.unread).length;
   return (
     <Dropdown
@@ -110,7 +112,13 @@ function Notifications({ items }: { items: NotificationItem[] }) {
                 }`}
               />
               <span className="grid">
-                <span>{t(noticeKeys[item.kind], { unit: item.unit })}</span>
+                {item.kind === "inquiry" ? (
+                  <Link className="link" href={`/${locale}/inquiries`}>
+                    {t(noticeKeys[item.kind], { unit: item.unit })}
+                  </Link>
+                ) : (
+                  <span>{t(noticeKeys[item.kind], { unit: item.unit })}</span>
+                )}
                 <span className="text-xs text-secondary-text">
                   {formatDayMonthYear(item.time)}
                 </span>

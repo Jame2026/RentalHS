@@ -5,6 +5,10 @@ import { parseTelegram } from "../utils/telegram.ts";
 export const listingInquiryStatuses = ["new", "contacted", "closed"] as const;
 export type ListingInquiryStatus = (typeof listingInquiryStatuses)[number];
 
+export const updateListingInquirySchema = z.strictObject({
+  status: z.enum(listingInquiryStatuses),
+});
+
 // One row of the dashboard's inquiry list, as sent by the API.
 export type ListingInquiryRow = {
   id: string;
