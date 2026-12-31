@@ -3,7 +3,7 @@ import type {
   ListingInquiryStatus,
   PublicListingsQuery,
 } from "../../../shared/schemas/listing.schema.ts";
-import { prisma } from "../../database/prisma.ts";
+import { ownerPrisma, prisma } from "../../database/prisma.ts";
 
 const publicRoomSelect = {
   id: true,
@@ -93,7 +93,7 @@ export function findPublicRooms(
         }
       : {}),
   };
-  return prisma.room.findMany({
+  return ownerPrisma.room.findMany({
     where,
     select: publicRoomSelect,
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
@@ -102,7 +102,7 @@ export function findPublicRooms(
 }
 
 export const findPublicRoom = (id: string, available: Prisma.RoomWhereInput) =>
-  prisma.room.findFirst({
+  ownerPrisma.room.findFirst({
     where: { id, ...available },
     select: publicRoomSelect,
   });
@@ -112,7 +112,7 @@ export const findRoomWithPhoto = (
   url: string,
   available: Prisma.RoomWhereInput,
 ) =>
-  prisma.room.findFirst({
+  ownerPrisma.room.findFirst({
     where: {
       id,
       ...available,
@@ -122,13 +122,15 @@ export const findRoomWithPhoto = (
   });
 
 export const findInquiryRoom = (id: string, available: Prisma.RoomWhereInput) =>
-  prisma.room.findFirst({
+  ownerPrisma.room.findFirst({
     where: { id, ...available },
     select: { id: true, floor: { select: { propertyId: true } } },
   });
 
-export const insertInquiry = (data: Prisma.ListingInquiryUncheckedCreateInput) =>
-  prisma.listingInquiry.create({
+export const insertInquiry = (
+  data: Prisma.ListingInquiryUncheckedCreateInput,
+) =>
+  ownerPrisma.listingInquiry.create({
     data,
     select: { id: true, status: true, createdAt: true },
   });

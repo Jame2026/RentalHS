@@ -7,8 +7,8 @@ const state = vi.hoisted(() => ({
   created: 0,
 }));
 
-vi.mock("../../database/prisma", () => ({
-  prisma: {
+vi.mock("../../database/prisma", () => {
+  const prisma = {
     room: {
       findFirst: async () =>
         state.roomExists ? { id: "r", floor: { propertyId: "p" } } : null,
@@ -19,8 +19,9 @@ vi.mock("../../database/prisma", () => ({
         return { id: "i", status: "new", createdAt: new Date() };
       },
     },
-  },
-}));
+  };
+  return { prisma, ownerPrisma: prisma };
+});
 vi.mock("../auth/security", () => ({
   throttle: async (action: string) => {
     state.counted.push(action);

@@ -1,13 +1,13 @@
 import { app } from "./app";
-import { prisma } from "../database/prisma";
+import { ownerPrisma } from "../database/prisma";
 import { startNotificationWorker } from "../modules/notifications/notification.queue";
 import { startDailyNotificationScheduler } from "../modules/notifications/notification.scheduler";
 
 const host = process.env.API_HOST ?? "127.0.0.1";
 const port = Number(process.env.API_PORT ?? 5000);
 
-const stopWorker = startNotificationWorker(prisma);
-const stopScheduler = startDailyNotificationScheduler(prisma);
+const stopWorker = startNotificationWorker(ownerPrisma);
+const stopScheduler = startDailyNotificationScheduler(ownerPrisma);
 
 const server = app.listen(port, host, () => {
   console.log(`[api] Express server listening on http://${host}:${port}`);

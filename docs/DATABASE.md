@@ -61,7 +61,7 @@ Admin Type comes from the roles table: Super Admin from `user_roles`, and the ot
 
 The [RLS migration](../prisma/migrations/20261222000200_row_level_security/migration.sql) enables policies on properties, memberships, property files, floors, rooms, utility rates, meters, expenses, ledger entries, inventory items, asset items, tenants, contracts, invoices, deposits and payments. A login that does not own the tables sees and writes only rows for properties the user owns, belongs to, or reaches as super_admin. The user comes from `set_config('rhms.user_id', <users.id>, true)` in the same transaction. Without it, such a login sees no rows.
 
-RLS is enabled but not forced. The table owner, which runs migrations and currently the application, still sees every row. Phase 2 moves the application to a non-owner login and sets `rhms.user_id` per request. Child tables such as invoice items, payment allocations, receipts and meter readings still rely on application checks.
+RLS is enabled but not forced, so the table owner still sees every row. The [gap migration](../prisma/migrations/20261231000900_row_security_gaps/migration.sql) extends the policies. When `DATABASE_APP_URL` is set, signed-in requests use that login (role `rhms_app`, created by [app-role.sql](../prisma/sql/app-role.sql)) and set `rhms.user_id` from the verified session. Public pages, sign-in, recovery and background jobs keep the owner login. Without `DATABASE_APP_URL` everything runs as the owner. See [Setup](setup.md#restricted-database-login). Set `RHMS_TEST_APP_ROLE=1` to run the database tests with the app under test on `rhms_app`.
 
 ## Balances
 

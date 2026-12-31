@@ -32,7 +32,7 @@ export async function withTestDatabase(verifyFresh, run) {
     const port = docker(["port", container, "5432/tcp"]).split(":").at(-1);
     const url =
       "postgresql://postgres:" + password + "@127.0.0.1:" + port + "/";
-    const sql = (input) =>
+    const sql = (input, database = "postgres") =>
       docker(
         [
           "exec",
@@ -44,6 +44,8 @@ export async function withTestDatabase(verifyFresh, run) {
           "ON_ERROR_STOP=1",
           "-U",
           "postgres",
+          "-d",
+          database,
         ],
         { input },
       );
@@ -75,10 +77,22 @@ export async function withTestDatabase(verifyFresh, run) {
         },
       );
     }
+    // RHMS_TEST_APP_ROLE=1 runs the app under test as rhms_app, so row-level
+    // security applies. The clients handed to the test stay the owner. Empty
+    // when off, so a DATABASE_APP_URL from .env can never reach a test.
+    function useAppRole(database) {
+      process.env.DATABASE_APP_URL = "";
+      if (process.env.RHMS_TEST_APP_ROLE !== "1") return;
+      sql(readFileSync("prisma/sql/app-role.sql", "utf8"), database);
+      sql(`ALTER ROLE rhms_app PASSWORD '${password}';`);
+      process.env.DATABASE_APP_URL =
+        url.replace("//postgres:", "//rhms_app:") + database;
+    }
     sql("CREATE DATABASE fresh;");
     cli("fresh", "migrate", "deploy");
     cli("fresh", "migrate", "status");
     cli("fresh", "db", "seed");
+    useAppRole("fresh");
     const fresh = new PrismaClient({ datasourceUrl: url + "fresh" });
     try {
       await verifyFresh(fresh, url + "fresh");
@@ -107,6 +121,7 @@ export async function withTestDatabase(verifyFresh, run) {
     );
     cli("postgres", "db", "seed");
     cli("postgres", "db", "seed");
+    useAppRole("postgres");
     const db = new PrismaClient({ datasourceUrl: url + "postgres" });
     try {
       await run(db);

@@ -6,7 +6,7 @@ import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { configuredProviders, env } from "../config/env";
 import { application } from "../config/application";
-import { prisma } from "../database/prisma";
+import { ownerPrisma } from "../database/prisma";
 import { logAuthActivity } from "../modules/audit-logs/activity.service";
 import {
   activeSession,
@@ -52,7 +52,7 @@ export const authConfig = {
         return false;
       if (!(await throttle("github", application.ownerId, 20, 600)))
         return false;
-      return !!(await prisma.user.findFirst({
+      return !!(await ownerPrisma.user.findFirst({
         where: { id: application.ownerId, disabledAt: null },
         select: { id: true },
       }));
@@ -88,7 +88,7 @@ export const authConfig = {
       if (!record) return null;
       // Only the initial callback has an account. The subject is now the local user ID.
       if (account)
-        await logAuthActivity(prisma, {
+        await logAuthActivity(ownerPrisma, {
           action: "auth.sign_in",
           matchedUserId: token.sub,
         });

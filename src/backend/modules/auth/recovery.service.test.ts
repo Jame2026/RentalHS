@@ -31,12 +31,11 @@ vi.mock("../../database/prisma", () => {
     },
     verificationToken: { create: state.create, deleteMany: state.deleteMany },
   };
-  return {
-    prisma: {
-      ...tx,
-      $transaction: (run: (client: typeof tx) => unknown) => run(tx),
-    },
+  const prisma = {
+    ...tx,
+    $transaction: (run: (client: typeof tx) => unknown) => run(tx),
   };
+  return { prisma, ownerPrisma: prisma };
 });
 
 import { requestRecovery } from "./recovery.service";

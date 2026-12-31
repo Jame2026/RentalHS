@@ -13,7 +13,7 @@ import { clientAddress } from "../../server/request-context";
 import { signUp } from "../users/user.signup";
 import { requestRecovery, resetPassword } from "./recovery.service";
 import { disableAccount } from "./account.service";
-import { prisma } from "../../database/prisma";
+import { ownerPrisma } from "../../database/prisma";
 import { acceptInvitation, confirmEmail } from "../users/user.actions";
 import { throttle } from "./security";
 import { logger } from "../../lib/logger";
@@ -64,7 +64,7 @@ export function register(request: Request) {
       throw new AppError("TOO_MANY_REQUESTS");
     const locale = requestLocale(request);
     setImmediate(() =>
-      signUp(prisma, input.data, locale).catch((error) =>
+      signUp(ownerPrisma, input.data, locale).catch((error) =>
         logger.error("Sign-up failed", error),
       ),
     );
@@ -94,7 +94,7 @@ export function acceptInvite(request: Request) {
     if (!input.success) throw new AppError("INVALID_INPUT");
     if (!(await throttle("invite", "global", 60, 60)))
       throw new AppError("TOO_MANY_REQUESTS");
-    await acceptInvitation(prisma, input.data.token, input.data.password);
+    await acceptInvitation(ownerPrisma, input.data.token, input.data.password);
     return noContent();
   });
 }
@@ -108,7 +108,7 @@ export function verifyEmail(request: Request) {
     if (!input.success) throw new AppError("INVALID_INPUT");
     if (!(await throttle("verify-email", "global", 60, 60)))
       throw new AppError("TOO_MANY_REQUESTS");
-    await confirmEmail(prisma, input.data.token);
+    await confirmEmail(ownerPrisma, input.data.token);
     return noContent();
   });
 }

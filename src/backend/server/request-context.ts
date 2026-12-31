@@ -13,6 +13,17 @@ export function clientAddress() {
   return request ? (addresses.get(request) ?? null) : null;
 }
 
+const identities = new WeakMap<Request, string>();
+// Only for an ID taken from a verified session, never from request input.
+export function identifyUser(userId: string) {
+  const request = currentRequest();
+  if (request) identities.set(request, userId);
+}
+export function currentUserId() {
+  const request = currentRequest();
+  return request ? (identities.get(request) ?? null) : null;
+}
+
 export function oncePerRequest<T>(load: () => Promise<T>) {
   const pending = new WeakMap<Request, Promise<T>>();
   return () => {

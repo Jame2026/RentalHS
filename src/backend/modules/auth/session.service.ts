@@ -1,7 +1,7 @@
 import { credentialsSchema } from "@/shared/schemas/auth.schema";
 import { application } from "../../config/application";
 import { matchesPassword } from "../../auth/password";
-import { prisma } from "../../database/prisma";
+import { ownerPrisma } from "../../database/prisma";
 import { normalizeIp } from "../../lib/client-ip";
 import { clientAddress } from "../../server/request-context";
 import { logAuthActivity } from "../audit-logs/activity.service";
@@ -19,7 +19,7 @@ export async function startSession(
   expectedHash?: string,
   remember = false,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return ownerPrisma.$transaction(async (tx) => {
     if (!(await lockUser(tx, userId))) return null;
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
     if (
@@ -58,13 +58,13 @@ export async function passwordSignIn(input: unknown) {
     !(await throttle("password", email, 10, 600))
   )
     return null;
-  const user = await prisma.user.findUnique({
+  const user = await ownerPrisma.user.findUnique({
     where: { email },
     select: { id: true, passwordHash: true },
   });
   const valid = await matchesPassword(password, user?.passwordHash ?? null);
   if (!valid || !user?.passwordHash) {
-    await logAuthActivity(prisma, {
+    await logAuthActivity(ownerPrisma, {
       action: "auth.sign_in.failed",
       matchedUserId: user?.id ?? null,
     });
@@ -74,7 +74,7 @@ export async function passwordSignIn(input: unknown) {
 }
 
 export async function activeSession(sid: string, userId: string) {
-  return prisma.session.findFirst({
+  return ownerPrisma.session.findFirst({
     where: {
       sessionToken: digest(sid),
       userId,
@@ -86,11 +86,11 @@ export async function activeSession(sid: string, userId: string) {
 }
 
 export async function signOutSession(sid: string, userId: string) {
-  const removed = await prisma.session.deleteMany({
+  const removed = await ownerPrisma.session.deleteMany({
     where: { sessionToken: digest(sid), userId },
   });
   if (removed.count)
-    await logAuthActivity(prisma, {
+    await logAuthActivity(ownerPrisma, {
       action: "auth.sign_out",
       matchedUserId: userId,
     });

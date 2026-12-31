@@ -8,7 +8,7 @@ import {
 } from "@/shared/schemas/login-page.schema";
 import { configuredProviders } from "../../config/env";
 import { application } from "../../config/application";
-import { prisma } from "../../database/prisma";
+import { ownerPrisma, prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
 import { mailSender } from "../../integrations/email/smtp";
@@ -39,12 +39,12 @@ export function getLoginPage() {
   return handleRequest(async () => {
     const settings = application.demo
       ? loginPageDefaults
-      : await loadLoginPage(prisma)
-        .then((stored) => withPublicImages(prisma, published(stored)))
-        .catch((error) => {
-          logger.error("Login page settings unavailable", error);
-          return loginPageDefaults;
-        });
+      : await loadLoginPage(ownerPrisma)
+          .then((stored) => withPublicImages(ownerPrisma, published(stored)))
+          .catch((error) => {
+            logger.error("Login page settings unavailable", error);
+            return loginPageDefaults;
+          });
     const body: PublicLoginPage = {
       ...settings,
       providers: configuredProviders(),
@@ -92,7 +92,6 @@ export function postLoginImage(request: Request) {
     return Response.json({ image }, { status: 201, headers });
   });
 }
-
 
 export function getLoginImage(_request: Request, { params }: Context) {
   return handleRequest(async () => {

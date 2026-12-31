@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
-import { prisma } from "../../database/prisma.ts";
+import { ownerPrisma } from "../../database/prisma.ts";
 
 export const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -22,7 +22,7 @@ export async function throttle(
   seconds: number,
 ) {
   const key = digest(action + ":" + subject);
-  const [row] = await prisma.$queryRaw<{ hits: number }[]>`
+  const [row] = await ownerPrisma.$queryRaw<{ hits: number }[]>`
  INSERT INTO auth_throttles ("key",hits,expires)
  VALUES (${key},1,(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + ${seconds} * interval '1 second')
  ON CONFLICT ("key") DO UPDATE SET
@@ -30,7 +30,7 @@ export async function throttle(
  expires=CASE WHEN auth_throttles.expires <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') THEN excluded.expires ELSE auth_throttles.expires END
  RETURNING hits`;
   if (row.hits === 1)
-    await prisma.authThrottle.deleteMany({
+    await ownerPrisma.authThrottle.deleteMany({
       where: { expires: { lte: new Date() } },
     });
   return row.hits <= limit;

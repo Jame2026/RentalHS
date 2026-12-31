@@ -2,7 +2,11 @@ import type { Session } from "next-auth";
 import { NextRequest } from "next/server";
 import { application } from "../config/application";
 import { handlers } from "../modules/auth";
-import { currentRequest, oncePerRequest } from "../server/request-context";
+import {
+  currentRequest,
+  identifyUser,
+  oncePerRequest,
+} from "../server/request-context";
 
 async function sessionFromRequest(request: Request): Promise<Session | null> {
   const cookie = request.headers.get("cookie");
@@ -22,11 +26,13 @@ async function sessionFromRequest(request: Request): Promise<Session | null> {
   return data?.user?.id ? data : null;
 }
 
-// Any active account may sign in. Data access is limited by memberships.
 export const getAccountSession = oncePerRequest(
   async function getAccountSession(): Promise<Session | null> {
     if (application.demo) return null;
     const request = currentRequest();
-    return request ? sessionFromRequest(request) : null;
+    if (!request) return null;
+    const session = await sessionFromRequest(request);
+    if (session?.user?.id) identifyUser(session.user.id);
+    return session;
   },
 );

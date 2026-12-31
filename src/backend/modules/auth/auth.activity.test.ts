@@ -33,7 +33,7 @@ const { db, tx } = vi.hoisted(() => {
   return { db, tx };
 });
 
-vi.mock("../../database/prisma", () => ({ prisma: db }));
+vi.mock("../../database/prisma", () => ({ prisma: db, ownerPrisma: db }));
 vi.mock("../../config/env", () => ({
   configuredProviders: () => ({ google: true, apple: true }),
   env: { demo: false, ownerGithubId: "external" },

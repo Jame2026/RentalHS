@@ -7,8 +7,8 @@ const state = vi.hoisted(() => ({
   matched: 1,
 }));
 
-vi.mock("../../database/prisma", () => ({
-  prisma: {
+vi.mock("../../database/prisma", () => {
+  const prisma = {
     listingInquiry: {
       findMany: async (query: { where: unknown }) => {
         state.queries.push(query);
@@ -19,8 +19,9 @@ vi.mock("../../database/prisma", () => ({
         return { count: state.matched };
       },
     },
-  },
-}));
+  };
+  return { prisma, ownerPrisma: prisma };
+});
 vi.mock("../../guards/require-auth", async () => {
   const { AppError } = await import("../../errors/app-error");
   return {

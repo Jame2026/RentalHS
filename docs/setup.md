@@ -63,6 +63,17 @@ To set the owner's sign-in details locally without mail delivery, stop `pnpm dev
 
 Set AUTH_URL to the exact application origin. Forgot password emails its link through the SMTP settings under [Files and email](#files-and-email). To use a mail service instead, configure RECOVERY_DELIVERY_URL with a trusted HTTPS mail service and RECOVERY_DELIVERY_SECRET with its bearer secret. The service receives a JSON POST containing `email`, `token` and `expires`. Send a link to `/en/reset-password#token=<token>` or `/km/reset-password#token=<token>` on the application origin. Keep the token out of logs. Links expire after 15 minutes. Without either configuration the request still returns 202, sends nothing and logs an error.
 
+## Restricted database login
+
+Optional. It makes PostgreSQL enforce [row-level security](DATABASE.md#row-level-security) on signed-in requests.
+
+1. Run `pnpm db:migrate` with the owner login.
+2. Run `psql -d <database> -f prisma/sql/app-role.sql` with the same login that runs migrations, so later tables are granted too. It needs permission to create roles.
+3. In `psql`, run `\password rhms_app`.
+4. Set `DATABASE_APP_URL=postgresql://rhms_app:<password>@<host>:<port>/<database>` in the ignored `.env` file and restart the API. Keep the owner settings; public pages, sign-in and jobs still use them.
+
+To switch back, remove `DATABASE_APP_URL` and restart.
+
 ## Files and email
 
 Login page pictures are stored in MinIO. Set MINIO_ENDPOINT, MINIO_BUCKET, MINIO_ACCESS_KEY and MINIO_SECRET_KEY in .env, then run `pnpm storage:setup` once to let visitors read `public/` in that bucket. MINIO_PUBLIC_URL is the address visitors use, ending in the bucket name; a website on HTTPS needs an HTTPS address here. Without these settings the page works with its built-in pictures, but uploads fail.

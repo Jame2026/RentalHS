@@ -44,7 +44,7 @@ See [Setup](setup.md) for configuration.
 
 ## Known gaps
 
-- **Row-level security does not protect the application yet.** It connects as the table owner, which bypasses the policies. Application checks are the enforced boundary. See [Database](DATABASE.md#row-level-security).
+- **Row-level security is opt-in.** Without `DATABASE_APP_URL` the application connects as the table owner, which bypasses the policies. Even with it, public pages, sign-in, recovery and jobs stay on the owner login, so application checks remain required. See [Database](DATABASE.md#row-level-security).
 - **Overlapping contract dates exclusion constraint is pending live verification.** Migration [`20261231000500_contracts_no_overlap`](../prisma/migrations/20261231000500_contracts_no_overlap/migration.sql) adds a GiST range exclusion constraint (`daterange("start_date", "end_date", '[)')`) for `active` and `scheduled` contracts. Apply and verify it against PostgreSQL (with `btree_gist` available) when Docker is running.
 - **Invoices cannot be emailed to tenants yet.** Download the PDF instead.
 - **A deleted room with history keeps its number.** The unique index on rooms also covers archived ones, and no screen restores them.

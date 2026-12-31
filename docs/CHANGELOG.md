@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- **Row security:** optional restricted database login (`DATABASE_APP_URL`, role `rhms_app`) makes PostgreSQL enforce row-level security on signed-in requests. Needs migration `20261231000900_row_security_gaps` and `prisma/sql/app-role.sql`. See [Setup](setup.md#restricted-database-login).
+
 - **Cleanup:** the listing module is split into controller, service and repository, inquiry text moved to message files, and an inquiry over 16 KB with a declared length now returns 413.
 
 - **Security:** staff keep collecting rent but can no longer take deposit or move-in money or change prices at registration. Request bodies are capped (64 KB on public and sign-in routes, 16 MB elsewhere) and inquiries are also limited per room.

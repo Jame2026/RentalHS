@@ -1,4 +1,4 @@
-import { prisma } from "../../database/prisma";
+import { ownerPrisma } from "../../database/prisma";
 import { hashPassword } from "../../auth/password";
 import { digest, lockUser, revokeAll, secret, throttle } from "./security";
 import { AppError } from "../../errors/app-error";
@@ -15,7 +15,7 @@ export async function requestRecovery(email: string, locale: string) {
     return;
   }
   if (!(await throttle("recovery", email, 3, 900))) return;
-  const user = await prisma.user.findUnique({
+  const user = await ownerPrisma.user.findUnique({
     where: { email },
     select: { id: true, name: true },
   });
@@ -24,7 +24,7 @@ export async function requestRecovery(email: string, locale: string) {
   const expires = new Date(Date.now() + 15 * 60 * 1000);
   const identifier = "reset:" + user.id;
   const hash = digest(token);
-  const issued = await prisma.$transaction(async (tx) => {
+  const issued = await ownerPrisma.$transaction(async (tx) => {
     if (!(await lockUser(tx, user.id))) return false;
     const account = await tx.user.findFirst({
       where: {
@@ -57,14 +57,14 @@ export async function requestRecovery(email: string, locale: string) {
       if (sent !== "email") throw Error("Recovery email failed");
     }
   } catch (error) {
-    await prisma.verificationToken.deleteMany({ where: { token: hash } });
+    await ownerPrisma.verificationToken.deleteMany({ where: { token: hash } });
     throw error;
   }
 }
 
 export async function resetPassword(token: string, password: string) {
   const hash = digest(token);
-  const entry = await prisma.verificationToken.findUnique({
+  const entry = await ownerPrisma.verificationToken.findUnique({
     where: { token: hash },
   });
   if (
@@ -75,7 +75,7 @@ export async function resetPassword(token: string, password: string) {
     throw new AppError("INVALID_INPUT");
   const userId = entry.identifier.slice("reset:".length);
   const passwordHash = await hashPassword(password);
-  await prisma.$transaction(async (tx) => {
+  await ownerPrisma.$transaction(async (tx) => {
     if (!(await lockUser(tx, userId))) throw new AppError("INVALID_INPUT");
     const claimed = await tx.verificationToken.deleteMany({
       where: {

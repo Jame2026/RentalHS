@@ -11,4 +11,6 @@ export const env = {
     (!process.env.DEMO_MODE && process.env.NODE_ENV === "development"),
   ownerGithubId: process.env.OWNER_GITHUB_ID?.trim(),
   databaseUrl: databaseUrl(process.env),
+  // A login that does not own the tables (prisma/sql/app-role.sql). Optional.
+  databaseAppUrl: process.env.DATABASE_APP_URL?.trim() || undefined,
 };

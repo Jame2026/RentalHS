@@ -791,7 +791,7 @@ model ListingInquiry {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at")
 
-  @@index([propertyId, status, createdAt])
+  @@index([propertyId, status, createdAt], map: "listing_inquiries_property_status_idx")
   @@index([roomId])
   @@map("listing_inquiries")
 }

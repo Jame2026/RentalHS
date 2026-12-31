@@ -9,7 +9,7 @@ import {
   type HomepageSettings,
 } from "@/shared/schemas/homepage.schema";
 import { application } from "../../config/application";
-import { prisma } from "../../database/prisma";
+import { ownerPrisma, prisma } from "../../database/prisma";
 import { AppError } from "../../errors/app-error";
 import { handleRequest } from "../../errors/error-handler";
 import { requireAuth } from "../../guards/require-auth";
@@ -55,8 +55,10 @@ async function administrator() {
   return actor;
 }
 
-async function loadHomepage(): Promise<HomepageSettings> {
-  const row = await prisma.setting.findUnique({ where: { key: settingKey } });
+async function loadHomepage(
+  db: typeof prisma = ownerPrisma,
+): Promise<HomepageSettings> {
+  const row = await db.setting.findUnique({ where: { key: settingKey } });
   return readHomepageSettings(row?.value);
 }
 
@@ -78,7 +80,7 @@ export function getHomepageSettings() {
   return handleRequest(async () => {
     const demo = application.demo;
     if (!demo) await administrator();
-    const settings = demo ? homepageDefaults : await loadHomepage();
+    const settings = demo ? homepageDefaults : await loadHomepage(prisma);
     const body: HomepageAdmin = { ...settings, sample: demo };
     return Response.json(body, { headers });
   });
