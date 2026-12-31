@@ -269,10 +269,20 @@ function summarizeUseLabels(allocations: PaymentWithDetails["allocations"]): {
   return { uses, useSummary: [...new Set(summary)] };
 }
 
+function savedPaymentRate(payment: PaymentWithDetails): string | null {
+  if (payment.exchangeRate) return payment.exchangeRate.toString();
+  const khrLine = payment.methods.find((m) => m.currency === "KHR");
+  if (!khrLine) return null;
+  const riels = BigInt(khrLine.amount.toFixed(0));
+  const usdCents = decimalToUsdCents(khrLine.amountUsd);
+  if (riels <= 0n || usdCents <= 0n) return null;
+  return ((riels * 100n + usdCents / 2n) / usdCents).toString();
+}
+
 function mapPaymentRow(payment: PaymentWithDetails, fallbackRate: string | null): PaymentListRow {
   const roomObj = payment.contract?.room ?? payment.tenant.contracts[0]?.contract.room;
   const totalCents = paymentToUsdCents(payment);
-  const rate = payment.exchangeRate?.toString() ?? fallbackRate;
+  const rate = savedPaymentRate(payment) ?? fallbackRate;
   const totalKhr = rate ? formatKhr(convertUsdCentsToKhr(totalCents, rate)) : "0";
   const methodCodes = payment.methods.length
     ? payment.methods.map((m) => m.method)

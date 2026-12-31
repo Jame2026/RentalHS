@@ -495,12 +495,12 @@ async function run(db, url) {
     await manager.close();
     assert.equal(await status(vacant, { propertyId: "old" }), 404);
 
-    // The Reports page: 13 cards, three of them open.
+    // The Reports page: 13 cards, all 13 open.
     await page.goto("/en/reports", { waitUntil: "networkidle" });
     await expect(page.locator("main section")).toHaveCount(4);
     await expect(page.locator("main li")).toHaveCount(13);
-    await expect(page.getByText("Coming soon")).toHaveCount(10);
-    await expect(page.locator("main li a")).toHaveCount(3);
+    await expect(page.getByText("Coming soon")).toHaveCount(0);
+    await expect(page.locator("main li a")).toHaveCount(13);
     await expect(page.getByText("Sample")).toHaveCount(0);
 
     // The buttons keep the property, and a refresh keeps the filters.

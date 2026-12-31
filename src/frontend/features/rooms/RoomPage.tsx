@@ -18,6 +18,7 @@ import { BackLink } from "../properties/components/BackLink";
 import { rentalsKey } from "../tenants";
 import { RoomStatusBadge } from "./RoomStatusBadge";
 import { RoomAssets } from "./RoomAssets";
+import { RoomListingCard } from "./RoomListingCard";
 import type { AssetRow } from "@/shared/types/asset.types";
 
 export function RoomPage({
@@ -206,6 +207,15 @@ export function RoomPage({
           </p>
         )}
       </section>
+      {room.canEdit && (
+        <RoomListingCard
+          roomId={room.id}
+          locale={locale}
+          initialListed={!!room.isListed}
+          initialTitle={room.listingTitle ?? null}
+          initialDescription={room.listingDescription ?? null}
+        />
+      )}
       {assets && <RoomAssets assets={assets} />}
     </div>
   );

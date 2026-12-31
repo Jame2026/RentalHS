@@ -28,6 +28,21 @@ import {
   saveSettings,
 } from "../modules/properties/property.settings";
 import {
+  getHomepageImage,
+  getHomepageSettings,
+  getPublicHomepage,
+  postHomepageImage,
+  putHomepageSettings,
+} from "../modules/homepage/homepage.controller";
+import {
+  getListingInquiries,
+  getPublicListing,
+  getPublicListingPhoto,
+  getPublicListings,
+  patchRoomListing,
+  postPublicListingInquiry,
+} from "../modules/listings/listing.controller";
+import {
   getLoginImage,
   getLoginPage,
   getLoginPageSettings,
@@ -274,6 +289,12 @@ export function createApiRouter(): Router {
   router.put("/v1/login-page/settings", adapt(putLoginPageSettings));
   router.post("/v1/login-page/images", adapt(postLoginImage));
   router.get("/v1/login-page/images/:id", adapt(getLoginImage));
+  // Public Summit Rentals homepage settings (similar to login-page).
+  router.get("/v1/homepage", adapt(getPublicHomepage));
+  router.get("/v1/homepage/settings", adapt(getHomepageSettings));
+  router.put("/v1/homepage/settings", adapt(putHomepageSettings));
+  router.post("/v1/homepage/images", adapt(postHomepageImage));
+  router.get("/v1/homepage/images/:id", adapt(getHomepageImage));
 
   router.post("/v1/organizations", adapt(postOrganization));
   router.get("/v1/document-numbers", adapt(getDocumentNumbers));
@@ -556,6 +577,18 @@ export function createApiRouter(): Router {
   router.get("/v1/rooms/:id", adapt(readRoom));
   router.patch("/v1/rooms/:id", adapt(patchRoom));
   router.get("/v1/rooms/:id/photos/:name", adapt(getRoomPhoto));
+  router.patch("/v1/rooms/:id/listing", adapt(patchRoomListing));
+  router.get("/v1/listings/inquiries", adapt(getListingInquiries));
+  router.get("/v1/public/listings", adapt(getPublicListings));
+  router.get("/v1/public/listings/:roomId", adapt(getPublicListing));
+  router.get(
+    "/v1/public/listings/:roomId/photo/:name",
+    adapt(getPublicListingPhoto),
+  );
+  router.post(
+    "/v1/public/listings/:roomId/inquiries",
+    adapt(postPublicListingInquiry),
+  );
   router.delete("/v1/rooms/:id", adapt(removeRoom));
   router.patch("/v1/rooms/:id/maintenance", adapt(patchMaintenance));
 

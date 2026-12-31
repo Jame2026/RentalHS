@@ -241,6 +241,12 @@ async function verify(db) {
       status: "paid",
       paidAt: day("2026-11-20"),
       reference: "adv-1",
+      allocations: {
+        create: {
+          useType: "advance_payment",
+          amount: "50.00",
+        },
+      },
     },
   });
   const withAdvance = await generateInvoices(

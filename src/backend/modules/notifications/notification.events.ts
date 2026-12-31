@@ -1,24 +1,24 @@
-import { logActivity } from "../audit-logs/activity.service";
+import { logActivity } from "../audit-logs/activity.service.ts";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type {
   NotificationChannel,
   NotificationRelatedType,
   NotificationType,
-} from "@/shared/schemas/notification-log.schema";
+} from "../../../shared/schemas/notification-log.schema.ts";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
   isNotificationTypeEnabled,
   NOTIFICATION_SETTINGS_KEY,
   notificationSettingsSchema,
   type NotificationSettings,
-} from "@/shared/schemas/notification-settings.schema";
-import { formatLedgerMoney } from "@/shared/utils/ledger-text";
-import { sanitizeErrorMessage } from "../../integrations/notifications/sender";
+} from "../../../shared/schemas/notification-settings.schema.ts";
+import { formatLedgerMoney } from "../../../shared/utils/ledger-text.ts";
+import { sanitizeErrorMessage } from "../../integrations/notifications/sender.ts";
 import {
   renderNotificationMessage,
   resolveNotificationLanguage,
   type NotificationTemplateData,
-} from "./notification.templates";
+} from "./notification.templates.ts";
 
 const MINOR_DIVISOR = { USD: 100n, KHR: 1n } as const;
 

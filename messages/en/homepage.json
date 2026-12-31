@@ -1,0 +1,6 @@
+{
+  "hpTitle": "Homepage Customization",
+  "hpHint": "Edit the Summit Rentals hero banner, listings heading, and service highlights.",
+  "hpForbidden": "Only the owner or a super administrator can edit the homepage.",
+  "hpLoadError": "Could not load homepage settings."
+}

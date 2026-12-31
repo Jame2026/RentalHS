@@ -62,6 +62,13 @@ const cards = [
     title: "lpTitle",
     hint: "lpHint",
   },
+  {
+    id: "homepage-settings",
+    path: "homepage",
+    icon: PaintBrushIcon,
+    title: "hpTitle",
+    hint: "hpHint",
+  },
 ] as const;
 
 // The API decides who may change these settings; others do not see the card.
@@ -75,17 +82,20 @@ const mayOpen = (path: string) =>
   );
 
 export default async function Settings() {
-  const [locale, t, loginPage, numbering, rate, invoices] = await Promise.all([
-    getLocale(),
-    getTranslations(),
-    mayOpen("login-page/settings"),
-    mayOpen("document-numbers"),
-    mayOpen("exchange-rate"),
-    mayOpen("invoice-settings"),
-  ]);
+  const [locale, t, loginPage, homepage, numbering, rate, invoices] =
+    await Promise.all([
+      getLocale(),
+      getTranslations(),
+      mayOpen("login-page/settings"),
+      mayOpen("homepage/settings"),
+      mayOpen("document-numbers"),
+      mayOpen("exchange-rate"),
+      mayOpen("invoice-settings"),
+    ]);
   const visible = cards.filter(
     ({ path }) =>
       (path !== "login-page" || loginPage) &&
+      (path !== "homepage" || homepage) &&
       (path !== "numbering" || numbering) &&
       (path !== "invoices" || invoices) &&
       (path !== "exchange-rate" || rate),

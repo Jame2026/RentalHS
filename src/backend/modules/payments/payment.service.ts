@@ -517,6 +517,11 @@ export async function recordPayment(
       const firstRef =
         computedMethods.find((m) => m.referenceNo)?.referenceNo ?? null;
 
+      const allKhr = computedMethods.every((m) => m.currency === "KHR");
+      const totalKhrRiel = allKhr
+        ? computedMethods.reduce((sum, m) => sum + BigInt(m.amountText), 0n)
+        : 0n;
+
       const payment = await tx.payment.create({
         data: {
           tenantId: payload.tenantId,
@@ -532,7 +537,13 @@ export async function recordPayment(
           requestKey: payload.requestKey,
           recordedById: actor.userId,
           paidAt: paidTimestamp(paidDate),
-          exchangeRate: currentRate,
+          ...(allKhr && currentRate && totalKhrRiel > 0n
+            ? {
+                receivedMinor: totalKhrRiel,
+                receivedCurrency: "KHR" as const,
+                exchangeRate: currentRate,
+              }
+            : {}),
         },
       });
 
@@ -781,7 +792,7 @@ export async function voidPayment(
     const day = localDate(now);
     for (const entry of payment.ledger) {
       if (!entry.reversedBy) {
-        await postReversal(tx, entry.id, actor.userId, day, reason);
+        await postReversal(tx, entry.id, day, reason, actor.userId);
       }
     }
 

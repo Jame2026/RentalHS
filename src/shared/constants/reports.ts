@@ -59,14 +59,18 @@ export const reports: ReportEntry[] = [
       {
         kind: "status",
         choices: [
-          choice("current", "Current", "កំពុងជួល"),
-          choice("waiting", "Without a room", "មិនទាន់មានបន្ទប់"),
-          choice("former", "Moved out", "បានចាកចេញ"),
+          choice("current", "Current", "កំពុងជួល", "success"),
+          choice("waiting", "Without a room", "មិនទាន់មានបន្ទប់", "info"),
+          choice("former", "Moved out", "បានចាកចេញ", "neutral"),
         ],
       },
     ],
+    empty: {
+      en: "No tenants match these filters.",
+      km: "មិនមានអ្នកជួលត្រូវនឹងលក្ខខណ្ឌនេះទេ។",
+    },
     roles: managers,
-    ready: false,
+    ready: true,
   },
   {
     key: "current-tenants",
@@ -78,8 +82,12 @@ export const reports: ReportEntry[] = [
     },
     route: "/reports/current-tenants",
     filters: [property],
+    empty: {
+      en: "No current tenants yet.",
+      km: "មិនទាន់មានអ្នកជួលបច្ចុប្បន្នទេ។",
+    },
     roles: everyone,
-    ready: false,
+    ready: true,
   },
   {
     key: "tenant-ledger",
@@ -91,8 +99,12 @@ export const reports: ReportEntry[] = [
     },
     route: "/reports/tenant-ledger",
     filters: [tenant, dates],
+    empty: {
+      en: "No ledger entries for these filters.",
+      km: "មិនមានកំណត់ត្រាគណនីសម្រាប់លក្ខខណ្ឌនេះទេ។",
+    },
     roles: managers,
-    ready: false,
+    ready: true,
   },
   {
     key: "contract-expiration",
@@ -107,8 +119,12 @@ export const reports: ReportEntry[] = [
     },
     route: "/reports/contract-expiration",
     filters: [property, dates],
+    empty: {
+      en: "No contracts end within this date range.",
+      km: "មិនមានកិច្ចសន្យាផុតកំណត់ក្នុងចន្លោះកាលបរិច្ឆេទនេះទេ។",
+    },
     roles: managers,
-    ready: false,
+    ready: true,
   },
   {
     key: "vacant-rooms",
@@ -192,8 +208,12 @@ export const reports: ReportEntry[] = [
       { kind: "month" },
       { kind: "status", choices: paymentChoices },
     ],
+    empty: {
+      en: "No invoices match these filters.",
+      km: "មិនមានវិក្កយបត្រត្រូវនឹងលក្ខខណ្ឌនេះទេ។",
+    },
     roles: managers,
-    ready: false,
+    ready: true,
   },
   {
     key: "rental-income",
@@ -205,8 +225,12 @@ export const reports: ReportEntry[] = [
     },
     route: "/reports/rental-income",
     filters: [property, { kind: "months" }],
+    empty: {
+      en: "No billing data for these months.",
+      km: "មិនមានទិន្នន័យវិក្កយបត្រសម្រាប់ខែទាំងនេះទេ។",
+    },
     roles: managers,
-    ready: false,
+    ready: true,
   },
   {
     key: "security-deposits",
@@ -218,8 +242,12 @@ export const reports: ReportEntry[] = [
     },
     route: "/reports/security-deposits",
     filters: [property, dates],
+    empty: {
+      en: "No deposits match these filters.",
+      km: "មិនមានប្រាក់កក់ត្រូវនឹងលក្ខខណ្ឌនេះទេ។",
+    },
     roles: managers,
-    ready: false,
+    ready: true,
   },
   {
     key: "collections",
@@ -242,8 +270,12 @@ export const reports: ReportEntry[] = [
         ],
       },
     ],
+    empty: {
+      en: "No payments match these filters.",
+      km: "មិនមានការបង់ប្រាក់ត្រូវនឹងលក្ខខណ្ឌនេះទេ។",
+    },
     roles: managers,
-    ready: false,
+    ready: true,
   },
   {
     key: "outstanding-balances",
@@ -258,8 +290,12 @@ export const reports: ReportEntry[] = [
     },
     route: "/reports/outstanding-balances",
     filters: [property, tenant],
+    empty: {
+      en: "No outstanding balances.",
+      km: "មិនមានប្រាក់នៅជំពាក់ទេ។",
+    },
     roles: managers,
-    ready: false,
+    ready: true,
   },
   {
     key: "overdue-payments",
@@ -282,8 +318,12 @@ export const reports: ReportEntry[] = [
         ],
       },
     ],
+    empty: {
+      en: "No overdue invoices.",
+      km: "មិនមានវិក្កយបត្រហួសកំណត់ទេ។",
+    },
     roles: managers,
-    ready: false,
+    ready: true,
   },
 ];
 

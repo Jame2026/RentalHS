@@ -53,9 +53,19 @@ describe("report list", () => {
     for (const report of reports.filter((row) => row.ready))
       expect(reportSources[report.key], report.key).toBeDefined();
     expect(reports.filter((row) => row.ready).map((row) => row.key)).toEqual([
+      "tenant-masterlist",
+      "current-tenants",
+      "tenant-ledger",
+      "contract-expiration",
       "vacant-rooms",
       "room-occupancy",
       "room-assignment-history",
+      "monthly-billing",
+      "rental-income",
+      "security-deposits",
+      "collections",
+      "outstanding-balances",
+      "overdue-payments",
     ]);
   });
 
@@ -169,4 +179,62 @@ test("CSV has a BOM, plain numbers and no formulas", () => {
     '2026-12-24,"Sok, ""Dara""",0.01,5000000',
   ]);
   expect(reportCsv({ columns, rows }, "km")).toContain("សុខ ដារ៉ា");
+});
+
+describe("report source invariants", () => {
+  const scope = {
+    propertyIds: ["prop_1"],
+    ledgerIds: ["prop_1"],
+    filters: { from: "2026-01-01", to: "2026-12-31", fromMonth: "2026-01", toMonth: "2026-12", month: "2026-12" },
+    today: "2026-12-31",
+  };
+
+  test("every ready report has a valid default sort column and valid total keys", () => {
+    for (const report of reports.filter((row) => row.ready)) {
+      const source = reportSources[report.key];
+      const columnKeys = source.columns.map((c) => c.key);
+      const sortCol = source.columns.find((c) => c.key === source.sort.column);
+      expect(sortCol, `${report.key} sort column`).toBeDefined();
+      expect(sortCol?.fixed, `${report.key} sort not fixed`).toBeFalsy();
+      for (const totalKey of Object.keys(source.totals)) {
+        expect(columnKeys, `${report.key} total ${totalKey}`).toContain(totalKey);
+      }
+      if (source.newestFirst) {
+        expect(source.newestFirst).toMatch(/^[a-z][a-zA-Z]*$/);
+      }
+    }
+  });
+
+  test("all monetary reports warn in both languages when KHR rates are missing", () => {
+    for (const report of reports.filter((row) => row.ready)) {
+      const source = reportSources[report.key];
+      const hasMoney = source.columns.some((c) => c.type === "money");
+      if (!hasMoney) continue;
+      const warnings = source.warnings ?? [];
+      expect(warnings.length, `${report.key} warnings`).toBeGreaterThan(0);
+      expect(
+        warnings.some(
+          (w) =>
+            w.text.en.toLowerCase().includes("exchange rate") &&
+            w.text.km.includes("អត្រាប្តូរប្រាក់"),
+        ),
+        `${report.key} exchange rate warning`,
+      ).toBe(true);
+    }
+  });
+
+  test("staff-accessible current-tenants exposes no money or email columns", () => {
+    const source = reportSources["current-tenants"];
+    expect(source.columns.some((c) => c.type === "money")).toBe(false);
+    expect(source.columns.some((c) => c.key === "email")).toBe(false);
+  });
+
+  test("rental-income aggregates per invoice without collapsing duplicates, collections excludes deposits", () => {
+    const rentalSql = reportSources["rental-income"].query(scope).strings.join(" ");
+    expect(rentalSql).not.toMatch(/GROUP BY 1,\s*i\.currency/i);
+
+    const collectionsSql = reportSources.collections.query(scope).strings.join(" ");
+    expect(collectionsSql).toContain("use_type = 'security_deposit'");
+    expect(collectionsSql).toContain("NOT EXISTS");
+  });
 });

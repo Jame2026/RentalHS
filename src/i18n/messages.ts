@@ -22,6 +22,7 @@ export const sections = [
   "inventory",
   "users",
   "login-page",
+  "homepage",
   "numbering",
   "meters",
   "validation",

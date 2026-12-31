@@ -344,5 +344,5 @@ test("payments end-to-end rules on isolated test database", async () => {
     const rejected = results.filter((r) => r.status === "rejected");
     assert.equal(fulfilled.length, 1);
     assert.equal(rejected.length, 1);
-  });
+  }, async () => {});
 });

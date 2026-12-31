@@ -45,7 +45,7 @@ See [Setup](setup.md) for configuration.
 ## Known gaps
 
 - **Row-level security does not protect the application yet.** It connects as the table owner, which bypasses the policies. Application checks are the enforced boundary. See [Database](DATABASE.md#row-level-security).
-- **Overlapping contract dates are not blocked by PostgreSQL.** A unique index allows one active contract per room, but the range exclusion constraint planned in [Database](DATABASE.md#integrity-checks) is in no migration. Date overlaps rely on application checks.
+- **Overlapping contract dates exclusion constraint is pending live verification.** Migration [`20261231000500_contracts_no_overlap`](../prisma/migrations/20261231000500_contracts_no_overlap/migration.sql) adds a GiST range exclusion constraint (`daterange("start_date", "end_date", '[)')`) for `active` and `scheduled` contracts. Apply and verify it against PostgreSQL (with `btree_gist` available) when Docker is running.
 - **Invoices cannot be emailed to tenants yet.** Download the PDF instead.
 - **A deleted room with history keeps its number.** The unique index on rooms also covers archived ones, and no screen restores them.
 - **The Excel form on the Properties list has no Khmer name.** Importing one leaves it empty. The v4 workbook in Property records has it.

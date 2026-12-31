@@ -107,6 +107,9 @@ export type RoomDetail = RoomRow & {
   propertyArchived: boolean;
   capacity: number | null;
   notes: string;
+  isListed?: boolean;
+  listingTitle?: string | null;
+  listingDescription?: string | null;
   profile?: {
     defaultDeposit: string | null;
     areaSqm: string | null;
