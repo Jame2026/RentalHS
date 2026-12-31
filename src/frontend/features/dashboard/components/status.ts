@@ -20,4 +20,9 @@ export const methodKeys = {
   cash: "methodCash",
   bank: "methodBank",
   khqr: "methodKhqr",
+  aba: "methodAba",
+  acleda: "methodAcleda",
+  wing: "methodWing",
+  other: "methodOther",
+  security_deposit: "methodSecurityDeposit",
 } as const;

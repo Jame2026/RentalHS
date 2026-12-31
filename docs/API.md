@@ -81,6 +81,12 @@ The following GET endpoints use `/api/v1` and return private, non-cacheable resp
 | `/inventory-view` | Inventory filters, stock, assets and room options |
 | `/billing-view` | Billing data for `period` and optional `propertyId` |
 
+`/dashboard` returns synthetic finance only in explicit demo mode. Otherwise it authenticates the caller and starts due contract renewals before reading dashboard data. Each panel uses its own membership permission scope; empty scopes return empty data and database errors propagate rather than falling back to samples.
+
+Dashboard finance currently reports **USD only** (`financial.currency = "USD"`), not an all-currency portfolio total. It includes issued/paid USD invoices through today's Phnom Penh calendar date. Payment allocations are normalized USD amounts by the payment service, including when cash was received in KHR; this report does not convert KHR invoices or accept a reporting-currency parameter. Collections include only paid, invoice-applied USD payments against those USD invoices, excluding security-deposit applications and unallocated cash. Outstanding balances subtract paid allocations (including deposit applications); voided/refunded payments do not settle invoices. The monthly chart groups invoices by issue date and collections by local payment month, with `createdAt` as the fallback for a null `paidAt`. Totals are not limited by the ten-row lists.
+
+Occupancy counts active contracts from their inclusive start date until actual closure, even after scheduled expiry. A contract that expires at renewal includes its last day (January 31 for a February 1 renewal). Actual move-out, termination and transfer dates are exclusive. Room creation and archive timestamps bound the inventory at each local month-end (or now for the current month).
+
 ## Resource endpoints
 
 Prefix application endpoints with /api/v1. Auth.js owns /api/auth. Password recovery and reset are public, rate-limited endpoints. All three account operations below require the application origin. Verify session and property access for protected requests. IDs below are illustrative. Dates use YYYY-MM-DD. Monetary amounts use string minor units.

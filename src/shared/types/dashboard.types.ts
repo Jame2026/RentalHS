@@ -22,7 +22,7 @@ export type PaymentRow = {
   amount: number;
   currency: Currency;
   date: string;
-  method: "cash" | "bank" | "khqr";
+  method: "cash" | "bank" | "khqr" | "aba" | "acleda" | "wing" | "other" | "security_deposit";
   status: "paid" | "partial";
 };
 export type InvoiceRow = {
@@ -54,8 +54,11 @@ export type ActivityRow = {
 export type MaintenanceRow = {
   id: string;
   unit: string;
-  issue: "water" | "ac" | "light" | "door";
-  priority: "high" | "medium" | "low";
+  // Persisted requests have free text, not a categorized issue or priority.
+  // Keep the optional legacy fields for demo and existing API consumers.
+  description?: string;
+  issue?: "water" | "ac" | "light" | "door";
+  priority?: "high" | "medium" | "low";
   status: "open" | "inProgress" | "done";
   date: string;
 };

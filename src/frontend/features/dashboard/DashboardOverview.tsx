@@ -74,6 +74,9 @@ export function DashboardOverview({
           {t("sampleNote")}
         </p>
       )}
+      <p className="text-sm text-secondary-text">
+        {t("dashboardCurrencyNote", { currency: financial.currency })}
+      </p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <FinancialSummaryCard
           icon={PresentationChartLineIcon}

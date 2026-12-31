@@ -15,25 +15,27 @@ const issueKeys = {
 export function MaintenanceRequests({ rows }: { rows: MaintenanceRow[] }) {
   const t = useTranslations();
   const options = useStatusOptions(["open", "inProgress", "done"]);
+  const description = (row: MaintenanceRow) =>
+    row.description ?? (row.issue ? t(issueKeys[row.issue]) : "—");
   return (
     <DashboardTable
       title={t("maintenanceRequests")}
       href="/maintenance"
       rows={rows}
-      rowLabel={(row) => t(issueKeys[row.issue]) + " · " + row.unit}
-      searchText={(row) => `${t(issueKeys[row.issue])} ${row.unit}`}
+      rowLabel={(row) => description(row) + " · " + row.unit}
+      searchText={(row) => `${description(row)} ${row.unit}`}
       status={{ of: (row) => row.status, options }}
       columns={[
         {
           key: "issue",
           label: t("colRequest"),
-          render: (row) => t(issueKeys[row.issue]),
+          render: description,
         },
         { key: "unit", label: t("unit"), render: (row) => row.unit },
         {
           key: "priority",
           label: t("colPriority"),
-          render: (row) => <StatusBadge status={row.priority} />,
+          render: (row) => row.priority ? <StatusBadge status={row.priority} /> : "—",
         },
         {
           key: "status",
