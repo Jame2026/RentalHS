@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   homepageDefaults,
   type HomepageSettings,
 } from "@/shared/schemas/homepage.schema";
+import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
 import { PropertyGrid } from "./components/PropertyGrid";
@@ -46,6 +48,43 @@ export function SummitHome({
   listings?: readonly Listing[];
 }) {
   const [filters, setFilters] = useState<SearchFilters>(INITIAL_FILTERS);
+  const t = useTranslations();
+  const locale = useLocale();
+  // Text still equal to the built-in default follows the visitor's language.
+  // Text staff have edited is shown exactly as saved.
+  const text = (stored: string, fallback: string, key: string) =>
+    stored === fallback ? t(key) : stored;
+  const services = settings.services.map((service, index) => ({
+    title: text(
+      service.title,
+      homepageDefaults.services[index]?.title ?? "",
+      `smSvc${index + 1}Title`,
+    ),
+    description: text(
+      service.description,
+      homepageDefaults.services[index]?.description ?? "",
+      `smSvc${index + 1}Desc`,
+    ),
+  }));
+  const heroLine1 = text(
+    settings.heroTitleLine1,
+    homepageDefaults.heroTitleLine1,
+    "smHeroLine1",
+  );
+  const heroLine2 = text(
+    settings.heroTitleLine2,
+    homepageDefaults.heroTitleLine2,
+    "smHeroLine2",
+  );
+  const heroSubtitle = text(
+    settings.heroSubtitle,
+    homepageDefaults.heroSubtitle,
+    "smHeroSubtitle",
+  );
+  const listPropertyHref = settings.listPropertyHref.replace(
+    /^\/(en|km)(?=\/|$)/,
+    `/${locale}`,
+  );
   const savedRaw = useSyncExternalStore(
     subscribeSaved,
     readSavedSnapshot,
@@ -93,22 +132,37 @@ export function SummitHome({
   );
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F7F8FA] font-[family-name:var(--font-figtree)] text-[#0B1A2E]">
-      <Header listPropertyHref={settings.listPropertyHref} />
+    <div
+      lang={locale}
+      className="@container min-h-screen overflow-x-clip bg-[#F7F8FA] text-[#0B1A2E]"
+      style={{
+        fontFamily: "var(--font-figtree), var(--rhms-font-km), sans-serif",
+        lineHeight: locale === "km" ? 1.7 : undefined,
+      }}
+    >
+      <Header listPropertyHref={listPropertyHref} />
       <main>
         <Hero
           onExplore={scrollToResults}
-          titleLine1={settings.heroTitleLine1}
-          titleLine2={settings.heroTitleLine2}
-          subtitle={settings.heroSubtitle}
-          ctaLabel={settings.heroCtaLabel}
+          titleLine1={heroLine1}
+          titleLine2={heroLine2}
+          subtitle={heroSubtitle}
+          ctaLabel={text(
+            settings.heroCtaLabel,
+            homepageDefaults.heroCtaLabel,
+            "smHeroCta",
+          )}
           image={settings.heroImage}
         >
           <SearchBar
             filters={filters}
             onChange={setFilters}
             onSearch={scrollToResults}
-            buttonLabel={settings.searchButtonLabel}
+            buttonLabel={text(
+              settings.searchButtonLabel,
+              homepageDefaults.searchButtonLabel,
+              "smSearchBtn",
+            )}
           />
         </Hero>
         <PropertyGrid
@@ -116,11 +170,34 @@ export function SummitHome({
           savedIds={savedIds}
           onToggleSave={toggleSave}
           onClearFilters={() => setFilters(INITIAL_FILTERS)}
-          heading={settings.popularTitle}
-          viewAllLabel={settings.viewAllLabel}
+          heading={text(
+            settings.popularTitle,
+            homepageDefaults.popularTitle,
+            "smPopularTitle",
+          )}
+          viewAllLabel={text(
+            settings.viewAllLabel,
+            homepageDefaults.viewAllLabel,
+            "smViewAll",
+          )}
         />
-        <ServicesStrip items={settings.services} />
+        <ServicesStrip items={services} />
       </main>
+      <Footer
+        headline={`${heroLine1} ${heroLine2}`}
+        tagline={heroSubtitle}
+        listPropertyHref={listPropertyHref}
+        serviceTitles={services.map((service) => service.title)}
+        listings={listings}
+        onSelectLocation={(location) => {
+          setFilters({ ...INITIAL_FILTERS, location });
+          scrollToResults();
+        }}
+        onSelectType={(type) => {
+          setFilters({ ...INITIAL_FILTERS, type });
+          scrollToResults();
+        }}
+      />
     </div>
   );
 }

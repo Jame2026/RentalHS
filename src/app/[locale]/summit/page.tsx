@@ -29,7 +29,7 @@ const figtree = Figtree({
 });
 
 export const metadata: Metadata = {
-  title: "Summit Rentals — Find Your Perfect Home in Phnom Penh",
+  title: "Juol/ជួល — Find Your Perfect Home in Phnom Penh",
   description:
     "Discover verified villas, apartments, and flats for rent across BKK1, Toul Kork, Daun Penh, and Sen Sok in Phnom Penh, Cambodia.",
 };
@@ -65,7 +65,9 @@ function normalizeType(value: string | null): PropertyType {
   return "Apartment";
 }
 
-async function fetchLiveListings(): Promise<readonly Listing[]> {
+async function fetchLiveListings(
+  locale: string,
+): Promise<readonly Listing[]> {
   try {
     const response = await fetch(`${apiOrigin()}/api/v1/public/listings`, {
       cache: "no-store",
@@ -92,6 +94,7 @@ async function fetchLiveListings(): Promise<readonly Listing[]> {
         image: item.coverImageUrl || "/images/apartment-1.jpg",
         imageAlt: `${item.title || `Room ${item.unit}`} in ${item.property.name}`,
         badge: "For rent",
+        href: `/${locale}/listings/${encodeURIComponent(item.id)}`,
       };
     });
   } catch {
@@ -99,10 +102,15 @@ async function fetchLiveListings(): Promise<readonly Listing[]> {
   }
 }
 
-export default async function SummitPage() {
+export default async function SummitPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
   const settings = await fetchHomepageSettings();
   const listings = settings.useLiveListings
-    ? await fetchLiveListings()
+    ? await fetchLiveListings(locale)
     : SUMMIT_LISTINGS;
 
   return (

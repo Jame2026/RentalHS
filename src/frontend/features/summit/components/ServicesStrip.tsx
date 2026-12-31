@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 
 type ServiceItem = {
   title: string;
@@ -72,6 +73,7 @@ export function ServicesStrip({
 }: {
   items?: readonly { title: string; description: string }[];
 }) {
+  const t = useTranslations();
   const displayed = SERVICES.map((service, index) => ({
     ...service,
     title: items?.[index]?.title ?? service.title,
@@ -80,10 +82,10 @@ export function ServicesStrip({
   return (
     <section
       id="services"
-      aria-label="Why choose Summit Rentals"
+      aria-label={t("smWhyChoose")}
       className="mx-auto max-w-[1120px] px-6 pb-14"
     >
-      <div className="grid grid-cols-1 gap-7 rounded-[10px] bg-[#0B1A2E] px-7 py-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-7 rounded-[10px] bg-[#0B1A2E] px-7 py-8 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-4">
         {displayed.map((service) => (
           <div key={service.title} className="flex items-start gap-3.5">
             {service.icon}

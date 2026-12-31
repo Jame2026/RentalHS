@@ -13,6 +13,7 @@ export function InquiryForm({ roomId, locale }: Props) {
   const km = locale === "km";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [telegram, setTelegram] = useState("");
   const [preferredMoveIn, setPreferredMoveIn] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -32,6 +33,7 @@ export function InquiryForm({ roomId, locale }: Props) {
           body: JSON.stringify({
             name: name.trim(),
             phone: phone.trim(),
+            telegram: telegram.trim() || null,
             preferredMoveIn: preferredMoveIn || null,
             message: message.trim() || null,
           }),
@@ -40,14 +42,15 @@ export function InquiryForm({ roomId, locale }: Props) {
       if (!response.ok) {
         setError(
           km
-            ? "មិនអាចផ្ញើសំណើបានទេ។ សូមពិនិត្យឈ្មោះ និងលេខទូរស័ព្ទ។"
-            : "Could not send inquiry. Please check your name and phone number.",
+            ? "មិនអាចផ្ញើសំណើបានទេ។ សូមពិនិត្យឈ្មោះ លេខទូរស័ព្ទ និង Telegram។"
+            : "Could not send inquiry. Please check your name, phone number and Telegram.",
         );
         return;
       }
       setSent(true);
       setName("");
       setPhone("");
+      setTelegram("");
       setPreferredMoveIn("");
       setMessage("");
     } catch {
@@ -96,7 +99,7 @@ export function InquiryForm({ roomId, locale }: Props) {
           />
         )}
       </FormField>
-      <FormField label={km ? "លេខទូរស័ព្ទ / Telegram" : "Phone / Telegram"}>
+      <FormField label={km ? "លេខទូរស័ព្ទ" : "Phone"}>
         {({ id }) => (
           <Input
             id={id}
@@ -105,6 +108,17 @@ export function InquiryForm({ roomId, locale }: Props) {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="012 345 678"
+          />
+        )}
+      </FormField>
+      <FormField label={km ? "Telegram (ជម្រើស)" : "Telegram (optional)"}>
+        {({ id }) => (
+          <Input
+            id={id}
+            maxLength={64}
+            value={telegram}
+            onChange={(e) => setTelegram(e.target.value)}
+            placeholder={km ? "@username ឬ ID" : "@username or ID"}
           />
         )}
       </FormField>

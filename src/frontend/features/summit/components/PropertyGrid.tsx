@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { Listing } from "../data/listings";
 import { PropertyCard } from "./PropertyCard";
 
@@ -17,9 +18,12 @@ export function PropertyGrid({
   savedIds,
   onToggleSave,
   onClearFilters,
-  heading = "Popular Rentals",
-  viewAllLabel = "View All Properties",
+  heading,
+  viewAllLabel,
 }: PropertyGridProps) {
+  const t = useTranslations();
+  const heading_ = heading ?? t("smPopularTitle");
+  const viewAll = viewAllLabel ?? t("smViewAll");
   return (
     <section
       id="popular-rentals"
@@ -31,14 +35,14 @@ export function PropertyGrid({
           id="summit-popular-heading"
           className="font-[family-name:var(--font-dm-serif-display)] text-[32px] leading-tight font-normal text-[#0B1A2E]"
         >
-          {heading}
+          {heading_}
         </h2>
         <button
           type="button"
           onClick={onClearFilters}
           className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] border border-[#B98A2E] bg-white px-5 text-[14px] font-semibold text-[#83600F] transition-colors hover:bg-[#FDF8EC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9AE55]"
         >
-          {viewAllLabel}
+          {viewAll}
         </button>
       </div>
 
@@ -47,10 +51,10 @@ export function PropertyGrid({
           role="status"
           className="rounded-[10px] border border-[#E1E5EB] bg-white px-6 py-12 text-center text-[15px] text-[#4A586B]"
         >
-          No rentals match these filters. Choose View All Properties to clear them.
+          {t("smNoMatch", { action: viewAll })}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-5 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-4">
           {listings.map((listing) => (
             <PropertyCard
               key={listing.id}

@@ -5,6 +5,7 @@ import type {
   PropertyUpdateInput,
 } from "../../../shared/schemas/property.schema.ts";
 import { amenities } from "../../../shared/schemas/property.schema.ts";
+import { parseTelegram } from "../../../shared/utils/telegram.ts";
 import type { PropertyProfile } from "../../../shared/types/property.types.ts";
 import { asDate, loadRates, type Rate } from "../billing/billing.repository.ts";
 import type { Tx } from "../contracts/contract.common.ts";
@@ -51,6 +52,10 @@ export const profileColumns = (input: Input) => ({
       : input.ownerNationalId || null,
   ownerAddress:
     input.ownerAddress === undefined ? undefined : input.ownerAddress || null,
+  ownerTelegram:
+    input.ownerTelegram === undefined
+      ? undefined
+      : parseTelegram(input.ownerTelegram),
   managerName: input.managerName || null,
   managerPhone: input.managerPhone || null,
   managerEmail:
@@ -123,6 +128,7 @@ export function toProfile(
         : "",
     ownerNationalId: owner(property.ownerNationalId),
     ownerAddress: owner(property.ownerAddress),
+    ownerTelegram: owner(property.ownerTelegram),
     managerName: property.managerName ?? "",
     managerPhone: property.managerPhone ?? "",
     managerEmail: property.managerEmail ?? "",

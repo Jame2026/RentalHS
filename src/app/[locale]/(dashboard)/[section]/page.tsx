@@ -16,6 +16,7 @@ import Reports from "../reports/screen";
 import RoomAssignments from "../room-assignments/screen";
 import Users from "../users/screen";
 import Notifications from "../notifications/screen";
+import Inquiries from "../inquiries/screen";
 import { notFound } from "next/navigation";
 import { SectionPlaceholder } from "@/frontend/components/common/SectionPlaceholder";
 import { plannedSections } from "@/frontend/lib/navigation";
@@ -64,6 +65,8 @@ export default async function Page({
       return <ActivityLogs searchParams={searchParams} />;
     case "users":
       return <Users searchParams={searchParams} />;
+    case "inquiries":
+      return <Inquiries />;
     case "notifications":
       return <Notifications searchParams={searchParams} />;
   }

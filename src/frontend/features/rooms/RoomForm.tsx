@@ -28,6 +28,7 @@ import { DateSelect } from "@/frontend/components/ui/DateSelect";
 import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { Modal } from "@/frontend/components/ui/Modal";
+import { RoomSizeFields } from "./RoomSizeFields";
 import { CheckCircleIcon } from "@/frontend/lib/icons";
 import { Select } from "@/frontend/components/ui/Select";
 import { useAuth } from "@/frontend/hooks/useAuth";
@@ -213,6 +214,7 @@ export function RoomForm({
     name: keyof RoomInput,
     label: string,
     placeholder?: string,
+    hint?: string,
   ) => {
     if (hidden.includes(name)) return null;
     const meter = name === "waterMeter" || name === "electricityMeter";
@@ -221,6 +223,7 @@ export function RoomForm({
     return (
       <FormField
         label={label}
+        hint={hint}
         error={
           errors[name] &&
           t(
@@ -492,7 +495,17 @@ export function RoomForm({
           "notes",
         ],
         <>
-          {fieldInput("areaSqm", t("roomArea"))}
+          {!hidden.includes("areaSqm") && (
+            <RoomSizeFields
+              onArea={(area) =>
+                setValue("areaSqm", area, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+            />
+          )}
+          {fieldInput("areaSqm", t("roomArea"), undefined, t("roomAreaHint"))}
           {!hidden.includes("furnishingStatus") && (
             <FormField label={t("roomFurnishing")}>
               {(field) => (

@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+- **Inquiries:** a dashboard page lists listing inquiries with property, room and visitor contacts, limited to the user's own properties.
+
+- **Listing contact:** the Telegram button names the room in a draft message, and inquiries accept the visitor's optional Telegram. Needs migration `20261231000800_inquiry_telegram`.
+
+- **Owner Telegram:** a property can store one optional Telegram username or numeric ID. Listed rooms show it publicly as a Telegram button. Needs migration `20261231000700_owner_telegram`.
+
+- **Property location:** the property form can fill coordinates and the map link from the device location. With `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` set, it also offers a Google map for choosing the spot; opening it loads Google's script in the browser.
+
 - **G13 · Classic Blue** is a new A4 invoice layout in Settings → Invoice Settings, with Khmer-first headings, a numbered item table and three signature lines. Drafts show a zero advance because they have no applied advance yet.
 
 - **G13 · Settings → Invoice Settings** lets billing administrators manage property-specific bilingual templates, logo, bank details and KHQR. Preview blank A4 templates before saving. Monthly and checkout downloads use their current defaults; deposit, utility and custom templates are for printing and download only. No ledger or invoice amounts are changed.
@@ -80,9 +88,10 @@
 - **Become a property owner** on that page opens the account's own organization, now or later. Its owner can then add a first property. The same account can still rent.
 - Not included: listing homes publicly and booking them online. See the [API](API.md#sign-up) and [Security](SECURITY.md#sign-up).
 
-### Brand · Summit Rentals
+### Brand · Juol/ជួល
 
-- The system is named **Summit Rentals** and uses its own logo in the sidebar, on the sign-in and sign-up pages and as the browser icon. Account emails use the new name. An uploaded login logo still replaces it on those pages.
+- The system was renamed from Summit Rentals to **Juol/ជួល** in the sidebar, sign-in pages, emails, public homepage, browser title and API docs. The public homepage now shows a "Juol / ជួល" wordmark.
+- The system is named **Juol/ជួល** and uses its own logo in the sidebar, on the sign-in and sign-up pages and as the browser icon. Account emails use the new name. An uploaded login logo still replaces it on those pages.
 - Excel files keep their RHMS names, so existing templates still import.
 
 ### Storage · MinIO and separate slides

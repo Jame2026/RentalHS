@@ -23,6 +23,7 @@ export const sections = [
   "users",
   "login-page",
   "homepage",
+  "summit",
   "numbering",
   "meters",
   "validation",

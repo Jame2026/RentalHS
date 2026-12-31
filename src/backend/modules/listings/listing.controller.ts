@@ -10,6 +10,7 @@ import {
   uploadedPhotoUrl,
 } from "../../../shared/schemas/room.schema.ts";
 import { localDate } from "../../../shared/utils/date.ts";
+import { parseTelegram } from "../../../shared/utils/telegram.ts";
 import { permittedProperties } from "../../auth/authorize.ts";
 import { prisma } from "../../database/prisma.ts";
 import { AppError } from "../../errors/app-error.ts";
@@ -50,6 +51,7 @@ const publicRoomSelect = {
   roomType: { select: { name: true } },
   floor: {
     select: {
+      number: true,
       property: {
         select: {
           name: true,
@@ -60,6 +62,15 @@ const publicRoomSelect = {
           province: true,
           managerPhone: true,
           ownerPhone: true,
+          ownerTelegram: true,
+          amenities: true,
+          petsAllowed: true,
+          smokingAllowed: true,
+          curfew: true,
+          houseRules: true,
+          latitude: true,
+          longitude: true,
+          mapsUrl: true,
         },
       },
     },
@@ -95,11 +106,21 @@ function mapPublicListing(room: SelectedPublicRoom): PublicListingSummary {
     galleryImages: room.galleryImages
       .map((url) => rewritePublicPhoto(room.id, url))
       .filter((url): url is string => Boolean(url)),
+    floor: room.floor.number,
     property: {
       name: p.name,
       nameKm: p.nameKm,
       address: addressParts.length ? addressParts.join(", ") : null,
       phone: p.managerPhone || p.ownerPhone || null,
+      telegram: p.ownerTelegram,
+      amenities: p.amenities,
+      petsAllowed: p.petsAllowed,
+      smokingAllowed: p.smokingAllowed,
+      curfew: p.curfew,
+      houseRules: p.houseRules,
+      latitude: p.latitude ? p.latitude.toString() : null,
+      longitude: p.longitude ? p.longitude.toString() : null,
+      mapsUrl: p.mapsUrl,
     },
   };
 }
@@ -240,13 +261,14 @@ export const postPublicListingInquiry = (
       select: { id: true, floor: { select: { propertyId: true } } },
     });
     if (!room) throw new AppError("NOT_FOUND");
-    const { name, phone, preferredMoveIn, message } = parsed.data;
+    const { name, phone, telegram, preferredMoveIn, message } = parsed.data;
     const inquiry = await prisma.listingInquiry.create({
       data: {
         roomId: room.id,
         propertyId: room.floor.propertyId,
         name,
         phone,
+        telegram: telegram ? parseTelegram(telegram) : null,
         preferredMoveIn: preferredMoveIn
           ? new Date(`${preferredMoveIn}T00:00:00Z`)
           : null,
@@ -311,6 +333,7 @@ export const getListingInquiries = () =>
         id: true,
         name: true,
         phone: true,
+        telegram: true,
         preferredMoveIn: true,
         message: true,
         status: true,

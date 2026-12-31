@@ -473,6 +473,7 @@ model Property {
   ownerYear        Int?    @map("owner_year") @db.SmallInt
   ownerNationalId  String? @map("owner_national_id")
   ownerAddress     String? @map("owner_address")
+  ownerTelegram    String? @map("owner_telegram")
   managerName      String? @map("manager_name")
   managerPhone     String? @map("manager_phone")
   managerEmail     String? @map("manager_email")
@@ -783,6 +784,7 @@ model ListingInquiry {
   property        Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   name            String    @db.VarChar(120)
   phone           String    @db.VarChar(40)
+  telegram        String?   @db.VarChar(64)
   preferredMoveIn DateTime? @map("preferred_move_in") @db.Date
   message         String?
   status          String    @default("new") @db.VarChar(20)

@@ -582,7 +582,7 @@ export default function ActivityLogsPage({
       </dl>
       <div className={styles.layout} aria-busy={pending}>
         <form
-          key={params.toString()}
+          key={`filters:${params.toString()}`}
           role="search"
           className={styles.filters}
           onSubmit={apply}
@@ -679,7 +679,7 @@ export default function ActivityLogsPage({
         </form>
         {data.rows.length ? (
           <ActivityList
-            key={params.toString()}
+            key={`list:${params.toString()}`}
             data={data}
             t={t}
             locale={locale}

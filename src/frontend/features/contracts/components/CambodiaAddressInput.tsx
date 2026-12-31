@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   cambodiaProvinces,
   formatCambodiaAddress,
+  parseCambodiaAddress,
   type StructuredCambodiaAddress,
 } from "@/shared/constants/cambodia-address";
 import { Input } from "@/frontend/components/ui/Input";
@@ -25,13 +26,16 @@ export function CambodiaAddressInput({
   const t = useTranslations();
   const locale = useLocale();
   const lang = locale === "km" ? "km" : "en";
-  const [parts, setParts] = useState<StructuredCambodiaAddress>({
-    houseNo: "",
-    street: "",
-    village: "",
-    district: "",
-    province: "",
-  });
+  const [state, setState] = useState(() => ({
+    value,
+    lang,
+    parts: parseCambodiaAddress(value, lang),
+  }));
+  // Re-read when the saved address arrives late or changes from outside.
+  if (state.value !== value || state.lang !== lang) {
+    setState({ value, lang, parts: parseCambodiaAddress(value, lang) });
+  }
+  const { parts } = state;
 
   const selectedProvince = cambodiaProvinces.find(
     (p) => p.km === parts.province || p.en === parts.province,
@@ -44,8 +48,10 @@ export function CambodiaAddressInput({
 
   function update(patch: Partial<StructuredCambodiaAddress>) {
     const next = { ...parts, ...patch };
-    setParts(next);
-    onChange(formatCambodiaAddress(next, lang));
+    const formatted = formatCambodiaAddress(next, lang);
+    // Keep what was typed, including spaces the formatted text trims.
+    setState({ value: formatted, lang, parts: next });
+    onChange(formatted);
   }
 
   const cls = (filled: boolean) =>
@@ -53,8 +59,8 @@ export function CambodiaAddressInput({
 
   return (
     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-      <label className="grid gap-1 text-xs">
-        <span className="text-secondary-text">{t("addrHouseNo")}</span>
+      <label className="grid gap-1 text-sm">
+        <span className="font-medium">{t("addrHouseNo")}</span>
         <Input
           value={parts.houseNo}
           disabled={disabled}
@@ -62,8 +68,8 @@ export function CambodiaAddressInput({
           onChange={(e) => update({ houseNo: e.target.value })}
         />
       </label>
-      <label className="grid gap-1 text-xs">
-        <span className="text-secondary-text">{t("addrStreet")}</span>
+      <label className="grid gap-1 text-sm">
+        <span className="font-medium">{t("addrStreet")}</span>
         <Input
           value={parts.street}
           disabled={disabled}
@@ -71,8 +77,8 @@ export function CambodiaAddressInput({
           onChange={(e) => update({ street: e.target.value })}
         />
       </label>
-      <label className="grid gap-1 text-xs">
-        <span className="text-secondary-text">{t("addrProvince")}</span>
+      <label className="grid gap-1 text-sm">
+        <span className="font-medium">{t("addrProvince")}</span>
         <Select
           value={parts.province}
           disabled={disabled}
@@ -96,8 +102,8 @@ export function CambodiaAddressInput({
           })}
         </Select>
       </label>
-      <label className="grid gap-1 text-xs">
-        <span className="text-secondary-text">{t("addrDistrict")}</span>
+      <label className="grid gap-1 text-sm">
+        <span className="font-medium">{t("addrDistrict")}</span>
         <Select
           value={parts.district}
           disabled={disabled || !selectedProvince}
@@ -115,8 +121,8 @@ export function CambodiaAddressInput({
           })}
         </Select>
       </label>
-      <label className="grid gap-1 text-xs sm:col-span-2">
-        <span className="text-secondary-text">{t("addrVillage")}</span>
+      <label className="grid gap-1 text-sm sm:col-span-2">
+        <span className="font-medium">{t("addrVillage")}</span>
         {selectedDistrict && villages.length === 0 ? (
           <Input
             value={parts.village}

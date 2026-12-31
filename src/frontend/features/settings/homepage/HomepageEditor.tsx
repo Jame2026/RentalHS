@@ -4,7 +4,6 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import {
-  homepageDefaults,
   maxHomepageImageBytes,
   type HomepageAdmin,
   type HomepageSettings,
@@ -14,11 +13,27 @@ import { FormField } from "@/frontend/components/ui/FormField";
 import { Input } from "@/frontend/components/ui/Input";
 import { SummitHome } from "@/frontend/features/summit/SummitHome";
 
-function cloneSettings(s: HomepageSettings): HomepageSettings {
-  return {
+// Shrinks the 1280px desktop preview to the pane. `zoom` also shrinks the
+// layout box, so there is no sideways scroll (`transform: scale` would not).
+function fitDesktopPreview(pane: HTMLDivElement | null) {
+  if (!pane) return;
+  const observer = new ResizeObserver(([entry]) => {
+    const page = pane.firstElementChild as HTMLElement | null;
+    if (page) page.style.zoom = String(entry.contentRect.width / 1280);
+  });
+  observer.observe(pane);
+  return () => observer.disconnect();
+}
+
+// Copies only schema fields: the server schema is strict, so the admin-only
+// `sample` flag must never be sent back in the save request.
+function cloneSettings(s: HomepageSettings | HomepageAdmin): HomepageSettings {
+  const settings: HomepageSettings & { sample?: boolean } = {
     ...s,
     services: s.services.map((item) => ({ ...item })),
   };
+  delete settings.sample;
+  return settings;
 }
 
 export function HomepageEditor({ initial }: { initial: HomepageAdmin }) {
@@ -47,19 +62,6 @@ export function HomepageEditor({ initial }: { initial: HomepageAdmin }) {
     () => JSON.stringify(form) !== JSON.stringify(savedSnapshot),
     [form, savedSnapshot],
   );
-
-  function updateService(
-    index: number,
-    field: "title" | "description",
-    value: string,
-  ) {
-    setForm((prev) => ({
-      ...prev,
-      services: prev.services.map((item, i) =>
-        i === index ? { ...item, [field]: value } : item,
-      ),
-    }));
-  }
 
   async function uploadHeroImage(file: File | undefined) {
     if (!file) return;
@@ -108,7 +110,7 @@ export function HomepageEditor({ initial }: { initial: HomepageAdmin }) {
     }
   }
 
-  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+  function handleDrop(event: React.DragEvent<HTMLButtonElement>) {
     event.preventDefault();
     setDragOver(false);
     if (initial.sample || uploading) return;
@@ -224,17 +226,14 @@ export function HomepageEditor({ initial }: { initial: HomepageAdmin }) {
         </Alert>
       )}
       {notice && (
-        <div
-          role="status"
-          className="rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm text-success-text"
-        >
+        <output className="block rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm text-success-text">
           {notice}
-        </div>
+        </output>
       )}
       {error && <Alert>{error}</Alert>}
 
       {/* Two-column editor + sticky Live Preview */}
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         {/* Left column: Editor cards */}
         <form id="homepage-settings-form" onSubmit={save} className="grid gap-5">
           <section className="panel grid gap-4 p-5">
@@ -260,43 +259,22 @@ export function HomepageEditor({ initial }: { initial: HomepageAdmin }) {
                 )}
               </div>
 
-              <div
+              <button
+                type="button"
+                disabled={initial.sample || uploading}
                 onDragOver={(event) => {
                   event.preventDefault();
                   setDragOver(true);
                 }}
                 onDragLeave={() => setDragOver(false)}
                 onDrop={handleDrop}
-                onClick={() => {
-                  if (!initial.sample && !uploading) {
-                    fileInputRef.current?.click();
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(event) => {
-                  if (
-                    (event.key === "Enter" || event.key === " ") &&
-                    !initial.sample &&
-                    !uploading
-                  ) {
-                    event.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                className={`flex h-[88px] cursor-pointer items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm transition ${
+                onClick={() => fileInputRef.current?.click()}
+                className={`flex h-[88px] w-full cursor-pointer items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm transition disabled:cursor-not-allowed ${
                   dragOver
                     ? "border-primary bg-primary/5"
                     : "border-base-300 hover:border-primary"
                 } ${initial.sample || uploading ? "opacity-60" : ""}`}
               >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) => uploadHeroImage(e.target.files?.[0])}
-                />
                 <span>
                   {uploading
                     ? km
@@ -306,7 +284,14 @@ export function HomepageEditor({ initial }: { initial: HomepageAdmin }) {
                       ? "ទម្លាក់រូបភាពនៅទីនេះ ឬចុចជ្រើសរើសឯកសារ"
                       : "Drop a picture here or choose a file"}
                 </span>
-              </div>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => uploadHeroImage(e.target.files?.[0])}
+              />
             </div>
 
             <FormField
@@ -337,192 +322,6 @@ export function HomepageEditor({ initial }: { initial: HomepageAdmin }) {
               )}
             </FormField>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={km ? "ចំណងជើងបន្ទាត់ទី ១" : "Heading line 1"}>
-                {({ id }) => (
-                  <Input
-                    id={id}
-                    required
-                    value={form.heroTitleLine1}
-                    onChange={(e) =>
-                      setForm({ ...form, heroTitleLine1: e.target.value })
-                    }
-                  />
-                )}
-              </FormField>
-              <FormField
-                label={
-                  km ? "ចំណងជើងបន្ទាត់ទី ២ (ពណ៌មាស)" : "Heading line 2 (gold)"
-                }
-              >
-                {({ id }) => (
-                  <Input
-                    id={id}
-                    required
-                    value={form.heroTitleLine2}
-                    onChange={(e) =>
-                      setForm({ ...form, heroTitleLine2: e.target.value })
-                    }
-                  />
-                )}
-              </FormField>
-            </div>
-            <FormField label={km ? "អត្ថបទពិពណ៌នា" : "Subtitle"}>
-              {({ id }) => (
-                <textarea
-                  id={id}
-                  required
-                  rows={2}
-                  className="textarea textarea-bordered w-full"
-                  value={form.heroSubtitle}
-                  onChange={(e) =>
-                    setForm({ ...form, heroSubtitle: e.target.value })
-                  }
-                />
-              )}
-            </FormField>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={km ? "អត្ថបទប៊ូតុង Hero" : "Hero button label"}>
-                {({ id }) => (
-                  <Input
-                    id={id}
-                    required
-                    value={form.heroCtaLabel}
-                    onChange={(e) =>
-                      setForm({ ...form, heroCtaLabel: e.target.value })
-                    }
-                  />
-                )}
-              </FormField>
-              <FormField label={km ? "អត្ថបទប៊ូតុងស្វែងរក" : "Search button label"}>
-                {({ id }) => (
-                  <Input
-                    id={id}
-                    required
-                    value={form.searchButtonLabel}
-                    onChange={(e) =>
-                      setForm({ ...form, searchButtonLabel: e.target.value })
-                    }
-                  />
-                )}
-              </FormField>
-            </div>
-          </section>
-
-          <section className="panel grid gap-4 p-5">
-            <h2 className="text-base font-semibold">
-              {km ? "បញ្ជីបន្ទប់ជួល និងតំណ" : "Listings & Navigation"}
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={km ? "ចំណងជើងបញ្ជី" : "Popular section heading"}>
-                {({ id }) => (
-                  <Input
-                    id={id}
-                    required
-                    value={form.popularTitle}
-                    onChange={(e) =>
-                      setForm({ ...form, popularTitle: e.target.value })
-                    }
-                  />
-                )}
-              </FormField>
-              <FormField
-                label={km ? "អត្ថបទប៊ូតុងមើលទាំងអស់" : "View all button label"}
-              >
-                {({ id }) => (
-                  <Input
-                    id={id}
-                    required
-                    value={form.viewAllLabel}
-                    onChange={(e) =>
-                      setForm({ ...form, viewAllLabel: e.target.value })
-                    }
-                  />
-                )}
-              </FormField>
-            </div>
-            <FormField
-              label={
-                km ? "តំណប៊ូតុង List Your Property" : "List Your Property link"
-              }
-            >
-              {({ id }) => (
-                <Input
-                  id={id}
-                  required
-                  value={form.listPropertyHref}
-                  onChange={(e) =>
-                    setForm({ ...form, listPropertyHref: e.target.value })
-                  }
-                />
-              )}
-            </FormField>
-            <label className="flex cursor-pointer items-center gap-3 text-sm">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-primary"
-                checked={form.useLiveListings}
-                onChange={(e) =>
-                  setForm({ ...form, useLiveListings: e.target.checked })
-                }
-              />
-              <span>
-                {km
-                  ? "បង្ហាញបន្ទប់ទំនេរដែលបានផ្សព្វផ្សាយពីប្រព័ន្ធ (ប្រើបញ្ជីគំរូបើមិនទាន់មាន)"
-                  : "Show published vacant rooms from the database (falls back to sample cards when empty)"}
-              </span>
-            </label>
-          </section>
-
-          <section className="panel grid gap-4 p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">
-                {km ? "សេវាកម្មទាំង ៤" : "Services Strip (4 items)"}
-              </h2>
-              <button
-                type="button"
-                className="btn btn-xs btn-ghost"
-                onClick={() => {
-                  setForm({ ...homepageDefaults, version: form.version });
-                  setPreviewBroken(false);
-                }}
-              >
-                {km ? "កំណត់ឡើងវិញ" : "Reset defaults"}
-              </button>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {form.services.map((service, index) => (
-                <div
-                  key={index}
-                  className="grid gap-2.5 rounded-lg border border-base-300 p-3.5"
-                >
-                  <FormField label={`${km ? "ចំណងជើង" : "Title"} ${index + 1}`}>
-                    {({ id }) => (
-                      <Input
-                        id={id}
-                        required
-                        value={service.title}
-                        onChange={(e) =>
-                          updateService(index, "title", e.target.value)
-                        }
-                      />
-                    )}
-                  </FormField>
-                  <FormField label={km ? "ពិពណ៌នា" : "Description"}>
-                    {({ id }) => (
-                      <Input
-                        id={id}
-                        required
-                        value={service.description}
-                        onChange={(e) =>
-                          updateService(index, "description", e.target.value)
-                        }
-                      />
-                    )}
-                  </FormField>
-                </div>
-              ))}
-            </div>
           </section>
         </form>
 
@@ -561,8 +360,11 @@ export function HomepageEditor({ initial }: { initial: HomepageAdmin }) {
           <div className="panel overflow-hidden bg-base-200/60 p-4">
             {previewMode === "desktop" ? (
               <div className="overflow-hidden rounded-xl border border-base-300 bg-white shadow-sm">
-                <div className="relative h-[560px] w-full overflow-y-auto">
-                  <div className="w-[1280px] origin-top-left scale-[0.46] sm:scale-[0.5] md:scale-[0.52] lg:scale-[0.56] xl:scale-[0.44] 2xl:scale-[0.5]">
+                <div
+                  ref={fitDesktopPreview}
+                  className="h-[560px] w-full overflow-x-hidden overflow-y-auto"
+                >
+                  <div className="w-[1280px]">
                     <div className="pointer-events-none select-none">
                       <SummitHome settings={form} />
                     </div>
@@ -570,7 +372,7 @@ export function HomepageEditor({ initial }: { initial: HomepageAdmin }) {
                 </div>
               </div>
             ) : (
-              <div className="mx-auto w-[320px] overflow-hidden rounded-2xl border-4 border-[#0B1A2E]/80 bg-white shadow-md">
+              <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-2xl border-4 border-[#0B1A2E]/80 bg-white shadow-md">
                 <div className="h-[580px] w-full overflow-y-auto">
                   <div className="pointer-events-none select-none">
                     <SummitHome settings={form} />

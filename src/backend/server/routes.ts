@@ -289,7 +289,7 @@ export function createApiRouter(): Router {
   router.put("/v1/login-page/settings", adapt(putLoginPageSettings));
   router.post("/v1/login-page/images", adapt(postLoginImage));
   router.get("/v1/login-page/images/:id", adapt(getLoginImage));
-  // Public Summit Rentals homepage settings (similar to login-page).
+  // Public Juol homepage settings (similar to login-page).
   router.get("/v1/homepage", adapt(getPublicHomepage));
   router.get("/v1/homepage/settings", adapt(getHomepageSettings));
   router.put("/v1/homepage/settings", adapt(putHomepageSettings));

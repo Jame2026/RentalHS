@@ -1,6 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import type { PublicListingSummary } from "@/shared/schemas/listing.schema";
+import { Header } from "@/frontend/features/summit/components/Header";
 import { localName } from "@/shared/utils/localized";
 
 type Props = {
@@ -51,32 +52,24 @@ export default async function PublicListingsPage({
   const { locale } = await params;
   const filters = await searchParams;
   const km = locale === "km";
-  const otherLocale = km ? "en" : "km";
   const listings = await fetchListings(filters);
 
   return (
-    <div className="min-h-screen bg-base-200/40 text-base-content">
-      <header className="border-b border-base-300 bg-base-100">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
-          <Link href={`/${locale}/listings`} className="text-lg font-semibold">
-            {km ? "បន្ទប់ជួលទំនេរ" : "Available Rentals"}
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/${otherLocale}/listings`}
-              className="btn btn-sm btn-ghost"
-            >
-              {km ? "EN" : "ខ្មែរ"}
-            </Link>
-            <Link href={`/${locale}/login`} className="btn btn-sm btn-outline">
-              {km ? "ចូលប្រព័ន្ធ" : "Owner Login"}
-            </Link>
-          </div>
-        </div>
-      </header>
+    <div className="@container min-h-screen bg-base-200/40 text-base-content">
+      <Header
+        homeHref={`/${locale}/summit`}
+        listPropertyHref={`/${locale}/listings`}
+        currentKey="smNavProperties"
+      />
 
       <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6">
         <section>
+          <Link
+            href={`/${locale}/login`}
+            className="btn btn-sm btn-outline float-right ml-3"
+          >
+            {km ? "ចូលប្រព័ន្ធ" : "Owner Login"}
+          </Link>
           <h1 className="text-2xl font-semibold">
             {km ? "ស្វែងរកបន្ទប់ជួល" : "Find a room for rent"}
           </h1>

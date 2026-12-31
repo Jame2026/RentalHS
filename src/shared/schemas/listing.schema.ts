@@ -1,8 +1,23 @@
 import { z } from "zod";
 import { dateSchema } from "../utils/validation.ts";
+import { parseTelegram } from "../utils/telegram.ts";
 
 export const listingInquiryStatuses = ["new", "contacted", "closed"] as const;
 export type ListingInquiryStatus = (typeof listingInquiryStatuses)[number];
+
+// One row of the dashboard's inquiry list, as sent by the API.
+export type ListingInquiryRow = {
+  id: string;
+  name: string;
+  phone: string;
+  telegram: string | null;
+  preferredMoveIn: string | null;
+  message: string | null;
+  status: ListingInquiryStatus;
+  createdAt: string;
+  room: { id: string; unit: string };
+  property: { id: string; name: string; nameKm: string | null };
+};
 
 export const updateRoomListingSchema = z.object({
   isListed: z.boolean(),
@@ -20,6 +35,13 @@ export const createListingInquirySchema = z.object({
     .min(6)
     .max(40)
     .regex(/^[+0-9()\s-]+$/),
+  telegram: z
+    .string()
+    .trim()
+    .max(64)
+    .refine((value) => !value || parseTelegram(value) !== null)
+    .optional()
+    .nullable(),
   preferredMoveIn: dateSchema.optional().nullable().or(z.literal("")),
   message: z.string().trim().max(1000).optional().nullable(),
 });
@@ -55,10 +77,20 @@ export type PublicListingSummary = {
   roomType: string | null;
   coverImageUrl: string | null;
   galleryImages: string[];
+  floor: number;
   property: {
     name: string;
     nameKm: string | null;
     address: string | null;
     phone: string | null;
+    telegram: string | null;
+    amenities: string[];
+    petsAllowed: boolean;
+    smokingAllowed: boolean;
+    curfew: string | null;
+    houseRules: string | null;
+    latitude: string | null;
+    longitude: string | null;
+    mapsUrl: string | null;
   };
 };

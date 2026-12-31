@@ -10,6 +10,7 @@
   "fieldAmount": "Enter an amount greater than zero.",
   "fieldDate": "Choose a valid date.",
   "fieldEmail": "Enter a valid email address.",
+  "fieldTelegram": "Enter one Telegram username or ID.",
   "fieldPassword": "Enter 6 to 128 characters.",
   "fieldPhone": "Enter a phone number of 8 to 20 characters.",
   "fieldEndDate": "Choose a date on or after the move-in date.",

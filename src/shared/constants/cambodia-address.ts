@@ -396,6 +396,55 @@ export type StructuredCambodiaAddress = {
   province: string;
 };
 
+// Reads a saved address back into its parts, named in the current language.
+// Free text that formatCambodiaAddress did not write gives empty parts.
+export function parseCambodiaAddress(
+  address: string,
+  language: "km" | "en",
+): StructuredCambodiaAddress {
+  const parts = { houseNo: "", street: "", village: "", district: "", province: "" };
+  const text = address.trim();
+  if (!text) return parts;
+
+  if (/[\u1780-\u17FF]/.test(text)) {
+    const province = cambodiaProvinces.find((p) => text.endsWith(p.km));
+    const rest = province ? text.slice(0, -province.km.length).trim() : text;
+    const match = rest.match(
+      /^(?:ផ្ទះលេខ (.+?))?(?:(?:^| )ផ្លូវ (.+?))?(?:(?:^| )ភូមិ(.+?))?(?:(?:^| )ស្រុក\/ខណ្ឌ(.+?))?$/,
+    );
+    if (!match) return parts;
+    const [, houseNo = "", street = "", village = "", district = ""] = match;
+    Object.assign(parts, { houseNo, street, village, district });
+    parts.province = province?.km ?? "";
+  } else {
+    const segments = text.split(",").map((segment) => segment.trim());
+    const province = cambodiaProvinces.find((p) => p.en === segments.at(-1));
+    if (province) {
+      parts.province = province.en;
+      segments.pop();
+    }
+    for (const segment of segments) {
+      if (segment.startsWith("House ")) parts.houseNo = segment.slice(6);
+      else if (segment.startsWith("St. ")) parts.street = segment.slice(4);
+      else if (segment.startsWith("Village "))
+        parts.village = segment.slice(8);
+      else if (province && !parts.district) parts.district = segment;
+      else return { ...parts, houseNo: "", street: "", village: "", province: "" };
+    }
+  }
+
+  // The dropdowns only match names written in the current language.
+  const same = (name: string) => (part: CambodiaAddressPart) =>
+    part.en === name || part.km === name;
+  const province = cambodiaProvinces.find(same(parts.province));
+  const district = province?.districts.find(same(parts.district));
+  const village = district?.villages?.find(same(parts.village));
+  if (province) parts.province = province[language];
+  if (district) parts.district = district[language];
+  if (village) parts.village = village[language];
+  return parts;
+}
+
 export function formatCambodiaAddress(
   parts: StructuredCambodiaAddress,
   language: "km" | "en",

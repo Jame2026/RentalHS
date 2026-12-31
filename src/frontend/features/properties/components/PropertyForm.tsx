@@ -26,11 +26,16 @@ import { Modal } from "@/frontend/components/ui/Modal";
 import { Select } from "@/frontend/components/ui/Select";
 import { ChevronDownIcon } from "@/frontend/lib/icons";
 import { propertiesApi, propertyErrorKey } from "../api/properties.api";
+import { MapPicker, reverseGeocode } from "./MapPicker";
+import { geocodedAddress } from "./geocodedAddress";
+import { OwnerLocationButton } from "./OwnerLocationButton";
 import { CambodiaAddressInput } from "../../contracts/components/CambodiaAddressInput";
 import { genders } from "@/shared/schemas/tenant-registration.schema";
 import { cambodiaProvinces } from "@/shared/constants/cambodia-address";
 
 const grid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
+// Sent to the browser, so restrict it to this site in Google Cloud.
+const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 const required = "after:text-error-text after:content-['_*']";
 
 type Name = Path<PropertyInput>;
@@ -56,6 +61,7 @@ const empty: PropertyProfile = {
   ownerName: "",
   ownerPhone: "",
   ownerEmail: "",
+  ownerTelegram: "",
   ownerSex: "",
   ownerYear: "",
   ownerNationalId: "",
@@ -105,6 +111,7 @@ const messages: Partial<Record<Name, string>> = {
   ownerName: "fieldRequired",
   ownerPhone: "fieldPhone",
   ownerEmail: "fieldEmail",
+  ownerTelegram: "fieldTelegram",
   managerPhone: "fieldPhone",
   managerEmail: "fieldEmail",
   emergencyContact: "fieldPhone",
@@ -202,6 +209,12 @@ export function PropertyForm({
   const locale = useLocale();
   const lang = locale === "km" ? "km" : "en";
   const canBill = !property || property.can.billing;
+  const [location, setLocation] = useState<{
+    status: "idle" | "locating" | "located" | "denied" | "failed";
+    meters?: number;
+    address?: "filled" | "missing";
+  }>({ status: "idle" });
+  const [mapOpen, setMapOpen] = useState(false);
   const [opened, setOpened] = useState<Partial<Record<Panel, boolean>>>({});
   const {
     register,
@@ -297,6 +310,93 @@ export function PropertyForm({
       setOpened((now) => (!!now[key] === open ? now : { ...now, [key]: open })),
   });
 
+  const currentLatitude = useWatch({ control, name: "latitude" }) ?? "";
+  const currentLongitude = useWatch({ control, name: "longitude" }) ?? "";
+
+  function setPoint(lat: number, lng: number) {
+    const latitude = lat.toFixed(6);
+    const longitude = lng.toFixed(6);
+    const options = { shouldDirty: true, shouldValidate: true };
+    setValue("latitude", latitude, options);
+    setValue("longitude", longitude, options);
+    setValue(
+      "mapsUrl",
+      `https://www.google.com/maps?q=${latitude},${longitude}`,
+      options,
+    );
+  }
+
+  // Fills the address boxes from the map. Nothing is saved until Save.
+  async function fillAddress(key: string, lat: number, lng: number) {
+    try {
+      const found = geocodedAddress(
+        await reverseGeocode(key, lang, { lat, lng }),
+        lang,
+      );
+      if (!found.province) return "missing" as const;
+      const options = { shouldDirty: true, shouldValidate: true };
+      const moved =
+        found.province !== (matchedProvince?.[lang] ?? currentProvince);
+      setValue("province", found.province, options);
+      // An old district or commune must not stay under a new province.
+      if (found.district || moved)
+        setValue("district", found.district, options);
+      if (found.commune || moved) setValue("commune", found.commune, options);
+      if (found.street) setValue("address", found.street, options);
+      return "filled" as const;
+    } catch {
+      return "missing" as const;
+    }
+  }
+
+  function useCurrentLocation() {
+    // The browser only offers this on https or localhost.
+    if (!navigator.geolocation) return setLocation({ status: "failed" });
+    setLocation({ status: "locating" });
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        setPoint(coords.latitude, coords.longitude);
+        const address = mapsKey
+          ? await fillAddress(mapsKey, coords.latitude, coords.longitude)
+          : undefined;
+        setLocation({
+          status: "located",
+          meters: Math.round(coords.accuracy),
+          address,
+        });
+      },
+      (error) =>
+        setLocation({
+          status: error.code === error.PERMISSION_DENIED ? "denied" : "failed",
+        }),
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  }
+
+  // Shown under the street address and again beside the map fields.
+  const locationPicker = (
+    <div className="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        className="btn btn-sm btn-outline"
+        disabled={location.status === "locating"}
+        onClick={useCurrentLocation}
+      >
+        {t("propUseLocation")}
+      </button>
+      <p aria-live="polite" className="text-sm text-secondary-text khmer-safe">
+        {location.status === "idle" && t("propLocationHint")}
+        {location.status === "locating" && t("propLocating")}
+        {location.status === "located" &&
+          t("propLocated", { meters: location.meters ?? 0 })}{" "}
+        {location.address === "filled" && t("propAddressFilled")}
+        {location.address === "missing" && t("propAddressNotFound")}
+        {location.status === "denied" && t("propLocationDenied")}
+        {location.status === "failed" && t("propLocationFailed")}
+      </p>
+    </div>
+  );
+
   const currency = billing?.currency ?? "USD";
   const mustFill = (label: string) => (
     <span className={required}>{t(label)}</span>
@@ -388,7 +488,6 @@ export function PropertyForm({
             required: true,
             maxLength: 150,
           })}
-          {text("nameKm", t("propNameKm"), { maxLength: 150 })}
           {choice(
             "type",
             mustFill("propType"),
@@ -413,6 +512,27 @@ export function PropertyForm({
               required: true,
               maxLength: 255,
             })}
+            <div className="mt-2 grid gap-2">
+              {locationPicker}
+              {mapsKey && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline justify-self-start"
+                  aria-expanded={mapOpen}
+                  onClick={() => setMapOpen(!mapOpen)}
+                >
+                  {t(mapOpen ? "propHideMap" : "propPickOnMap")}
+                </button>
+              )}
+              {mapsKey && mapOpen && (
+                <MapPicker
+                  apiKey={mapsKey}
+                  latitude={currentLatitude}
+                  longitude={currentLongitude}
+                  onPick={setPoint}
+                />
+              )}
+            </div>
           </div>
           <FormField
             label={mustFill("propProvince")}
@@ -421,7 +541,11 @@ export function PropertyForm({
             {(controlProps) => (
               <Select
                 {...controlProps}
-                value={currentProvince}
+                // A place saved in the other language still shows as selected.
+                value={
+                  matchedProvince?.[lang === "km" ? "km" : "en"] ??
+                  currentProvince
+                }
                 onChange={(e) => {
                   setValue("province", e.target.value, {
                     shouldDirty: true,
@@ -446,7 +570,10 @@ export function PropertyForm({
             {(controlProps) => (
               <Select
                 {...controlProps}
-                value={currentDistrict}
+                value={
+                  matchedDistrict?.[lang === "km" ? "km" : "en"] ??
+                  currentDistrict
+                }
                 disabled={!currentProvince}
                 onChange={(e) => {
                   setValue("district", e.target.value, {
@@ -471,7 +598,10 @@ export function PropertyForm({
               {(controlProps) => (
                 <Select
                   {...controlProps}
-                  value={currentCommune}
+                  value={
+                    matchedCommune?.[lang === "km" ? "km" : "en"] ??
+                    currentCommune
+                  }
                   disabled={!currentDistrict}
                   onChange={(e) =>
                     setValue("commune", e.target.value, { shouldDirty: true })
@@ -499,6 +629,10 @@ export function PropertyForm({
             type: "tel",
             maxLength: 20,
           })}
+          {text("ownerTelegram", t("propOwnerTelegram"), {
+            maxLength: 64,
+            hint: t("propOwnerTelegramHint"),
+          })}
           {text("ownerEmail", t("propOwnerEmail"), {
             type: "email",
             maxLength: 150,
@@ -518,6 +652,16 @@ export function PropertyForm({
             <span className="mb-1.5 block text-sm font-medium">
               {t("propOwnerAddress")}
             </span>
+            {mapsKey && (
+              <OwnerLocationButton
+                apiKey={mapsKey}
+                language={lang}
+                address={ownerAddress}
+                onFill={(value) =>
+                  setValue("ownerAddress", value, { shouldDirty: true })
+                }
+              />
+            )}
             <CambodiaAddressInput
               value={ownerAddress}
               onChange={(value) =>
@@ -587,6 +731,7 @@ export function PropertyForm({
             })}
             {text("mapsUrl", t("propMapsUrl"), { type: "url", maxLength: 500 })}
           </div>
+          {locationPicker}
           {area("description", "propDescription", 1000)}
         </Section>
         <Section title={t("propPanelContacts")} {...panel("contacts")}>

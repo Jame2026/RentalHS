@@ -43,6 +43,7 @@ export const navigation: NavGroup[] = [
   {
     label: "navTenancy",
     items: [
+      { label: "inquiries", href: "/inquiries", icon: UserGroupIcon },
       { label: "tenants", href: "/tenants", icon: UsersIcon },
       { label: "roomAssignments", href: "/room-assignments", icon: KeyIcon },
       { label: "rentalContracts", href: "/contracts", icon: DocumentTextIcon },

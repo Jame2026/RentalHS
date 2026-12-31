@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   LOCATION_OPTIONS,
   PRICE_OPTIONS,
@@ -19,24 +20,33 @@ export function SearchBar({
   filters,
   onChange,
   onSearch,
-  buttonLabel = "Search Properties",
+  buttonLabel,
 }: SearchBarProps) {
+  const t = useTranslations();
+  const label = (prefix: string, value: string, anyKey: string) =>
+    value === "any" ? t(anyKey) : t(`${prefix}${value}`);
+  const priceKeys = {
+    any: "smAnyPrice",
+    "under-1000": "smPriceUnder",
+    "1000-2000": "smPrice1to2",
+    "over-2000": "smPriceOver",
+  } as const;
   return (
     <form
       role="search"
-      aria-label="Filter rental properties"
+      aria-label={t("smFilterAria")}
       onSubmit={(event) => {
         event.preventDefault();
         onSearch();
       }}
-      className="grid grid-cols-1 items-end gap-4 rounded-[10px] bg-[#0B1A2E]/95 p-5 shadow-lg sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+      className="grid grid-cols-1 items-end gap-4 rounded-[10px] bg-[#0B1A2E]/95 p-5 shadow-lg @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
     >
       <div className="grid gap-1.5">
         <label
           htmlFor="summit-filter-location"
           className="text-[13px] font-medium text-[#C7D0DC]"
         >
-          Location
+          {t("smLocation")}
         </label>
         <div className="relative">
           <select
@@ -52,7 +62,7 @@ export function SearchBar({
           >
             {LOCATION_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {label("smLoc_", option.value, "smAnyLocation")}
               </option>
             ))}
           </select>
@@ -65,7 +75,7 @@ export function SearchBar({
           htmlFor="summit-filter-type"
           className="text-[13px] font-medium text-[#C7D0DC]"
         >
-          Property Type
+          {t("smPropertyType")}
         </label>
         <div className="relative">
           <select
@@ -81,7 +91,7 @@ export function SearchBar({
           >
             {TYPE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {label("smType_", option.value, "smAnyType")}
               </option>
             ))}
           </select>
@@ -94,7 +104,7 @@ export function SearchBar({
           htmlFor="summit-filter-price"
           className="text-[13px] font-medium text-[#C7D0DC]"
         >
-          Price Range
+          {t("smPriceRange")}
         </label>
         <div className="relative">
           <select
@@ -110,7 +120,7 @@ export function SearchBar({
           >
             {PRICE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(priceKeys[option.value])}
               </option>
             ))}
           </select>
@@ -120,7 +130,7 @@ export function SearchBar({
 
       <button
         type="submit"
-        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] border border-[#B98A2E] bg-[#D9AE55] px-6 text-[14px] font-semibold text-[#0B1A2E] transition-colors hover:bg-[#E2BC6B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:w-auto"
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] border border-[#B98A2E] bg-[#D9AE55] px-6 text-[14px] font-semibold text-[#0B1A2E] transition-colors hover:bg-[#E2BC6B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white @min-[64rem]:w-auto"
       >
         <svg
           width="17"
@@ -136,7 +146,7 @@ export function SearchBar({
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" />
         </svg>
-        <span>{buttonLabel}</span>
+        <span>{buttonLabel ?? t("smSearchBtn")}</span>
       </button>
     </form>
   );

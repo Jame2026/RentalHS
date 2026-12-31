@@ -15,6 +15,8 @@ export type Listing = {
   image: string;
   imageAlt: string;
   badge: string;
+  // Detail page of a real published room. Sample cards have none.
+  href?: string;
 };
 
 export type SearchFilters = {

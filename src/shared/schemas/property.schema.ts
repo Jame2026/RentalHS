@@ -4,6 +4,7 @@ import { currencies } from "../constants/currencies.ts";
 import { roomStatuses } from "../constants/statuses.ts";
 import { fromKhmerNumber } from "../utils/khmer-number.ts";
 import { dateSchema } from "../utils/validation.ts";
+import { parseTelegram } from "../utils/telegram.ts";
 import { phone } from "./tenant-registration.schema.ts";
 
 export const propertyTypes = [
@@ -108,6 +109,7 @@ export const laterFields: readonly string[] = [
   "ownerYear",
   "ownerNationalId",
   "ownerAddress",
+  "ownerTelegram",
 ];
 
 const fields = {
@@ -135,6 +137,10 @@ const fields = {
   ownerYear: optional(typed(/^(19|20)\d{2}$/)).optional(),
   ownerNationalId: text(60).optional(),
   ownerAddress: text(300).optional(),
+  // A username or a numeric ID, shown to the public.
+  ownerTelegram: text(64)
+    .refine((value) => !value || parseTelegram(value) !== null)
+    .optional(),
   managerName: text(150),
   managerPhone: optional(phone),
   // Left out, the saved one stays.
